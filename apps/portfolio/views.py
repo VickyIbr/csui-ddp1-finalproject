@@ -15,10 +15,10 @@ from apps.portfolio.sanitizer import PortfolioValidationError
 from apps.portfolio.services import (
     get_or_create_portfolio,
     get_verified_projects_for_user,
-    save_portfolio_page,
 )
 from apps.talents.forms import PortfolioIdentityForm, UserSkillForm
 from apps.talents.models import Skill, UserSkill
+from apps.talents.services import MAX_USER_SKILLS
 
 
 def _viewer_is_admin(user) -> bool:
@@ -52,15 +52,18 @@ def _editor_context(
         'editing_project': editing_project,
         'portfolio_projects': list(PortfolioProject.objects.filter(user=user)),
         'skill_form': skill_form or UserSkillForm(),
-        'user_skills': list(UserSkill.objects.select_related('skill').filter(user=user)),
+        'user_skills': list(
+            UserSkill.objects.select_related('skill').filter(user=user).order_by('display_order', 'id')
+        ),
         'curated_skills': list(Skill.objects.all()),
+        'max_skills': MAX_USER_SKILLS,
         'verified_projects': get_verified_projects_for_user(user),
     }
 
 
 @require_GET
 def public_profile_view(request, slug: str):
-    """Render anonymous-accessible public /@<slug>/ profile or sandboxed custom HTML."""
+    """Render anonymous-accessible public /@<slug>/ profile card."""
     profile = get_object_or_404(
         UserProfile.objects.select_related('user'),
         slug=slug.strip().lower(),
@@ -82,12 +85,10 @@ def public_profile_view(request, slug: str):
             status=404,
         )
 
-    portfolio = PortfolioPage.objects.filter(user=profile.user).first()
-    if portfolio is None:
-        portfolio = PortfolioPage(user=profile.user, mode=PortfolioMode.PROFILE_CARD)
-
-    user_skills = list(UserSkill.objects.select_related('skill').filter(user=profile.user))
-    top_skills = [us for us in user_skills if us.is_top_skill] or user_skills[:5]
+    user_skills = list(
+        UserSkill.objects.select_related('skill').filter(user=profile.user).order_by('display_order', 'id')
+    )
+    top_skills = user_skills[:3]
     portfolio_projects = list(PortfolioProject.objects.filter(user=profile.user))
     verified_projects = get_verified_projects_for_user(profile.user)
 
@@ -96,7 +97,6 @@ def public_profile_view(request, slug: str):
         'portfolio/public_profile.html',
         {
             'profile': profile,
-            'portfolio': portfolio,
             'user_skills': user_skills,
             'top_skills': top_skills,
             'portfolio_projects': portfolio_projects,
@@ -110,48 +110,22 @@ def public_profile_view(request, slug: str):
 
 @require_GET
 def portfolio_sandbox_raw_view(request, slug: str):
-    """Serve sanitized user HTML on /portfolio/raw/<slug>/ hardened by middleware CSP."""
-    profile = get_object_or_404(
-        UserProfile,
-        slug=slug.strip().lower(),
-        account_role=AccountRole.USER,
-        user__is_active=True,
-    )
-    if profile.is_portfolio_taken_down:
-        raise Http404('Portofolio tidak tersedia.')
-    portfolio = get_object_or_404(PortfolioPage, user=profile.user)
-    return HttpResponse(portfolio.sanitized_html, content_type='text/html; charset=utf-8')
+    """Soft-disabled custom HTML raw view returning 404."""
+    raise Http404('Portofolio kustom tidak tersedia.')
 
 
 @login_required
 @user_role_required
 def portfolio_editor_view(request):
-    """Render Portfolio Studio and handle advanced HTML mode saves."""
-    portfolio = get_or_create_portfolio(request.user)
+    """Render Portfolio Studio (Profile Card mode active; Custom HTML soft-disabled)."""
     editing_project = None
     edit_id = request.GET.get('edit_project')
     if edit_id and edit_id.isdigit():
         editing_project = PortfolioProject.objects.filter(pk=int(edit_id), user=request.user).first()
 
     if request.method == 'POST':
-        form = PortfolioEditorForm(request.POST, request.FILES, instance=portfolio)
-        if form.is_valid():
-            try:
-                save_portfolio_page(
-                    request.user,
-                    mode=form.cleaned_data['mode'],
-                    raw_html=form.cleaned_data['raw_html'],
-                )
-                messages.success(request, 'Portofolio berhasil disimpan dan disanitasi.')
-                return redirect('portfolio:editor')
-            except PortfolioValidationError as exc:
-                form.add_error(None, str(exc))
-        return render(
-            request,
-            'portfolio/editor.html',
-            _editor_context(request.user, form=form, editing_project=editing_project),
-            status=400,
-        )
+        messages.info(request, 'Mode portofolio saat ini menggunakan kartu profil standar.')
+        return redirect('portfolio:editor')
 
     return render(
         request,

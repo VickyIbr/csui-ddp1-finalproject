@@ -42,7 +42,7 @@
           {% if card.top_skills %}
           <ul class="flex flex-wrap gap-1.5">
             {% for us in card.top_skills %}
-            <li class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium {% if us.is_top_skill %}border-primary/50 bg-primary-tint text-accent{% else %}border-border bg-surface text-foreground{% endif %}">
+            <li class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium {% if forloop.counter <= 3 %}border-primary/50 bg-primary-tint text-accent{% else %}border-border bg-surface text-foreground{% endif %}">
               <span>{{ us.skill.name }}</span>
             </li>
             {% endfor %}
@@ -54,7 +54,6 @@
       <div class="flex shrink-0 flex-row items-center justify-between gap-4 border-t border-border pt-3 md:flex-col md:items-end md:border-t-0 md:pt-0">
         <div class="font-mono text-xs text-muted-foreground md:text-right">
           <p class="font-semibold text-foreground">{{ card.available_hours }} jam/mgg</p>
-          <p>Reputasi {{ card.profile.s_rep }}/5</p>
         </div>
         <a
           href="{% url 'public_profile' card.profile.slug %}"

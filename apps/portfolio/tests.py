@@ -4,7 +4,6 @@ from django.urls import reverse
 
 from apps.accounts.models import AccountRole, UserProfile
 from apps.portfolio.models import PortfolioMode, PortfolioPage, PortfolioProject
-from apps.portfolio.sanitizer import MAX_HTML_BYTES, PORTFOLIO_CSP
 from apps.talents.models import Skill, SkillCategory, UserSkill
 
 
@@ -22,13 +21,14 @@ class PortfolioViewsAndSecurityTests(TestCase):
             availability_notes='Banyak waktu di hari Sabtu',
         )
         skill = Skill.objects.create(name='FastAPI', category=SkillCategory.TECH)
-        UserSkill.objects.create(user=self.user, skill=skill, proficiency=4)
+        UserSkill.objects.create(user=self.user, skill=skill, display_order=0)
 
     def test_anonymous_public_profile_default_card_and_404(self):
         res = self.client.get(reverse('public_profile', args=['tirta']))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'FastAPI')
         self.assertNotContains(res, '<iframe')
+        self.assertNotContains(res, 'Reputasi')
 
         missing = self.client.get(reverse('public_profile', args=['tidak_ada']))
         self.assertEqual(missing.status_code, 404)
@@ -38,45 +38,36 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.assertEqual(res.status_code, 302)
         self.assertIn('/accounts/login/', res['Location'])
 
-    def test_custom_html_strips_scripts_renders_sandbox_and_sets_raw_csp(self):
-        self.client.force_login(self.user)
-        save_res = self.client.post(
-            reverse('portfolio:editor'),
-            {
-                'mode': PortfolioMode.CUSTOM_HTML,
-                'raw_html': '<h1>Halo UI</h1><script>alert(1)</script><p onclick="alert(2)">Aman</p>',
-            },
+    def test_custom_html_is_soft_disabled_everywhere(self):
+        # Even if a dormant CUSTOM_HTML row exists, public profile serves Profile Card and raw returns 404
+        PortfolioPage.objects.create(
+            user=self.user,
+            mode=PortfolioMode.CUSTOM_HTML,
+            raw_html='<h1>Halo UI</h1>',
+            sanitized_html='<h1>Halo UI</h1>',
         )
-        self.assertRedirects(save_res, reverse('portfolio:editor'))
 
-        portfolio = PortfolioPage.objects.get(user=self.user)
-        self.assertEqual(portfolio.mode, PortfolioMode.CUSTOM_HTML)
-        self.assertNotIn('<script', portfolio.sanitized_html)
-        self.assertNotIn('onclick', portfolio.sanitized_html)
-        self.assertIn('<h1>Halo UI</h1>', portfolio.sanitized_html)
-
-        self.client.logout()
         public_res = self.client.get(reverse('public_profile', args=['tirta']))
         self.assertEqual(public_res.status_code, 200)
-        self.assertContains(public_res, 'sandbox=""')
-        self.assertNotContains(public_res, 'allow-scripts')
-        self.assertNotContains(public_res, 'allow-same-origin')
+        self.assertNotContains(public_res, '<iframe')
+        self.assertNotContains(public_res, 'Portofolio HTML Kustom')
+        self.assertContains(public_res, 'FastAPI')
 
         raw_res = self.client.get(reverse('portfolio:raw', args=['tirta']))
-        self.assertEqual(raw_res.status_code, 200)
-        self.assertEqual(raw_res['Content-Security-Policy'], PORTFOLIO_CSP)
-        self.assertEqual(raw_res['X-Content-Type-Options'], 'nosniff')
-        self.assertNotIn(b'<script', raw_res.content)
+        self.assertEqual(raw_res.status_code, 404)
 
-    def test_oversized_html_payload_rejected_by_editor(self):
         self.client.force_login(self.user)
-        oversized = '<p>' + ('x' * MAX_HTML_BYTES) + '</p>'
-        res = self.client.post(
+        editor_res = self.client.get(reverse('portfolio:editor'))
+        self.assertEqual(editor_res.status_code, 200)
+        self.assertNotContains(editor_res, 'HTML Kustom')
+        self.assertNotContains(editor_res, 'Level (1-5)')
+        self.assertNotContains(editor_res, 'Tautan Bukti')
+
+        post_res = self.client.post(
             reverse('portfolio:editor'),
-            {'mode': PortfolioMode.CUSTOM_HTML, 'raw_html': oversized},
+            {'mode': PortfolioMode.CUSTOM_HTML, 'raw_html': '<h1>Attempt</h1>'},
         )
-        self.assertEqual(res.status_code, 400)
-        self.assertFalse(res.context['form'].is_valid())
+        self.assertRedirects(post_res, reverse('portfolio:editor'))
 
     def test_dot_slug_portfolio_identity_projects_crud_and_takedown(self):
         self.client.force_login(self.user)
@@ -174,17 +165,6 @@ class PortfolioViewsAndSecurityTests(TestCase):
         del_res = self.client.post(reverse('portfolio:project_delete', args=[item.id]))
         self.assertRedirects(del_res, reverse('portfolio:editor'))
         self.assertFalse(PortfolioProject.objects.filter(pk=item.id).exists())
-
-    def test_invalid_portfolio_editor_post_returns_400_and_escapes_selected_mode(self):
-        self.client.force_login(self.user)
-        payload = "' + alert(1) + '"
-        res = self.client.post(
-            reverse('portfolio:editor'),
-            {'mode': payload, 'raw_html': '<p>Ok</p>'},
-        )
-        self.assertEqual(res.status_code, 400)
-        html = res.content.decode('utf-8')
-        self.assertNotIn("selectedMode: '' + alert(1)", html)
 
     def test_inactive_user_returns_404_on_public_profile_and_raw_view(self):
         self.user.is_active = False

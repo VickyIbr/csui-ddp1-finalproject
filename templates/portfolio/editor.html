@@ -9,7 +9,7 @@
       Portofolio Studio
     </h1>
     <p class="text-sm text-muted-foreground">
-      Atur headline, cerita singkat, Top Skills, daftar karya, dan tampilan HTML kustom untuk halaman portofolio publikmu.
+      Atur headline, deskripsi, hingga 10 Key Skills, dan daftar karyamu untuk halaman portofolio publikmu.
     </p>
   </div>
   {% if profile.slug %}
@@ -119,9 +119,9 @@
 
 <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8 space-y-5">
   <div class="space-y-1">
-    <h2 class="font-heading text-xl font-semibold text-card-foreground">2. Top Skills &amp; Matriks Keahlian</h2>
+    <h2 class="font-heading text-xl font-semibold text-card-foreground">2. Key Skills &amp; Top Skills</h2>
     <p class="text-sm text-muted-foreground">
-      Pilih keahlian dari katalog resmi dan tandai keahlian andalanmu sebagai Top Skill.
+      Pilih hingga 10 keahlian dari katalog resmi dan atur urutannya. Tiga keahlian teratas tampil sebagai Top Skills.
     </p>
   </div>
   {% include "talents/partials/skill_matrix.html" %}
@@ -131,7 +131,7 @@
   <div class="space-y-1">
     <h2 class="font-heading text-xl font-semibold text-card-foreground">3. Daftar Proyek &amp; Karyamu</h2>
     <p class="text-sm text-muted-foreground">
-      Tambahkan proyek pribadi, lomba, riset, atau karya lain untuk kamu tampilkan di halaman publik /@slug/.
+      Tambahkan proyek pribadi, lomba, riset, atau karya lain untuk kamu tampilkan di halaman portofolio publikmu.
     </p>
   </div>
 
@@ -311,88 +311,9 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
-    Belum ada karya yang kamu tambahkan. Gunakan formulir di atas untuk menampilkan proyek pertamamu.
-  </p>
-  {% endif %}
-</section>
-
-<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8 space-y-5">
-  <div class="space-y-1">
-    <h2 class="font-heading text-xl font-semibold text-card-foreground">4. Portofolio HTML Kustom (Opsional)</h2>
-    <p class="text-sm text-muted-foreground">
-      Gunakan kartu profil standar atau unggah HTML/CSS kustommu (maksimum 256 KB, dibersihkan otomatis di server).
+    <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
+      Belum ada karya yang kamu tambahkan. Gunakan formulir di atas untuk menampilkan proyek pertamamu.
     </p>
-  </div>
-
-  <form
-    method="post"
-    action="{% url 'portfolio:editor' %}"
-    enctype="multipart/form-data"
-    class="space-y-5"
-    x-data="{ selectedMode: '{{ form.mode.value|default:portfolio.mode|escapejs }}' }"
-  >
-    {% csrf_token %}
-    {% if form.non_field_errors %}
-    <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
-      {{ form.non_field_errors|join:", " }}
-    </div>
-    {% endif %}
-
-    <div class="space-y-1.5">
-      <label for="{{ form.mode.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-        Mode Tampilan Publik
-      </label>
-      <select
-        id="{{ form.mode.id_for_label }}"
-        name="{{ form.mode.html_name }}"
-        x-model="selectedMode"
-        class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-      >
-        {% for value, label in form.fields.mode.choices %}
-        <option value="{{ value }}" {% if form.mode.value == value %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-
-    <div class="space-y-4" x-show="selectedMode === 'CUSTOM_HTML'">
-      <div class="rounded-xl border border-secondary/20 bg-secondary-tint px-4 py-3 text-xs text-secondary-text">
-        HTML dan CSS kustommu dibersihkan otomatis di server sebelum tayang, sehingga halaman publikmu tetap aman dibagikan ke siapa saja (tanpa skrip atau formulir eksternal).
-      </div>
-
-      <div class="space-y-1.5">
-        <label for="{{ form.html_file.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Unggah Berkas index.html (Opsional, maks. 256 KB)
-        </label>
-        <input
-          id="{{ form.html_file.id_for_label }}"
-          name="{{ form.html_file.html_name }}"
-          type="file"
-          accept=".html,text/html"
-          class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-foreground"
-        >
-      </div>
-
-      <div class="space-y-1.5">
-        <label for="{{ form.raw_html.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Kode HTML/CSS Kustom
-        </label>
-        <textarea
-          id="{{ form.raw_html.id_for_label }}"
-          name="{{ form.raw_html.html_name }}"
-          rows="10"
-          placeholder="<section><h1>Halo</h1><p>Portofolio saya</p></section>"
-          class="w-full rounded-xl border border-border bg-surface p-4 font-mono text-xs text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-        >{{ form.raw_html.value|default:'' }}</textarea>
-      </div>
-    </div>
-
-    <button
-      type="submit"
-      class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      Simpan Mode Portofolio
-    </button>
-  </form>
+  {% endif %}
 </section>
 {% endblock %}
