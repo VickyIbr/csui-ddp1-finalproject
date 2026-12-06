@@ -39,9 +39,27 @@ class ExecutionServicesTests(TestCase):
         self.member = User.objects.create_user(username='exec_mem.ui')
         self.outsider = User.objects.create_user(username='exec_out.ui')
 
-        UserProfile.objects.create(user=self.initiator, npm='2306300001', role='mahasiswa', weekly_available_hours=15)
-        UserProfile.objects.create(user=self.member, npm='2306300002', role='mahasiswa', weekly_available_hours=15)
-        UserProfile.objects.create(user=self.outsider, npm='2306300003', role='mahasiswa', weekly_available_hours=15)
+        UserProfile.objects.create(
+            user=self.initiator,
+            display_name='Exec Init',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            weekly_available_hours=15,
+        )
+        UserProfile.objects.create(
+            user=self.member,
+            display_name='Exec Mem',
+            faculty='Fakultas Ekonomi & Bisnis',
+            study_program='Manajemen',
+            weekly_available_hours=15,
+        )
+        UserProfile.objects.create(
+            user=self.outsider,
+            display_name='Exec Out',
+            faculty='Fakultas Teknik',
+            study_program='Teknik Industri',
+            weekly_available_hours=15,
+        )
 
         self.project = Project.objects.create(
             initiator=self.initiator,
@@ -162,9 +180,27 @@ class ExecutionViewsTests(TestCase):
         self.member = User.objects.create_user(username='exec_v_mem.ui')
         self.outsider = User.objects.create_user(username='exec_v_out.ui')
 
-        UserProfile.objects.create(user=self.initiator, npm='2306500001', role='mahasiswa', weekly_available_hours=15)
-        UserProfile.objects.create(user=self.member, npm='2306500002', role='mahasiswa', weekly_available_hours=15)
-        UserProfile.objects.create(user=self.outsider, npm='2306500003', role='mahasiswa', weekly_available_hours=15)
+        UserProfile.objects.create(
+            user=self.initiator,
+            display_name='Exec V Init',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            weekly_available_hours=15,
+        )
+        UserProfile.objects.create(
+            user=self.member,
+            display_name='Exec V Mem',
+            faculty='Fakultas Ekonomi & Bisnis',
+            study_program='Manajemen',
+            weekly_available_hours=15,
+        )
+        UserProfile.objects.create(
+            user=self.outsider,
+            display_name='Exec V Out',
+            faculty='Fakultas Teknik',
+            study_program='Teknik Industri',
+            weekly_available_hours=15,
+        )
 
         self.project = Project.objects.create(
             initiator=self.initiator,

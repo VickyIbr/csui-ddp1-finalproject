@@ -3,7 +3,6 @@
     <div class="max-w-md space-y-2">
       <a
         href="{% url 'core:landing' %}"
-        data-scroll-target="top"
         class="cm-brand-trigger inline-flex min-h-11 w-fit cursor-pointer items-center gap-2.5 rounded-lg text-foreground transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {% include "partials/logo.html" with id_prefix="cm-footer" size="32" svg_class="size-8 shrink-0" %}
@@ -16,12 +15,11 @@
 
     <div class="flex flex-col gap-3 md:items-end">
       <nav aria-label="Tautan footer" class="flex flex-wrap gap-6 text-sm font-medium text-muted-foreground">
-        <a href="{% url 'core:landing' %}" data-scroll-target="fitur" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Fitur</a>
-        <a href="{% url 'core:landing' %}" data-scroll-target="cara-kerja" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Cara Kerja</a>
-        {% if request.user.is_authenticated %}
-        <a href="{% url 'projects:list' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Proyek</a>
-        <a href="{% url 'projects:my_recruitment' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Rekrutmen</a>
-        <a href="{% url 'talents:profile_edit' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Profil &amp; Keahlian</a>
+        <a href="{% url 'core:landing' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Beranda</a>
+        <a href="{% url 'projects:list' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Rekrutmen</a>
+        <a href="{% url 'people' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">People</a>
+        {% if announcements_enabled %}
+        <a href="{% url 'core:announcement_list' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Pengumuman</a>
         {% endif %}
       </nav>
       <p class="text-sm text-muted-foreground">&copy; 2026 CampuMatch.</p>

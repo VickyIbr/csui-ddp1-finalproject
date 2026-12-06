@@ -55,6 +55,14 @@ class PortfolioEditorForm(forms.ModelForm):
 class PortfolioProjectForm(forms.ModelForm):
     """Add or edit a manual portfolio showcase project item."""
 
+    display_order = forms.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=999,
+        initial=0,
+        label='Urutan Tampil',
+    )
+
     class Meta:
         model = PortfolioProject
         fields = ['title', 'role_title', 'timeframe', 'description', 'project_url', 'display_order']
@@ -64,11 +72,9 @@ class PortfolioProjectForm(forms.ModelForm):
             'timeframe': 'Periode / Waktu',
             'description': 'Deskripsi Singkat',
             'project_url': 'Tautan Proyek (Opsional)',
-            'display_order': 'Urutan Tampil',
         }
         widgets = {
             'description': forms.Textarea(attrs={'rows': 3}),
-            'display_order': forms.NumberInput(attrs={'min': 0, 'max': 999}),
         }
 
     def clean_title(self):
@@ -76,6 +82,10 @@ class PortfolioProjectForm(forms.ModelForm):
         if not value:
             raise ValidationError('Nama proyek wajib diisi.')
         return value[:120]
+
+    def clean_display_order(self):
+        value = self.cleaned_data.get('display_order')
+        return 0 if value is None else value
 
     def clean_project_url(self):
         return validate_http_url(self.cleaned_data.get('project_url', ''))

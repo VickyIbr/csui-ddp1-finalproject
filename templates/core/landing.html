@@ -52,13 +52,16 @@
           <a
             href="{% url 'accounts:login' %}"
             class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >Masuk dengan SSO UI</a>
+          >Masuk</a>
         {% endif %}
         <a
-          href="{% url 'core:landing' %}"
-          data-scroll-target="cara-kerja"
+          href="{% url 'projects:list' %}"
           class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-muted px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-border/60 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >Lihat Alurnya</a>
+        >Jelajahi Rekrutmen</a>
+        <a
+          href="{% url 'people' %}"
+          class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-surface active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >Lihat People</a>
       </div>
     </div>
   </div>
@@ -242,7 +245,7 @@
         <a
           href="{% url 'accounts:login' %}"
           class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-on-primary transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >Masuk dengan SSO UI</a>
+        >Masuk</a>
         {% endif %}
       </div>
     </div>
