@@ -115,7 +115,6 @@ class LandingPageTests(TestCase):
             'Komunitas',
             '/recruitments/',
             '/community/',
-            'Pengumuman',
             '/accounts/login/',
             ':aria-expanded',
         ):
@@ -127,15 +126,9 @@ class LandingPageTests(TestCase):
         self.assertNotIn('cm-text-shine', html)
         self.assertNotIn('href="#fitur"', html)
         self.assertNotIn('href="#cara-kerja"', html)
+        self.assertNotIn('/notifications/', html)
         self.assertEqual(self.client.get('/people/').status_code, 404)
         self.assertEqual(self.client.get('/projects/').status_code, 404)
-
-        # Disabling announcements removes Pengumuman from navbar
-        config = SiteConfig.get_solo()
-        config.announcements_enabled = False
-        config.save()
-        hidden_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
-        self.assertNotIn('/announcements/', hidden_html)
 
     def test_landing_page_shows_role_dropdown_and_logout_when_authenticated(self):
         campus_user = sync_sso_user(
@@ -152,6 +145,8 @@ class LandingPageTests(TestCase):
         self.client.force_login(campus_user)
         user_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
         self.assertIn('Budi Santoso', user_html)
+        self.assertIn('/notifications/', user_html)
+        self.assertIn('aria-label="Menu akun Budi Santoso"', user_html)
         self.assertIn('/talents/edit/', user_html)
         self.assertIn('/portfolio/edit/', user_html)
         self.assertIn('/recruitments/my-recruitment/', user_html)
@@ -163,6 +158,7 @@ class LandingPageTests(TestCase):
         self.client.force_login(admin_user)
         admin_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
         self.assertIn('Citra Admin', admin_html)
+        self.assertIn('/notifications/', admin_html)
         self.assertIn('/manage/', admin_html)
         self.assertIn('/accounts/logout/', admin_html)
         self.assertNotIn('/portfolio/edit/', admin_html)
