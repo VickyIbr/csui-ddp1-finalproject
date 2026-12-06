@@ -4,30 +4,30 @@
 <section class="py-8 sm:py-12">
   <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
-      <aside class="lg:col-span-3" aria-label="Navigasi Dashboard Pengguna">
-        <div class="rounded-2xl border border-border bg-card p-3 shadow-subtle lg:sticky lg:top-24">
-          <p class="hidden px-3 pb-2 pt-1 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">
+      <aside class="cm-enter lg:col-span-3" aria-label="Navigasi Dashboard Pengguna">
+        <div class="cm-soft-gradient-panel rounded-2xl border border-border bg-card p-3 shadow-subtle lg:sticky lg:top-24">
+          <p class="hidden px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">
             Dashboard Pengguna
           </p>
           <nav class="flex flex-wrap gap-1.5 lg:flex-col">
             <a
               href="{% url 'talents:profile_edit' %}"
               {% if request.resolver_match.app_name == 'talents' %}aria-current="page"{% endif %}
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-colors lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'talents' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'talents' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
               Profil Wajib
             </a>
             <a
               href="{% url 'portfolio:editor' %}"
               {% if request.resolver_match.app_name == 'portfolio' %}aria-current="page"{% endif %}
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-colors lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'portfolio' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'portfolio' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
               Portofolio
             </a>
             <a
               href="{% url 'projects:my_recruitment' %}"
               {% if request.resolver_match.url_name == 'my_recruitment' %}aria-current="page"{% endif %}
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-colors lg:flex-none lg:justify-start {% if request.resolver_match.url_name == 'my_recruitment' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.url_name == 'my_recruitment' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
               Rekrutmen Saya
             </a>
@@ -43,7 +43,7 @@
         </div>
       </aside>
 
-      <div class="space-y-8 lg:col-span-9">
+      <div class="cm-enter cm-delay-1 space-y-8 lg:col-span-9">
         {% block dashboard_content %}{% endblock %}
       </div>
     </div>

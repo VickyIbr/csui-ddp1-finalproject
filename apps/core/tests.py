@@ -13,7 +13,6 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.formats import localize
 
 from apps.accounts.cas import CasUser
 from apps.accounts.models import AccountRole, UserProfile
@@ -21,7 +20,6 @@ from apps.accounts.services import sync_sso_user
 from apps.core.models import Announcement, SiteConfig
 from apps.execution.models import Milestone
 from apps.portfolio.models import PortfolioMode, PortfolioPage
-from apps.portfolio.sanitizer import PORTFOLIO_CSP
 from apps.projects.models import (
     Project,
     ProjectApplication,
@@ -189,6 +187,9 @@ class LandingPageTests(TestCase):
                 self.assertNotIn(forbidden, content, msg=f'Forbidden token {forbidden!r} in {path}')
             self.assertIsNone(anda_re.search(content), msg=f'Found formal "Anda" in {path}')
 
+            if path.name not in {'login.html', 'dev_login.html'}:
+                self.assertNotIn('SSO UI', content, msg=f'Found SSO UI copy outside login in {path}')
+
             lines = content.splitlines()
             for idx, line in enumerate(lines):
                 if 'font-heading' in line:
@@ -199,6 +200,21 @@ class LandingPageTests(TestCase):
                             prev,
                             msg=f'Found font-mono eyebrow directly above font-heading in {path}:{idx + 1}',
                         )
+
+        for hidden_rep in (
+            templates_dir / 'portfolio' / 'public_profile.html',
+            templates_dir / 'talents' / 'partials' / 'community_results.html',
+            templates_dir / 'accounts' / 'profile.html',
+        ):
+            self.assertNotIn('Reputasi', hidden_rep.read_text(encoding='utf-8'))
+
+        login_tpl = (templates_dir / 'accounts' / 'login.html').read_text(encoding='utf-8')
+        for forbidden_login in (
+            'Admin Internal',
+            'Pilih jalur masuk sesuai peranmu di kampus.',
+            'Gunakan akun SSO UI milikmu',
+        ):
+            self.assertNotIn(forbidden_login, login_tpl)
 
 
 class LandingPageContextTests(TestCase):
@@ -340,8 +356,6 @@ class CampuMatchEndToEndFlowTests(TestCase):
             reverse('talents:skill_add'),
             {
                 'skill_name': 'Python',
-                'proficiency': 4,
-                'is_top_skill': 'on',
             },
             HTTP_HX_REQUEST='true',
         )
@@ -454,8 +468,7 @@ class CampuMatchEndToEndFlowTests(TestCase):
         pub_html = pub_res.content.decode('utf-8')
         self.assertIn('Kajian Pasar UMKM Depok', pub_html)
         self.assertIn('Platform Riset E2E UI', pub_html)
-        self.assertIn(localize(Decimal('4.67')), pub_html)
-        self.assertIn('1 ulasan', pub_html)
+        self.assertNotIn('Reputasi', pub_html)
 
         bad_hover_pair = re.compile(r'class="[^"]*\bbg-primary\b[^"]*\bhover:bg-secondary\b[^"]*"')
         for html in (ws_html, editor_html, pub_html):
@@ -535,10 +548,17 @@ class LogoIntegrationTests(TestCase):
         css_path = settings.BASE_DIR / 'static' / 'css' / 'tailwind.css'
         self.assertTrue(css_path.is_file())
         css_text = css_path.read_text(encoding='utf-8')
-        for token in ('.cm-brand-trigger', '.cm-logo-stroke', 'cm-trace', 'prefers-reduced-motion'):
+        for token in (
+            '.cm-brand-trigger',
+            '.cm-logo-stroke',
+            'cm-trace',
+            '.cm-soft-gradient-panel',
+            '.cm-landing-dots',
+            'prefers-reduced-motion',
+        ):
             self.assertIn(token, css_text)
 
-    def test_raw_portfolio_csp_and_isolation_unchanged(self):
+    def test_raw_portfolio_route_soft_disabled_and_logo_absent(self):
         user = sync_sso_user(
             CasUser(
                 username='raw.logo',
@@ -556,12 +576,7 @@ class LogoIntegrationTests(TestCase):
         )
 
         res = self.client.get(reverse('portfolio:raw', args=['raw_logo']))
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Security-Policy'], PORTFOLIO_CSP)
-        html = res.content.decode('utf-8')
-        self.assertNotIn('cm-nav-path', html)
-        self.assertNotIn('cm-footer-path', html)
-        self.assertNotIn('campumatch-logo.svg', html)
+        self.assertEqual(res.status_code, 404)
 
 
 class AnnouncementDirectoryTests(TestCase):

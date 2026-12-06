@@ -3,22 +3,32 @@
 {% block title %}CampuMatch | Kolaborasi Tim Lintas Fakultas{% endblock %}
 
 {% block content %}
-<section
-  class="relative pt-12 pb-16 sm:pt-16 sm:pb-24 lg:pt-20"
+<div
+  class="relative overflow-x-clip"
   x-data="{
     py: 0,
+    pyDot: 0,
     ticking: false,
     onScroll() {
       if (this.ticking || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       this.ticking = true;
       requestAnimationFrame(() => {
-        this.py = Math.min(window.scrollY * 0.18, 90);
+        const sy = window.scrollY || 0;
+        this.py = Math.min(sy * 0.18, 90);
+        this.pyDot = Math.max(-sy * 0.12, -160);
         this.ticking = false;
       });
     }
   }"
   @scroll.window.passive="onScroll()"
 >
+  <div
+    aria-hidden="true"
+    class="cm-landing-dots pointer-events-none absolute -top-24 inset-x-0 -bottom-24 z-0"
+    :style="'transform: translate3d(0, ' + pyDot + 'px, 0)'"
+  ></div>
+  <div class="relative z-10">
+<section class="relative pt-12 pb-16 sm:pt-16 sm:pb-24 lg:pt-20">
   <div
     aria-hidden="true"
     class="cm-hero-mesh pointer-events-none absolute -top-24 inset-x-0 -bottom-8 z-0"
@@ -251,4 +261,6 @@
     </div>
   </div>
 </section>
+  </div>
+</div>
 {% endblock %}
