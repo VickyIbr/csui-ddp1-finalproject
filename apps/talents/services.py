@@ -1,12 +1,12 @@
-"""Domain services for admin-curated skill selection and user competence matrices."""
+"""Domain services for admin-curated skill selection and sortable Key Skills."""
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, QuerySet
-from django.http import Http404
 
 from apps.talents.models import Skill, SkillAlias, UserSkill
-from apps.talents.validators import validate_http_url
+
+MAX_USER_SKILLS = 10
 
 
 def resolve_curated_skill(raw_name: str) -> Skill:
@@ -39,45 +39,56 @@ def search_skills(query: str, limit: int = 12) -> QuerySet[Skill]:
 
 
 @transaction.atomic
-def upsert_user_skill(
-    user,
-    raw_skill_name: str,
-    proficiency: int = 3,
-    proof_url: str = '',
-    is_top_skill: bool = False,
-) -> UserSkill:
-    """Attach or update an admin-curated skill on a user's competence matrix."""
-    if not isinstance(proficiency, int) or isinstance(proficiency, bool):
-        raise ValidationError('Tingkat kemahiran harus berupa bilangan bulat 1-5.')
-    if proficiency < 1 or proficiency > 5:
-        raise ValidationError('Tingkat kemahiran harus berada di antara 1 hingga 5.')
-
-    cleaned_url = validate_http_url(proof_url)
+def upsert_user_skill(user, raw_skill_name: str) -> UserSkill:
+    """Attach an admin-curated Key Skill to a user profile (capped at MAX_USER_SKILLS)."""
     skill = resolve_curated_skill(raw_skill_name)
-    user_skill, _ = UserSkill.objects.update_or_create(
+    owned = list(UserSkill.objects.select_for_update().filter(user=user).order_by('display_order', 'id'))
+    for existing in owned:
+        if existing.skill_id == skill.id:
+            return existing
+
+    if len(owned) >= MAX_USER_SKILLS:
+        raise ValidationError(
+            f'Kamu maksimal dapat menyimpan {MAX_USER_SKILLS} Key Skills. Hapus salah satu jika ingin mengganti.'
+        )
+
+    return UserSkill.objects.create(
         user=user,
         skill=skill,
-        defaults={
-            'proficiency': proficiency,
-            'proof_url': cleaned_url,
-            'is_top_skill': bool(is_top_skill),
-        },
+        display_order=len(owned),
     )
-    return user_skill
 
 
 @transaction.atomic
-def toggle_top_skill(user, user_skill_id: int) -> UserSkill:
-    """Toggle Top Skill highlight for an owned UserSkill."""
-    user_skill = UserSkill.objects.select_for_update().filter(id=user_skill_id, user=user).first()
-    if user_skill is None:
-        raise Http404('Keahlian tidak ditemukan.')
-    user_skill.is_top_skill = not user_skill.is_top_skill
-    user_skill.save(update_fields=['is_top_skill', 'updated_at'])
-    return user_skill
+def reorder_user_skills(user, ordered_ids: list[int]) -> list[UserSkill]:
+    """Persist an exact user-owned ordering so positions 0-2 become Top Skills."""
+    owned_rows = list(UserSkill.objects.select_for_update().filter(user=user).order_by('display_order', 'id'))
+    owned_map = {row.id: row for row in owned_rows}
+    if not owned_rows:
+        raise ValidationError('Belum ada keahlian untuk diurutkan.')
+    if len(ordered_ids) != len(owned_map) or set(ordered_ids) != set(owned_map.keys()):
+        raise ValidationError('Daftar urutan keahlian tidak lengkap atau tidak valid.')
+
+    reordered: list[UserSkill] = []
+    for idx, skill_id in enumerate(ordered_ids):
+        row = owned_map[skill_id]
+        if row.display_order != idx:
+            row.display_order = idx
+            row.save(update_fields=['display_order', 'updated_at'])
+        reordered.append(row)
+    return reordered
 
 
+@transaction.atomic
 def remove_user_skill(user, user_skill_id: int) -> bool:
-    """Delete a UserSkill only if owned by user; return whether a row was removed."""
+    """Delete a UserSkill if owned by user and re-compact remaining display_order."""
     deleted_count, _ = UserSkill.objects.filter(id=user_skill_id, user=user).delete()
-    return deleted_count > 0
+    if deleted_count == 0:
+        return False
+
+    remaining = list(UserSkill.objects.select_for_update().filter(user=user).order_by('display_order', 'id'))
+    for idx, row in enumerate(remaining):
+        if row.display_order != idx:
+            row.display_order = idx
+            row.save(update_fields=['display_order'])
+    return True

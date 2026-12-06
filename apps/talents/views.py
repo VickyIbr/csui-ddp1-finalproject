@@ -24,9 +24,10 @@ from apps.accounts.org_mapper import (
 from apps.talents.forms import AvailabilityForm, MandatoryProfileForm, UserSkillForm
 from apps.talents.models import Skill, UserSkill
 from apps.talents.services import (
+    MAX_USER_SKILLS,
     remove_user_skill,
+    reorder_user_skills,
     search_skills,
-    toggle_top_skill,
     upsert_user_skill,
 )
 from apps.talents.validators import (
@@ -176,10 +177,13 @@ def skill_autocomplete_view(request):
 
 def _skill_matrix_context(user, *, skill_form=None, skill_error: str = ''):
     return {
-        'user_skills': UserSkill.objects.select_related('skill').filter(user=user),
+        'user_skills': list(
+            UserSkill.objects.select_related('skill').filter(user=user).order_by('display_order', 'id')
+        ),
         'curated_skills': list(Skill.objects.all()),
         'skill_form': skill_form or UserSkillForm(),
         'skill_error': skill_error,
+        'max_skills': MAX_USER_SKILLS,
     }
 
 
@@ -187,18 +191,12 @@ def _skill_matrix_context(user, *, skill_form=None, skill_error: str = ''):
 @user_role_required
 @require_POST
 def skill_add_view(request):
-    """Add or update an admin-curated skill on the current user's matrix."""
+    """Add an admin-curated Key Skill to the current user's sortable skills list."""
     form = UserSkillForm(request.POST)
     skill_error = ''
     if form.is_valid():
         try:
-            upsert_user_skill(
-                request.user,
-                form.cleaned_data['skill_name'],
-                proficiency=form.cleaned_data['proficiency'],
-                proof_url=form.cleaned_data['proof_url'],
-                is_top_skill=form.cleaned_data.get('is_top_skill', False),
-            )
+            upsert_user_skill(request.user, form.cleaned_data['skill_name'])
         except ValidationError as exc:
             skill_error = '; '.join(exc.messages)
     else:
@@ -218,23 +216,56 @@ def skill_add_view(request):
     if skill_error:
         messages.error(request, skill_error)
     else:
-        messages.success(request, 'Keahlian berhasil disimpan.')
+        messages.success(request, 'Keahlian berhasil ditambahkan.')
     return redirect('portfolio:editor')
 
 
 @login_required
 @user_role_required
 @require_POST
-def skill_toggle_top_view(request, pk: int):
-    """Toggle whether an owned UserSkill is highlighted as a Top Skill."""
-    toggle_top_skill(request.user, pk)
+def skill_reorder_view(request):
+    """Persist Key Skills order via drag-and-drop ID list or Naik/Turun direction."""
+    skill_error = ''
+    raw_list = request.POST.getlist('skill_ids')
+    if not raw_list and request.POST.get('ordered_ids'):
+        raw_list = [tok for tok in request.POST.get('ordered_ids', '').split(',') if tok.strip()]
+
+    try:
+        if raw_list:
+            ordered_ids = [int(item) for item in raw_list]
+        else:
+            move_id = int(request.POST.get('move_id', ''))
+            direction = request.POST.get('direction', '').strip().lower()
+            if direction not in {'up', 'down'}:
+                raise ValueError('Arah urutan tidak valid.')
+            ordered_ids = list(
+                UserSkill.objects.filter(user=request.user)
+                .order_by('display_order', 'id')
+                .values_list('id', flat=True)
+            )
+            if move_id not in ordered_ids:
+                raise ValidationError('Keahlian tidak ditemukan.')
+            idx = ordered_ids.index(move_id)
+            swap_idx = idx - 1 if direction == 'up' else idx + 1
+            if 0 <= swap_idx < len(ordered_ids):
+                ordered_ids[idx], ordered_ids[swap_idx] = ordered_ids[swap_idx], ordered_ids[idx]
+        reorder_user_skills(request.user, ordered_ids)
+    except ValueError:
+        skill_error = 'Urutan keahlian tidak valid.'
+    except ValidationError as exc:
+        skill_error = '; '.join(exc.messages)
+
     if request.headers.get('HX-Request') == 'true':
         return render(
             request,
             'talents/partials/skill_matrix.html',
-            _skill_matrix_context(request.user),
+            _skill_matrix_context(request.user, skill_error=skill_error),
         )
-    messages.success(request, 'Prioritas Top Skill diperbarui.')
+
+    if skill_error:
+        messages.error(request, skill_error)
+    else:
+        messages.success(request, 'Urutan keahlian berhasil diperbarui.')
     return redirect('portfolio:editor')
 
 
@@ -299,7 +330,7 @@ def community_directory_view(request):
         .prefetch_related(
             Prefetch(
                 'user__skills',
-                queryset=UserSkill.objects.select_related('skill').order_by('-is_top_skill', '-proficiency', 'skill__name'),
+                queryset=UserSkill.objects.select_related('skill').order_by('display_order', 'id'),
                 to_attr='prefetched_skills',
             )
         )
@@ -312,12 +343,12 @@ def community_directory_view(request):
         if profile is None:
             continue
         skills_list = getattr(profile.user, 'prefetched_skills', [])
-        top_skills = [us for us in skills_list if us.is_top_skill] or skills_list[:3]
+        top_skills = skills_list[:3]
         community_cards.append(
             {
                 'profile': profile,
                 'available_hours': profile.weekly_available_hours,
-                'top_skills': top_skills[:4],
+                'top_skills': top_skills,
             }
         )
 

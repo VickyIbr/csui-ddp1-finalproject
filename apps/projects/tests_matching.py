@@ -43,23 +43,23 @@ class MatchingEngineTests(TestCase):
             state=ProjectState.OPEN_RECRUITMENT,
         )
 
-        # Skilled student (high skill, low availability)
+        # Skilled student (Python as Top Skill #1, low availability)
         self.skilled_user = User.objects.create_user(username='skilled.ui')
         self.skilled_profile = UserProfile.objects.create(
             user=self.skilled_user,
             faculty='Fakultas Ilmu Komputer',
             weekly_available_hours=2,
         )
-        UserSkill.objects.create(user=self.skilled_user, skill=self.skill_py, proficiency=5)
+        UserSkill.objects.create(user=self.skilled_user, skill=self.skill_py, display_order=0)
 
-        # Available student (moderate skill, high availability)
+        # Available student (Python at Key Skill #4, high availability)
         self.avail_user = User.objects.create_user(username='avail.ui')
         self.avail_profile = UserProfile.objects.create(
             user=self.avail_user,
             faculty='Fakultas Ekonomi & Bisnis',
             weekly_available_hours=20,
         )
-        UserSkill.objects.create(user=self.avail_user, skill=self.skill_py, proficiency=3)
+        UserSkill.objects.create(user=self.avail_user, skill=self.skill_py, display_order=3)
 
         # Admin operators must never appear in matches
         self.dosen_user = User.objects.create_user(username='dosen.ui')
@@ -70,7 +70,7 @@ class MatchingEngineTests(TestCase):
             faculty='Fakultas Ekonomi & Bisnis',
             weekly_available_hours=20,
         )
-        UserSkill.objects.create(user=self.dosen_user, skill=self.skill_py, proficiency=5)
+        UserSkill.objects.create(user=self.dosen_user, skill=self.skill_py, display_order=0)
 
     def test_custom_weights_shift_candidate_ranking(self):
         skill_heavy_role = ProjectRole.objects.create(

@@ -7,10 +7,11 @@ from django.urls import reverse
 from apps.accounts.models import AccountRole, UserProfile
 from apps.talents.models import Skill, SkillAlias, SkillCategory, UserSkill
 from apps.talents.services import (
+    MAX_USER_SKILLS,
     remove_user_skill,
+    reorder_user_skills,
     resolve_curated_skill,
     search_skills,
-    toggle_top_skill,
     upsert_user_skill,
 )
 
@@ -41,45 +42,54 @@ class TalentsServicesTests(TestCase):
         results = list(search_skills('py'))
         self.assertIn(self.python_skill, results)
 
-    def test_upsert_user_skill_and_top_skill_toggle(self):
-        user_skill = upsert_user_skill(
-            self.user,
-            'Py',
-            proficiency=4,
-            proof_url='https://github.com/tirta',
-            is_top_skill=True,
-        )
-        self.assertEqual(user_skill.skill_id, self.python_skill.id)
-        self.assertEqual(user_skill.proficiency, 4)
-        self.assertTrue(user_skill.is_top_skill)
+    def test_upsert_key_skills_max_10_reorder_and_top_3(self):
+        first = upsert_user_skill(self.user, 'Py')
+        self.assertEqual(first.skill_id, self.python_skill.id)
+        self.assertEqual(first.display_order, 0)
+        self.assertTrue(first.is_top_skill)
 
-        toggled = toggle_top_skill(self.user, user_skill.id)
-        self.assertFalse(toggled.is_top_skill)
-
-        updated = upsert_user_skill(
-            self.user,
-            'Python3',
-            proficiency=5,
-            proof_url='https://github.com/tirta/repo',
-            is_top_skill=False,
-        )
-        self.assertEqual(updated.id, user_skill.id)
-        self.assertEqual(updated.proficiency, 5)
+        # Adding alias for an already-owned skill returns existing row without duplicate
+        same = upsert_user_skill(self.user, 'Python3')
+        self.assertEqual(same.id, first.id)
         self.assertEqual(UserSkill.objects.filter(user=self.user).count(), 1)
 
-        with self.assertRaises(ValidationError):
-            upsert_user_skill(self.user, 'Python', proficiency=6)
+        # Fill up to MAX_USER_SKILLS (10)
+        created_ids = [first.id]
+        for idx in range(2, MAX_USER_SKILLS + 1):
+            extra_skill = Skill.objects.create(name=f'Skill {idx}', category=SkillCategory.TECH, is_verified=True)
+            row = upsert_user_skill(self.user, extra_skill.name)
+            self.assertEqual(row.display_order, idx - 1)
+            created_ids.append(row.id)
 
+        overflow_skill = Skill.objects.create(name='Skill 11', category=SkillCategory.TECH, is_verified=True)
         with self.assertRaises(ValidationError):
-            upsert_user_skill(self.user, 'Python', proficiency=3, proof_url='javascript:alert(1)')
+            upsert_user_skill(self.user, overflow_skill.name)
 
-    def test_remove_user_skill_scopes_to_owner(self):
-        user_skill = upsert_user_skill(self.user, 'Python', proficiency=4)
+        # Reorder reverses list -> positions 0..2 are automatically Top Skills
+        reversed_ids = list(reversed(created_ids))
+        reordered = reorder_user_skills(self.user, reversed_ids)
+        self.assertEqual([r.id for r in reordered], reversed_ids)
+        self.assertTrue(reordered[0].is_top_skill)
+        self.assertTrue(reordered[2].is_top_skill)
+        self.assertFalse(reordered[3].is_top_skill)
+
+        # Partial or non-owned ID lists are rejected
+        other_skill = upsert_user_skill(self.other_user, 'Python')
+        with self.assertRaises(ValidationError):
+            reorder_user_skills(self.user, reversed_ids[:-1] + [other_skill.id])
+
+    def test_remove_user_skill_scopes_to_owner_and_recompacts_order(self):
+        user_skill = upsert_user_skill(self.user, 'Python')
+        second_skill = Skill.objects.create(name='Go', category=SkillCategory.TECH, is_verified=True)
+        us2 = upsert_user_skill(self.user, second_skill.name)
+
         self.assertFalse(remove_user_skill(self.other_user, user_skill.id))
         self.assertTrue(UserSkill.objects.filter(id=user_skill.id).exists())
 
         self.assertTrue(remove_user_skill(self.user, user_skill.id))
         self.assertFalse(UserSkill.objects.filter(id=user_skill.id).exists())
+        us2.refresh_from_db()
+        self.assertEqual(us2.display_order, 0)
 
     def test_seed_skills_command_is_idempotent(self):
         call_command('seed_skills')
@@ -199,7 +209,7 @@ class TalentsViewsTests(TestCase):
         available = self.client.get(reverse('talents:username_check'), {'slug': 'tirta.baru'})
         self.assertContains(available, 'Username tersedia')
 
-    def test_htmx_curated_skill_add_toggle_and_owner_scoped_delete(self):
+    def test_htmx_curated_skill_add_reorder_and_owner_scoped_delete(self):
         self.client.force_login(self.user)
 
         autocomplete = self.client.get(reverse('talents:skill_search'), {'skill_name': 'Dja'})
@@ -209,7 +219,7 @@ class TalentsViewsTests(TestCase):
         # Unlisted skill must be rejected
         bad_res = self.client.post(
             reverse('talents:skill_add'),
-            {'skill_name': 'Unknown Skill X', 'proficiency': 4},
+            {'skill_name': 'Unknown Skill X'},
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(bad_res.status_code, 200)
@@ -217,21 +227,49 @@ class TalentsViewsTests(TestCase):
 
         add_res = self.client.post(
             reverse('talents:skill_add'),
-            {'skill_name': 'DRF-Alt', 'proficiency': 4, 'proof_url': 'https://github.com/tirta/p1', 'is_top_skill': 'on'},
+            {'skill_name': 'DRF-Alt'},
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(add_res.status_code, 200)
         self.assertContains(add_res, 'Django')
+        self.assertNotContains(add_res, 'Level (1-5)')
+        self.assertNotContains(add_res, 'Tautan Bukti')
         user_skill = UserSkill.objects.get(user=self.user, skill=self.skill)
+        self.assertEqual(user_skill.display_order, 0)
         self.assertTrue(user_skill.is_top_skill)
 
-        toggle_res = self.client.post(
-            reverse('talents:skill_toggle_top', args=[user_skill.id]),
+        skill2 = Skill.objects.create(name='PostgreSQL', category=SkillCategory.TECH, is_verified=True)
+        add_res2 = self.client.post(
+            reverse('talents:skill_add'),
+            {'skill_name': skill2.name},
             HTTP_HX_REQUEST='true',
         )
-        self.assertEqual(toggle_res.status_code, 200)
+        self.assertEqual(add_res2.status_code, 200)
+        user_skill2 = UserSkill.objects.get(user=self.user, skill=skill2)
+        self.assertEqual(user_skill2.display_order, 1)
+
+        # Up/Down move button + drag-and-drop ordered_ids reorder
+        move_res = self.client.post(
+            reverse('talents:skill_reorder'),
+            {'move_id': user_skill2.id, 'direction': 'up'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(move_res.status_code, 200)
         user_skill.refresh_from_db()
-        self.assertFalse(user_skill.is_top_skill)
+        user_skill2.refresh_from_db()
+        self.assertEqual(user_skill2.display_order, 0)
+        self.assertEqual(user_skill.display_order, 1)
+
+        drag_res = self.client.post(
+            reverse('talents:skill_reorder'),
+            {'ordered_ids': f'{user_skill.id},{user_skill2.id}'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(drag_res.status_code, 200)
+        user_skill.refresh_from_db()
+        user_skill2.refresh_from_db()
+        self.assertEqual(user_skill.display_order, 0)
+        self.assertEqual(user_skill2.display_order, 1)
 
         # Other user cannot delete Tirta's skill
         self.client.force_login(self.other_user)
@@ -249,6 +287,8 @@ class TalentsViewsTests(TestCase):
         )
         self.assertEqual(del_res.status_code, 200)
         self.assertFalse(UserSkill.objects.filter(id=user_skill.id).exists())
+        user_skill2.refresh_from_db()
+        self.assertEqual(user_skill2.display_order, 0)
 
     def test_community_directory_excludes_admins_taken_down_and_supports_seeded_pagination(self):
         User = get_user_model()
@@ -268,7 +308,7 @@ class TalentsViewsTests(TestCase):
 
         # Re-enable Budi + create 10 extra members (12 total) to verify seeded pagination
         UserProfile.objects.filter(user=self.other_user).update(is_portfolio_taken_down=False)
-        upsert_user_skill(self.other_user, 'Django', proficiency=5, is_top_skill=True)
+        upsert_user_skill(self.other_user, 'Django')
         for idx in range(1, 11):
             extra = User.objects.create_user(username=f'member{idx}.ui')
             UserProfile.objects.create(

@@ -57,7 +57,7 @@ def score_candidate_for_role(
     """Compute weighted compatibility and missing must-haves for (profile, role)."""
     if user_skill_map is None:
         user_skill_map = dict(
-            UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', 'proficiency')
+            UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', 'display_order')
         )
     if team_faculties is None:
         team_faculties = _team_faculties_for_project(role.project)
@@ -72,13 +72,13 @@ def score_candidate_for_role(
         for req in reqs:
             weight = 2.0 if req.requirement_type == RoleRequirementType.MUST_HAVE else 1.0
             total_weight += weight
-            candidate_prof = user_skill_map.get(req.skill_id, 0)
-            if candidate_prof <= 0:
+            skill_rank = user_skill_map.get(req.skill_id)
+            if skill_rank is None:
                 fit = 0.0
                 if req.requirement_type == RoleRequirementType.MUST_HAVE:
                     missing_must_haves.append(req.skill.name)
             else:
-                fit = min(1.0, candidate_prof / max(1, req.min_proficiency))
+                fit = 1.0 if skill_rank < 3 else 0.70
             weighted_sum += weight * fit
         skill_score = (weighted_sum / total_weight) * 100.0 if total_weight else 100.0
         if missing_must_haves:
@@ -142,10 +142,10 @@ def rank_candidates_for_role(
 
     user_ids = [p.user_id for p in profiles]
     skills_by_user: dict[int, dict[int, int]] = {}
-    for uid, sid, prof in UserSkill.objects.filter(user_id__in=user_ids).values_list(
-        'user_id', 'skill_id', 'proficiency'
+    for uid, sid, rank in UserSkill.objects.filter(user_id__in=user_ids).values_list(
+        'user_id', 'skill_id', 'display_order'
     ):
-        skills_by_user.setdefault(uid, {})[sid] = prof
+        skills_by_user.setdefault(uid, {})[sid] = rank
 
     team_faculties = _team_faculties_for_project(role.project)
 
@@ -191,7 +191,7 @@ def rank_roles_for_candidate(
     )
 
     user_skill_map = dict(
-        UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', 'proficiency')
+        UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', 'display_order')
     )
 
     scored = []

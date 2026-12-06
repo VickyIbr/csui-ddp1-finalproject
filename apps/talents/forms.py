@@ -126,21 +126,15 @@ class AvailabilityForm(forms.ModelForm):
 
 
 class UserSkillForm(forms.Form):
-    """Add or update an admin-curated skill on the user's competence matrix."""
+    """Add an admin-curated Key Skill to the user's sortable skills list."""
 
-    skill_name = forms.CharField(max_length=80, label='Keahlian (Katalog Resmi)')
-    proficiency = forms.IntegerField(min_value=1, max_value=5, initial=3, label='Kemahiran (1-5)')
-    proof_url = forms.CharField(required=False, max_length=300, label='Tautan Bukti')
-    is_top_skill = forms.BooleanField(required=False, initial=False, label='Tandai sebagai Top Skill')
+    skill_name = forms.CharField(max_length=80, label='Tambah Keahlian (Katalog Resmi)')
 
     def clean_skill_name(self):
         value = ' '.join((self.cleaned_data.get('skill_name') or '').strip().split())
         if not value:
             raise ValidationError('Nama keahlian tidak boleh kosong.')
         return value
-
-    def clean_proof_url(self):
-        return validate_http_url(self.cleaned_data.get('proof_url', ''))
 
 
 ProfileEditorForm = PortfolioIdentityForm
