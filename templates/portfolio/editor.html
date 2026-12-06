@@ -1,8 +1,12 @@
 {% extends "partials/user_dashboard_shell.html" %}
+{% load static %}
 
 {% block title %}Portofolio Studio | CampuMatch{% endblock %}
 
 {% block dashboard_content %}
+<script src="{% static 'js/month_picker.js' %}"></script>
+<script src="{% static 'js/image_cropper.js' %}"></script>
+
 <header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
   <div class="space-y-1">
     <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -29,7 +33,7 @@
 </div>
 {% endif %}
 
-<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8 space-y-5">
+<section class="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8">
   <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
     <div class="space-y-1">
       <h2 class="font-heading text-xl font-semibold text-card-foreground">1. Headline, Deskripsi &amp; Tautan</h2>
@@ -89,23 +93,44 @@
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {% for field in identity_form %}
-        {% if field.name in 'linkedin,website' %}
-        <div class="space-y-1.5">
-          <label for="{{ field.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-            {{ field.label }}
-          </label>
+      <div class="space-y-1.5">
+        <label for="{{ identity_form.linkedin.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Username LinkedIn
+        </label>
+        <div class="flex min-h-12 overflow-hidden rounded-xl border border-border bg-surface focus-within:border-secondary focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-ring">
+          <span class="inline-flex shrink-0 items-center border-r border-border bg-muted px-3 font-mono text-xs text-muted-foreground">
+            https://linkedin.com/in/
+          </span>
           <input
-            id="{{ field.id_for_label }}"
-            name="{{ field.html_name }}"
-            type="url"
-            value="{{ field.value|default:'' }}"
-            placeholder="https://..."
-            class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+            id="{{ identity_form.linkedin.id_for_label }}"
+            name="{{ identity_form.linkedin.html_name }}"
+            type="text"
+            value="{{ identity_form.linkedin.value|default:'' }}"
+            placeholder="username-linkedin"
+            class="min-h-12 w-full bg-transparent px-3 text-sm text-foreground focus:outline-none"
           >
         </div>
+        {% if identity_form.linkedin.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ identity_form.linkedin.errors|join:", " }}</p>
         {% endif %}
-      {% endfor %}
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="{{ identity_form.website.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Website
+        </label>
+        <input
+          id="{{ identity_form.website.id_for_label }}"
+          name="{{ identity_form.website.html_name }}"
+          type="url"
+          value="{{ identity_form.website.value|default:'' }}"
+          placeholder="https://..."
+          class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+        {% if identity_form.website.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ identity_form.website.errors|join:", " }}</p>
+        {% endif %}
+      </div>
     </div>
 
     <button
@@ -117,26 +142,27 @@
   </form>
 </section>
 
-<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8 space-y-5">
+<section class="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8">
   <div class="space-y-1">
     <h2 class="font-heading text-xl font-semibold text-card-foreground">2. Key Skills &amp; Top Skills</h2>
     <p class="text-sm text-muted-foreground">
-      Pilih hingga 10 keahlian dari katalog resmi dan atur urutannya. Tiga keahlian teratas tampil sebagai Top Skills.
+      Pilih dari rekomendasi atau ketik keahlianmu sendiri, lalu geser atau klik naik/turun. Tiga teratas tampil sebagai Top Skills.
     </p>
   </div>
   {% include "talents/partials/skill_matrix.html" %}
 </section>
 
-<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8 space-y-6">
+<section class="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8">
   <div class="space-y-1">
-    <h2 class="font-heading text-xl font-semibold text-card-foreground">3. Daftar Proyek &amp; Karyamu</h2>
+    <h2 class="font-heading text-xl font-semibold text-card-foreground">3. Portofolio Proyek &amp; Karya</h2>
     <p class="text-sm text-muted-foreground">
-      Tambahkan proyek pribadi, lomba, riset, atau karya lain untuk kamu tampilkan di halaman portofolio publikmu.
+      Kelola proyek pribadi maupun proyek terverifikasi CampuMatch secara terpadu, atur periode, unggah hingga {{ max_project_images }} foto dokumentasi 4:3, dan geser urutan tampilnya.
     </p>
   </div>
 
   <form
     method="post"
+    enctype="multipart/form-data"
     action="{% if editing_project %}{% url 'portfolio:project_edit' editing_project.id %}{% else %}{% url 'portfolio:project_add' %}{% endif %}"
     class="space-y-4 rounded-2xl border border-border bg-surface p-5"
   >
@@ -181,21 +207,104 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div class="space-y-1.5">
-        <label for="{{ project_form.timeframe.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Waktu / Periode
-        </label>
-        <input
-          id="{{ project_form.timeframe.id_for_label }}"
-          name="{{ project_form.timeframe.html_name }}"
-          type="text"
-          value="{{ project_form.timeframe.value|default:'' }}"
-          placeholder="Mis. Agu - Nov 2026"
-          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+    <div
+      class="grid grid-cols-1 gap-4 sm:grid-cols-3"
+      x-data="{ isOngoing: {% if project_form.is_ongoing.value %}true{% else %}false{% endif %} }"
+    >
+      <!-- Start Month Picker -->
+      <div
+        class="relative space-y-1.5"
+        x-data="cmMonthPicker({ initial: '{{ project_form.start_month.value|default:''|escapejs }}', placeholder: 'Pilih bulan mulai' })"
+        @click.outside="open = false"
+        @keydown.escape.window="open = false"
+      >
+        <span class="block text-sm font-medium text-foreground">Periode Mulai</span>
+        <input type="hidden" name="{{ project_form.start_month.html_name }}" :value="value">
+        <button
+          type="button"
+          @click="open = !open"
+          class="flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-card px-3.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
         >
+          <span x-text="displayLabel()" :class="value ? 'text-foreground font-medium' : 'text-muted-foreground'"></span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </button>
+        <div
+          x-show="open"
+          x-cloak
+          class="absolute left-0 z-30 mt-1 w-64 rounded-2xl border border-border bg-card p-3 shadow-raised"
+        >
+          <div class="mb-2 flex items-center justify-between">
+            <button type="button" @click="prevYear()" class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-xs font-semibold text-foreground hover:bg-muted" aria-label="Tahun sebelumnya">&lsaquo;</button>
+            <span class="font-mono text-sm font-bold text-foreground" x-text="viewYear"></span>
+            <button type="button" @click="nextYear()" class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-xs font-semibold text-foreground hover:bg-muted" aria-label="Tahun berikutnya">&rsaquo;</button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <template x-for="(label, idx) in months" :key="label">
+              <button
+                type="button"
+                @click="selectMonth(idx)"
+                :class="isSelected(idx) ? 'bg-primary text-on-primary font-semibold' : 'bg-surface text-foreground hover:bg-muted'"
+                class="min-h-9 cursor-pointer rounded-lg px-2 text-xs transition-colors"
+                x-text="label"
+              ></button>
+            </template>
+          </div>
+          <button type="button" @click="clearValue()" class="mt-2 w-full cursor-pointer rounded-lg border border-border py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted">
+            Kosongkan
+          </button>
+        </div>
       </div>
 
+      <!-- End Month Picker -->
+      <div
+        class="relative space-y-1.5"
+        x-data="cmMonthPicker({ initial: '{{ project_form.end_month.value|default:''|escapejs }}', placeholder: 'Pilih bulan selesai' })"
+        @click.outside="open = false"
+        @keydown.escape.window="open = false"
+      >
+        <span class="block text-sm font-medium text-foreground">Periode Selesai</span>
+        <input type="hidden" name="{{ project_form.end_month.html_name }}" :value="isOngoing ? '' : value">
+        <button
+          type="button"
+          :disabled="isOngoing"
+          @click="if (!isOngoing) open = !open"
+          class="flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl border border-border bg-card px-3.5 text-sm text-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+        >
+          <span x-text="isOngoing ? 'Sekarang (Present)' : displayLabel()" :class="(!isOngoing && value) ? 'text-foreground font-medium' : 'text-muted-foreground'"></span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </button>
+        <div
+          x-show="open && !isOngoing"
+          x-cloak
+          class="absolute left-0 z-30 mt-1 w-64 rounded-2xl border border-border bg-card p-3 shadow-raised"
+        >
+          <div class="mb-2 flex items-center justify-between">
+            <button type="button" @click="prevYear()" class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-xs font-semibold text-foreground hover:bg-muted" aria-label="Tahun sebelumnya">&lsaquo;</button>
+            <span class="font-mono text-sm font-bold text-foreground" x-text="viewYear"></span>
+            <button type="button" @click="nextYear()" class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-surface text-xs font-semibold text-foreground hover:bg-muted" aria-label="Tahun berikutnya">&rsaquo;</button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <template x-for="(label, idx) in months" :key="label">
+              <button
+                type="button"
+                @click="selectMonth(idx)"
+                :class="isSelected(idx) ? 'bg-primary text-on-primary font-semibold' : 'bg-surface text-foreground hover:bg-muted'"
+                class="min-h-9 cursor-pointer rounded-lg px-2 text-xs transition-colors"
+                x-text="label"
+              ></button>
+            </template>
+          </div>
+          <button type="button" @click="clearValue()" class="mt-2 w-full cursor-pointer rounded-lg border border-border py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted">
+            Kosongkan
+          </button>
+        </div>
+      </div>
+
+      <!-- Ongoing Toggle + Project URL -->
       <div class="space-y-1.5">
         <label for="{{ project_form.project_url.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
           Tautan Karya (Opsional)
@@ -213,19 +322,16 @@
         {% endif %}
       </div>
 
-      <div class="space-y-1.5">
-        <label for="{{ project_form.display_order.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Urutan Tampil
+      <div class="sm:col-span-3">
+        <label class="inline-flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
+          <input
+            type="checkbox"
+            name="{{ project_form.is_ongoing.html_name }}"
+            x-model="isOngoing"
+            class="h-4 w-4 cursor-pointer rounded border-border text-primary focus:ring-ring"
+          >
+          <span>Masih berlangsung sampai sekarang (Present)</span>
         </label>
-        <input
-          id="{{ project_form.display_order.id_for_label }}"
-          name="{{ project_form.display_order.html_name }}"
-          type="number"
-          min="0"
-          max="999"
-          value="{{ project_form.display_order.value|default:0 }}"
-          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-        >
       </div>
     </div>
 
@@ -246,6 +352,52 @@
       {% endif %}
     </div>
 
+    {% if not editing_project %}
+    <div
+      class="space-y-3 rounded-xl border border-border bg-card p-4"
+      x-data="cmImageCropper({ aspectRatio: 4/3, outputWidth: 1200, outputHeight: 900, inputId: 'new-project-doc-input' })"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p class="text-xs font-semibold text-foreground">Foto Dokumentasi Awal (Opsional, Rasio 4:3)</p>
+          <p class="text-xs text-muted-foreground">Geser dan zoom untuk menyesuaikan frame horizontal 4:3. Otomatis dikompres WebP.</p>
+        </div>
+        <label for="new-project-doc-input" class="inline-flex min-h-10 cursor-pointer items-center rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-foreground hover:bg-muted">
+          Pilih Foto 4:3
+        </label>
+        <input
+          id="new-project-doc-input"
+          name="image"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          @change="onFileSelect($event)"
+          class="sr-only"
+        >
+      </div>
+      <p x-show="errorMsg" x-text="errorMsg" role="alert" class="text-xs font-medium text-tertiary-press"></p>
+      <div x-show="hasImage" x-cloak class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-center">
+        <div
+          x-ref="stage"
+          class="cm-crop-stage relative aspect-4/3 w-full max-w-xs overflow-hidden rounded-xl border border-border bg-muted"
+          @pointerdown="startDrag($event)"
+          @pointermove="onDrag($event)"
+          @pointerup="endDrag()"
+          @pointercancel="endDrag()"
+          @wheel.prevent="onWheel($event)"
+        >
+          <img :src="srcUrl" alt="Crop dokumentasi" :style="imageStyle()" draggable="false" class="pointer-events-none max-w-none select-none">
+        </div>
+        <div class="space-y-2">
+          <label class="block text-xs font-medium text-foreground">
+            Zoom (<span class="font-mono" x-text="zoom.toFixed(1) + 'x'"></span>)
+            <input type="range" min="1" max="3" step="0.05" x-model.number="zoom" @input="onZoomChange()" class="mt-1 w-full cursor-pointer accent-primary">
+          </label>
+          <p class="text-xs text-muted-foreground">Geser area foto dengan mouse/jari agar fokus tepat di tengah.</p>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
     <div class="flex flex-wrap items-center gap-3">
       <button
         type="submit"
@@ -265,51 +417,262 @@
   </form>
 
   {% if portfolio_projects %}
-  <ul class="space-y-3">
-    {% for item in portfolio_projects %}
-    <li class="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-start sm:justify-between">
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-2">
-          <h3 class="font-heading text-base font-semibold text-foreground">{{ item.title }}</h3>
-          {% if item.role_title %}
-          <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground">{{ item.role_title }}</span>
+  <div
+    id="portfolio-project-list"
+    class="space-y-4"
+    x-data="{
+      dragId: null,
+      overId: null,
+      reorderOnDrop(targetId) {
+        if (!this.dragId || this.dragId === targetId) {
+          this.dragId = null;
+          this.overId = null;
+          return;
+        }
+        const listEl = this.$refs.projectList;
+        if (!listEl) return;
+        const ids = Array.from(listEl.querySelectorAll('[data-project-id]')).map((el) => el.dataset.projectId);
+        const fromIdx = ids.indexOf(String(this.dragId));
+        const toIdx = ids.indexOf(String(targetId));
+        if (fromIdx === -1 || toIdx === -1) return;
+        ids.splice(fromIdx, 1);
+        ids.splice(toIdx, 0, String(this.dragId));
+        this.dragId = null;
+        this.overId = null;
+        this.$refs.orderedIdsInput.value = ids.join(',');
+        this.$refs.reorderForm.submit();
+      }
+    }"
+  >
+    <form x-ref="reorderForm" method="post" action="{% url 'portfolio:project_reorder' %}" class="hidden">
+      {% csrf_token %}
+      <input x-ref="orderedIdsInput" type="hidden" name="ordered_ids" value="">
+    </form>
+
+    <ul x-ref="projectList" class="space-y-4">
+      {% for item in portfolio_projects %}
+      <li
+        data-project-id="{{ item.id }}"
+        draggable="true"
+        @dragstart="dragId = '{{ item.id }}'"
+        @dragend="dragId = null; overId = null"
+        @dragover.prevent="overId = '{{ item.id }}'"
+        @dragleave="if (overId === '{{ item.id }}') overId = null"
+        @drop.prevent="reorderOnDrop('{{ item.id }}')"
+        :class="overId === '{{ item.id }}' ? 'border-secondary bg-secondary-tint/40' : 'border-border bg-surface'"
+        class="space-y-4 rounded-2xl border p-4 transition-colors sm:p-5"
+      >
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="cursor-grab text-muted-foreground" title="Geser untuk mengatur urutan">&#8942;&#8942;</span>
+              <h3 class="font-heading text-base font-semibold text-foreground">{{ item.title }}</h3>
+              {% if item.is_synced %}
+              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                Terverifikasi CampuMatch
+              </span>
+              {% endif %}
+              {% if not item.is_visible %}
+              <span class="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                Disembunyikan
+              </span>
+              {% endif %}
+              {% if item.role_title %}
+              <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground">{{ item.role_title }}</span>
+              {% endif %}
+              {% if item.timeframe_display %}
+              <span class="font-mono text-xs text-muted-foreground">{{ item.timeframe_display }}</span>
+              {% endif %}
+            </div>
+            <p class="text-sm leading-relaxed text-muted-foreground">{{ item.description }}</p>
+            {% if item.project_url %}
+            <a
+              href="{{ item.project_url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex min-h-10 cursor-pointer items-center text-xs font-semibold text-secondary-text hover:underline"
+            >
+              Lihat Tautan Proyek
+            </a>
+            {% endif %}
+          </div>
+
+          <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+            <form method="post" action="{% url 'portfolio:project_reorder' %}">
+              {% csrf_token %}
+              <input type="hidden" name="move_id" value="{{ item.id }}">
+              <input type="hidden" name="direction" value="up">
+              <button
+                type="submit"
+                {% if forloop.first %}disabled{% endif %}
+                aria-label="Naikkan urutan {{ item.title }}"
+                title="Naik"
+                class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                </svg>
+              </button>
+            </form>
+            <form method="post" action="{% url 'portfolio:project_reorder' %}">
+              {% csrf_token %}
+              <input type="hidden" name="move_id" value="{{ item.id }}">
+              <input type="hidden" name="direction" value="down">
+              <button
+                type="submit"
+                {% if forloop.last %}disabled{% endif %}
+                aria-label="Turunkan urutan {{ item.title }}"
+                title="Turun"
+                class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </form>
+
+            <a
+              href="?edit_project={{ item.id }}"
+              class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted"
+            >
+              Edit
+            </a>
+
+            <form method="post" action="{% url 'portfolio:project_visibility' item.id %}">
+              {% csrf_token %}
+              <button
+                type="submit"
+                class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted"
+              >
+                {% if item.is_visible %}Sembunyikan{% else %}Tampilkan{% endif %}
+              </button>
+            </form>
+
+            {% if not item.is_synced %}
+            <form method="post" action="{% url 'portfolio:project_delete' item.id %}">
+              {% csrf_token %}
+              <button
+                type="submit"
+                aria-label="Hapus proyek {{ item.title }}"
+                title="Hapus proyek"
+                class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-tertiary/30 bg-tertiary-tint text-tertiary-press hover:bg-tertiary/15"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- 4:3 Documentation Gallery Management -->
+        <div
+          class="space-y-3 border-t border-border/80 pt-3"
+          x-data="{ showUpload: false }"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-xs font-medium text-muted-foreground">
+              Dokumentasi 4:3 ({{ item.images.all|length }}/{{ max_project_images }})
+            </span>
+            {% if item.images.all|length < max_project_images %}
+            <button
+              type="button"
+              @click="showUpload = !showUpload"
+              class="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-secondary-text hover:bg-secondary-tint"
+            >
+              <span x-text="showUpload ? 'Tutup Upload Foto' : '+ Tambah Foto 4:3'"></span>
+            </button>
+            {% endif %}
+          </div>
+
+          {% if item.images.all %}
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {% for img in item.images.all %}
+            <div class="group relative aspect-4/3 overflow-hidden rounded-xl border border-border bg-card">
+              <img
+                src="{{ img.image.url }}"
+                alt="Dokumentasi {{ item.title }} #{{ forloop.counter }}"
+                class="h-full w-full object-cover"
+              >
+              <form method="post" action="{% url 'portfolio:project_image_delete' img.id %}" class="absolute right-1.5 top-1.5">
+                {% csrf_token %}
+                <button
+                  type="submit"
+                  aria-label="Hapus foto dokumentasi {{ forloop.counter }}"
+                  title="Hapus foto"
+                  class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-foreground/75 text-on-primary shadow-subtle hover:bg-tertiary-press"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </button>
+              </form>
+            </div>
+            {% endfor %}
+          </div>
           {% endif %}
-          {% if item.timeframe %}
-          <span class="font-mono text-xs text-muted-foreground">{{ item.timeframe }}</span>
+
+          {% if item.images.all|length < max_project_images %}
+          <form
+            x-show="showUpload"
+            x-cloak
+            method="post"
+            enctype="multipart/form-data"
+            action="{% url 'portfolio:project_image_add' item.id %}"
+            x-data="cmImageCropper({ aspectRatio: 4/3, outputWidth: 1200, outputHeight: 900, inputId: 'doc-input-{{ item.id }}' })"
+            class="space-y-3 rounded-xl border border-border bg-card p-4"
+          >
+            {% csrf_token %}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="doc-input-{{ item.id }}" class="inline-flex min-h-10 cursor-pointer items-center rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-foreground hover:bg-muted">
+                Pilih Gambar (JPG/PNG/WebP)
+              </label>
+              <input
+                id="doc-input-{{ item.id }}"
+                name="image"
+                type="file"
+                required
+                accept="image/jpeg,image/png,image/webp"
+                @change="onFileSelect($event)"
+                class="sr-only"
+              >
+              <button
+                type="submit"
+                x-show="hasImage"
+                class="cm-btn-sheen inline-flex min-h-10 cursor-pointer items-center rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary hover:bg-primary-press"
+              >
+                Unggah Foto 4:3
+              </button>
+            </div>
+            <p x-show="errorMsg" x-text="errorMsg" role="alert" class="text-xs font-medium text-tertiary-press"></p>
+            <div x-show="hasImage" x-cloak class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-center">
+              <div
+                x-ref="stage"
+                class="cm-crop-stage relative aspect-4/3 w-full max-w-xs overflow-hidden rounded-xl border border-border bg-muted"
+                @pointerdown="startDrag($event)"
+                @pointermove="onDrag($event)"
+                @pointerup="endDrag()"
+                @pointercancel="endDrag()"
+                @wheel.prevent="onWheel($event)"
+              >
+                <img :src="srcUrl" alt="Crop dokumentasi" :style="imageStyle()" draggable="false" class="pointer-events-none max-w-none select-none">
+              </div>
+              <div class="space-y-2">
+                <label class="block text-xs font-medium text-foreground">
+                  Zoom (<span class="font-mono" x-text="zoom.toFixed(1) + 'x'"></span>)
+                  <input type="range" min="1" max="3" step="0.05" x-model.number="zoom" @input="onZoomChange()" class="mt-1 w-full cursor-pointer accent-primary">
+                </label>
+                <p class="text-xs text-muted-foreground">Geser untuk memposisikan gambar 4:3 sebelum diunggah.</p>
+              </div>
+            </div>
+          </form>
           {% endif %}
         </div>
-        <p class="text-sm leading-relaxed text-muted-foreground">{{ item.description }}</p>
-        {% if item.project_url %}
-        <a
-          href="{{ item.project_url }}"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex min-h-11 cursor-pointer items-center text-xs font-semibold text-secondary-text hover:underline"
-        >
-          Lihat Tautan Proyek
-        </a>
-        {% endif %}
-      </div>
-      <div class="flex shrink-0 items-center gap-2">
-        <a
-          href="?edit_project={{ item.id }}"
-          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted"
-        >
-          Edit
-        </a>
-        <form method="post" action="{% url 'portfolio:project_delete' item.id %}">
-          {% csrf_token %}
-          <button
-            type="submit"
-            class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-tertiary/30 bg-tertiary-tint px-3.5 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15"
-          >
-            Hapus
-          </button>
-        </form>
-      </div>
-    </li>
-    {% endfor %}
-  </ul>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
   {% else %}
     <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
       Belum ada karya yang kamu tambahkan. Gunakan formulir di atas untuk menampilkan proyek pertamamu.

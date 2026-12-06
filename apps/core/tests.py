@@ -308,29 +308,33 @@ class CampuMatchEndToEndFlowTests(TestCase):
             )
         )
 
-        # 1. Both complete mandatory profile (slug, faculty, study_program, hours)
+        # 1. Both complete mandatory profile (slug, contact_email, faculty, study_program, hours)
         self.client.force_login(initiator)
         self.client.post(
             reverse('talents:profile_edit'),
             {
                 'slug': 'e2e.init',
+                'contact_email': 'e2e.init@ui.ac.id',
                 'faculty': 'Fakultas Ilmu Komputer',
                 'study_program': 'Ilmu Komputer',
                 'weekly_available_hours': 15,
+                'avatar_mode': 'ILLUSTRATION',
                 'avatar_style': 'notionists',
             },
         )
 
-        # 2. Contributor completes mandatory profile with custom username, adds curated Top Skill & PortfolioProject
+        # 2. Contributor completes mandatory profile with custom username, adds Key Skill & PortfolioProject
         self.client.force_login(contributor)
         self.client.post(
             reverse('talents:profile_edit'),
             {
                 'slug': 'kontributor.feb',
+                'contact_email': 'e2e.feb@ui.ac.id',
                 'faculty': 'Fakultas Ekonomi & Bisnis',
                 'study_program': 'Manajemen',
                 'weekly_available_hours': 15,
                 'availability_notes': 'Banyak waktu di Selasa & Jumat',
+                'avatar_mode': 'ILLUSTRATION',
                 'avatar_style': 'lorelei',
             },
         )
@@ -339,7 +343,7 @@ class CampuMatchEndToEndFlowTests(TestCase):
             {
                 'headline': 'Analisis Bisnis & Strategi',
                 'bio': 'Fokus riset dan produk lintas fakultas.',
-                'linkedin': 'https://linkedin.com/in/kontributor-feb',
+                'linkedin': 'kontributor-feb',
             },
         )
         self.client.post(
@@ -347,7 +351,8 @@ class CampuMatchEndToEndFlowTests(TestCase):
             {
                 'title': 'Kajian Pasar UMKM Depok',
                 'role_title': 'Lead Analyst',
-                'timeframe': 'Jan - Mar 2026',
+                'start_month': '2026-01',
+                'end_month': '2026-03',
                 'description': 'Riset lapangan 40 pelaku UMKM.',
             },
         )
@@ -360,7 +365,7 @@ class CampuMatchEndToEndFlowTests(TestCase):
         )
         self.assertEqual(skill_res.status_code, 200)
 
-        # 3. Initiator creates charter with free-text category, adds role (6h/week), and publishes
+        # 3. Initiator creates charter with free-text category, adds role (max 3 skills), and publishes
         self.client.force_login(initiator)
         self.client.post(
             reverse('projects:create'),
@@ -378,10 +383,7 @@ class CampuMatchEndToEndFlowTests(TestCase):
                 'title': 'Business & Data Analyst',
                 'slots': 2,
                 'min_hours_per_week': 6,
-                'weight_skill': 50,
-                'weight_availability': 30,
-                'weight_reputation': 20,
-                'target_faculty_codes_input': 'Fakultas Ekonomi & Bisnis',
+                'skills_input': 'Python',
             },
         )
         role = ProjectRole.objects.get(project=project)
@@ -409,7 +411,7 @@ class CampuMatchEndToEndFlowTests(TestCase):
         contributor.profile.refresh_from_db()
         self.assertEqual(contributor.profile.weekly_available_hours, 15)
 
-        # 5. Execution: HTMX milestone create/toggle, open review, 360 double-blind reveal, mark finished
+        # 5. Execution: HTMX milestone create/toggle, open review, 360 double-blind reveal, mark finished -> synced portfolio
         ws_res = self.client.get(reverse('execution:workspace', args=[project.id]))
         self.assertEqual(ws_res.status_code, 200)
         ws_html = ws_res.content.decode('utf-8')
@@ -432,20 +434,19 @@ class CampuMatchEndToEndFlowTests(TestCase):
         self.client.post(reverse('execution:open_review', args=[project.id]))
         self.client.post(
             reverse('execution:peer_review_submit', args=[project.id]),
-            {'reviewee_id': contributor.id, 'reliability': 5, 'communication': 4, 'contribution': 5},
+            {
+                'reviewee_id': contributor.id,
+                'comment': 'Analisis data mendalam dan komunikasi lintas fakultas sangat baik.',
+            },
         )
         self.client.force_login(contributor)
         self.client.post(
             reverse('execution:peer_review_submit', args=[project.id]),
-            {'reviewee_id': initiator.id, 'reliability': 4, 'communication': 5, 'contribution': 5},
+            {
+                'reviewee_id': initiator.id,
+                'comment': 'Kepemimpinan proyek sangat terstruktur dan selalu responsif.',
+            },
         )
-
-        contributor.profile.refresh_from_db()
-        initiator.profile.refresh_from_db()
-        self.assertEqual(contributor.profile.review_count, 1)
-        self.assertEqual(contributor.profile.s_rep, Decimal('4.67'))
-        self.assertEqual(initiator.profile.review_count, 1)
-        self.assertEqual(initiator.profile.s_rep, Decimal('4.67'))
 
         self.client.force_login(initiator)
         self.client.post(reverse('execution:mark_finished', args=[project.id]))
@@ -457,7 +458,7 @@ class CampuMatchEndToEndFlowTests(TestCase):
         editor_html = self.client.get(reverse('portfolio:editor')).content.decode('utf-8')
         self.client.logout()
 
-        # 6. Anonymous public /community/ and /@kontributor.feb/ render manual + verified projects & updated S_rep
+        # 6. Anonymous public /community/ and /@kontributor.feb/ render unified projects & revealed peer review (zero S_rep/contact_email)
         community_res = self.client.get(reverse('community'))
         self.assertEqual(community_res.status_code, 200)
         self.assertContains(community_res, '@kontributor.feb')
@@ -467,7 +468,9 @@ class CampuMatchEndToEndFlowTests(TestCase):
         pub_html = pub_res.content.decode('utf-8')
         self.assertIn('Kajian Pasar UMKM Depok', pub_html)
         self.assertIn('Platform Riset E2E UI', pub_html)
+        self.assertIn('Analisis data mendalam dan komunikasi lintas fakultas sangat baik.', pub_html)
         self.assertNotIn('Reputasi', pub_html)
+        self.assertNotIn('e2e.feb@ui.ac.id', pub_html)
 
         bad_hover_pair = re.compile(r'class="[^"]*\bbg-primary\b[^"]*\bhover:bg-secondary\b[^"]*"')
         for html in (ws_html, editor_html, pub_html):

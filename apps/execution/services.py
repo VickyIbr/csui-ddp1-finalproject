@@ -1,14 +1,16 @@
 """Services for CLOSED_RECRUITMENT milestones, double-blind 360 peer reviews, and completion."""
 
 from datetime import timedelta
-from decimal import Decimal, ROUND_HALF_UP
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.models import UserProfile
+from apps.core.models import NotificationType
+from apps.core.notifications import notify_user
 from apps.execution.models import Milestone, PeerReview
+from apps.portfolio.services import sync_finished_project_to_portfolios
 from apps.projects.models import Project, ProjectState
 
 
@@ -95,29 +97,19 @@ def open_peer_review_window(project: Project, actor, duration_days: int = 7) -> 
     project.peer_review_opened_at = now
     project.peer_review_closes_at = now + timedelta(days=duration_days)
     project.save(update_fields=['peer_review_opened_at', 'peer_review_closes_at', 'updated_at'])
+
+    workspace_url = reverse('execution:workspace', kwargs={'project_id': project.id})
+    User = get_user_model()
+    teammate_ids = get_team_user_ids(project) - {project.initiator_id}
+    for teammate in User.objects.filter(id__in=teammate_ids):
+        notify_user(
+            teammate,
+            NotificationType.PEER_REVIEW_OPEN,
+            f'Evaluasi rekan tim dibuka: {project.title}',
+            'Tulis ulasan jujur untuk rekan timmu sebelum jendela evaluasi berakhir.',
+            target_url=workspace_url,
+        )
     return project
-
-
-@transaction.atomic
-def recalculate_user_reputation(user) -> Decimal:
-    """Recompute S_rep mean across revealed peer reviews and store review_count atomically."""
-    reviews = list(PeerReview.objects.filter(reviewee=user, is_revealed=True))
-    profile, _ = UserProfile.objects.select_for_update().get_or_create(user=user)
-    if not reviews:
-        profile.s_rep = Decimal('3.50')
-        profile.review_count = 0
-        profile.save(update_fields=['s_rep', 'review_count', 'updated_at'])
-        return profile.s_rep
-
-    total = sum(
-        (Decimal(r.reliability + r.communication + r.contribution) / Decimal('3'))
-        for r in reviews
-    )
-    mean = (total / Decimal(len(reviews))).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-    profile.s_rep = mean
-    profile.review_count = len(reviews)
-    profile.save(update_fields=['s_rep', 'review_count', 'updated_at'])
-    return profile.s_rep
 
 
 @transaction.atomic
@@ -151,9 +143,16 @@ def try_reveal_peer_reviews(project: Project) -> bool:
     )
     unrevealed_qs.update(is_revealed=True)
 
+    workspace_url = reverse('execution:workspace', kwargs={'project_id': project.id})
     User = get_user_model()
     for reviewee in User.objects.filter(id__in=reviewee_ids):
-        recalculate_user_reputation(reviewee)
+        notify_user(
+            reviewee,
+            NotificationType.PEER_REVIEW_REVEALED,
+            f'Ulasan rekan untuk {project.title} telah terbuka',
+            'Ulasan rekan tim kini dapat dilihat di ruang kerja proyek dan portofolio publikmu.',
+            target_url=workspace_url,
+        )
 
     return True
 
@@ -163,11 +162,9 @@ def submit_peer_review(
     project: Project,
     reviewer,
     reviewee,
-    reliability: int,
-    communication: int,
-    contribution: int,
+    comment: str,
 ) -> PeerReview:
-    """Submit a double-blind 360-degree peer review for one teammate."""
+    """Submit a double-blind 360-degree subjective text review for one teammate."""
     project = Project.objects.select_for_update().get(pk=project.pk)
     if project.state != ProjectState.CLOSED_RECRUITMENT:
         raise ExecutionError('Evaluasi hanya tersedia saat rekrutmen proyek ditutup.')
@@ -184,20 +181,20 @@ def submit_peer_review(
     if reviewer.id == reviewee.id:
         raise ExecutionError('Kamu tidak dapat menilai diri sendiri.')
 
-    for value in (reliability, communication, contribution):
-        if not isinstance(value, int) or isinstance(value, bool) or value < 1 or value > 5:
-            raise ExecutionError('Setiap indikator penilaian harus bernilai 1 hingga 5.')
+    cleaned_comment = (comment or '').strip()
+    if len(cleaned_comment) < 10:
+        raise ExecutionError('Ulasan rekan minimal 10 karakter agar spesifik dan bermanfaat.')
+    if len(cleaned_comment) > 1000:
+        raise ExecutionError('Ulasan rekan maksimal 1000 karakter.')
 
     if PeerReview.objects.filter(project=project, reviewer=reviewer, reviewee=reviewee).exists():
-        raise ExecutionError('Kamu sudah mengirim penilaian untuk rekan ini.')
+        raise ExecutionError('Kamu sudah mengirim ulasan untuk rekan ini.')
 
     review = PeerReview.objects.create(
         project=project,
         reviewer=reviewer,
         reviewee=reviewee,
-        reliability=reliability,
-        communication=communication,
-        contribution=contribution,
+        comment=cleaned_comment,
         is_revealed=False,
     )
     try_reveal_peer_reviews(project)
@@ -207,7 +204,7 @@ def submit_peer_review(
 
 @transaction.atomic
 def mark_work_finished(project: Project, actor) -> Project:
-    """Mark project finished as initiator while preserving active memberships."""
+    """Mark project finished as initiator and sync into unified user portfolios."""
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not actor or actor.id != project.initiator_id:
         raise ExecutionPermissionError('Hanya inisiator yang dapat menandai proyek selesai.')
@@ -219,4 +216,5 @@ def mark_work_finished(project: Project, actor) -> Project:
     project.is_work_finished = True
     project.work_finished_at = timezone.now()
     project.save(update_fields=['is_work_finished', 'work_finished_at', 'updated_at'])
+    sync_finished_project_to_portfolios(project)
     return project

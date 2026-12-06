@@ -1,10 +1,40 @@
+import io
+import os
+import tempfile
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
 
 from apps.accounts.models import AccountRole, UserProfile
-from apps.portfolio.models import PortfolioMode, PortfolioPage, PortfolioProject
+from apps.execution.services import open_peer_review_window, submit_peer_review, try_reveal_peer_reviews
+from apps.portfolio.models import (
+    MAX_PORTFOLIO_PROJECT_IMAGES,
+    PortfolioMode,
+    PortfolioPage,
+    PortfolioProject,
+    PortfolioProjectImage,
+)
+from apps.portfolio.services import sync_finished_project_to_portfolios
+from apps.projects.models import Project, ProjectMembership, ProjectRole
+from apps.projects.services import close_recruitment, publish_project
 from apps.talents.models import Skill, SkillCategory, UserSkill
+
+
+def _make_test_image(width: int = 800, height: int = 600, with_exif: bool = False) -> SimpleUploadedFile:
+    img = Image.new('RGB', (width, height), (34, 139, 230))
+    buf = io.BytesIO()
+    if with_exif:
+        exif = img.getexif()
+        exif[0x010E] = 'SecretCameraModel'
+        img.save(buf, format='JPEG', exif=exif.tobytes())
+        return SimpleUploadedFile('doc.jpg', buf.getvalue(), content_type='image/jpeg')
+    img.save(buf, format='PNG')
+    return SimpleUploadedFile('doc.png', buf.getvalue(), content_type='image/png')
 
 
 class PortfolioViewsAndSecurityTests(TestCase):
@@ -13,6 +43,8 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.user = User.objects.create_user(username='tirta.ui')
         self.profile = UserProfile.objects.create(
             user=self.user,
+            display_name='Tirta UI',
+            contact_email='tirta.priv@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
             slug='tirta',
@@ -23,12 +55,15 @@ class PortfolioViewsAndSecurityTests(TestCase):
         skill = Skill.objects.create(name='FastAPI', category=SkillCategory.TECH)
         UserSkill.objects.create(user=self.user, skill=skill, display_order=0)
 
-    def test_anonymous_public_profile_default_card_and_404(self):
+    def test_anonymous_public_profile_default_card_privacy_and_404(self):
         res = self.client.get(reverse('public_profile', args=['tirta']))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, 'FastAPI')
         self.assertNotContains(res, '<iframe')
         self.assertNotContains(res, 'Reputasi')
+        self.assertNotContains(res, 'S_rep')
+        self.assertNotContains(res, 'tirta.priv@ui.ac.id')
+        self.assertNotContains(res, 'Proyek Terverifikasi CampuMatch')
 
         missing = self.client.get(reverse('public_profile', args=['tidak_ada']))
         self.assertEqual(missing.status_code, 404)
@@ -39,7 +74,6 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.assertIn('/accounts/login/', res['Location'])
 
     def test_custom_html_is_soft_disabled_everywhere(self):
-        # Even if a dormant CUSTOM_HTML row exists, public profile serves Profile Card and raw returns 404
         PortfolioPage.objects.create(
             user=self.user,
             mode=PortfolioMode.CUSTOM_HTML,
@@ -62,6 +96,7 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.assertNotContains(editor_res, 'HTML Kustom')
         self.assertNotContains(editor_res, 'Level (1-5)')
         self.assertNotContains(editor_res, 'Tautan Bukti')
+        self.assertNotContains(editor_res, 'Proyek Terverifikasi CampuMatch')
 
         post_res = self.client.post(
             reverse('portfolio:editor'),
@@ -69,31 +104,31 @@ class PortfolioViewsAndSecurityTests(TestCase):
         )
         self.assertRedirects(post_res, reverse('portfolio:editor'))
 
-    def test_dot_slug_portfolio_identity_projects_crud_and_takedown(self):
+    def test_dot_slug_identity_month_periods_reordering_and_takedown(self):
         self.client.force_login(self.user)
-        # Update username/slug from Profil Saya
         slug_res = self.client.post(
             reverse('talents:profile_edit'),
             {
                 'slug': 'john.doe',
+                'contact_email': 'john.doe@ui.ac.id',
                 'faculty': 'Fakultas Ilmu Komputer',
                 'study_program': 'Ilmu Komputer',
                 'weekly_available_hours': 10,
                 'availability_notes': 'Banyak waktu di hari Sabtu',
+                'avatar_mode': 'ILLUSTRATION',
                 'avatar_style': 'notionists',
             },
         )
         self.assertRedirects(slug_res, reverse('talents:profile_edit'))
 
-        # Update headline, bio & lean social links (linkedin & website only)
+        # LinkedIn username automatically expanded to https://linkedin.com/in/<username>
         id_res = self.client.post(
             reverse('portfolio:identity_update'),
             {
                 'headline': 'Product Builder',
                 'bio': 'Deskripsi portofolio.',
-                'linkedin': 'https://linkedin.com/in/johndoe',
+                'linkedin': 'johndoe',
                 'website': 'https://johndoe.dev',
-                'github': 'https://github.com/johndoe',
             },
         )
         self.assertRedirects(id_res, reverse('portfolio:editor'))
@@ -104,30 +139,68 @@ class PortfolioViewsAndSecurityTests(TestCase):
             {'linkedin': 'https://linkedin.com/in/johndoe', 'website': 'https://johndoe.dev'},
         )
 
-        # Add, edit, and view manual PortfolioProject on /@john.doe/
+        # Inverted months rejected with 400
+        bad_res = self.client.post(
+            reverse('portfolio:project_add'),
+            {
+                'title': 'Proyek Terbalik',
+                'start_month': '2026-12',
+                'end_month': '2026-06',
+                'description': 'Periode tidak valid.',
+            },
+        )
+        self.assertEqual(bad_res.status_code, 400)
+
+        # Valid month period + second ongoing project
         add_res = self.client.post(
             reverse('portfolio:project_add'),
             {
                 'title': 'Aplikasi Jadwal Kuliah',
                 'role_title': 'Backend Engineer',
-                'timeframe': 'Sep - Des 2026',
+                'start_month': '2026-09',
+                'end_month': '2026-12',
                 'description': 'Otomatisasi sinkronisasi jadwal.',
                 'project_url': 'https://github.com/johndoe/jadwal',
-                'display_order': 1,
             },
         )
         self.assertRedirects(add_res, reverse('portfolio:editor'))
-        item = PortfolioProject.objects.get(user=self.user, title='Aplikasi Jadwal Kuliah')
+        item1 = PortfolioProject.objects.get(user=self.user, title='Aplikasi Jadwal Kuliah')
+        self.assertEqual(item1.timeframe_display, 'Sep 2026 - Des 2026')
 
+        self.client.post(
+            reverse('portfolio:project_add'),
+            {
+                'title': 'Riset AI Kampus',
+                'role_title': 'Researcher',
+                'start_month': '2026-01',
+                'is_ongoing': 'on',
+                'description': 'Eksplorasi NLP bahasa Indonesia.',
+            },
+        )
+        item2 = PortfolioProject.objects.get(user=self.user, title='Riset AI Kampus')
+        self.assertEqual(item2.timeframe_display, 'Jan 2026 - Sekarang')
+
+        # Reorder item2 above item1
+        reorder_res = self.client.post(
+            reverse('portfolio:project_reorder'),
+            {'move_id': str(item2.id), 'direction': 'up'},
+        )
+        self.assertRedirects(reorder_res, reverse('portfolio:editor'))
+        item1.refresh_from_db()
+        item2.refresh_from_db()
+        self.assertEqual(item2.display_order, 0)
+        self.assertEqual(item1.display_order, 1)
+
+        # Edit project item1
         edit_res = self.client.post(
-            reverse('portfolio:project_edit', args=[item.id]),
+            reverse('portfolio:project_edit', args=[item1.id]),
             {
                 'title': 'Aplikasi Jadwal UI v2',
                 'role_title': 'Lead Engineer',
-                'timeframe': 'Okt - Des 2026',
+                'start_month': '2026-10',
+                'end_month': '2026-12',
                 'description': 'Versi dua.',
                 'project_url': 'https://github.com/johndoe/jadwal-v2',
-                'display_order': 0,
             },
         )
         self.assertRedirects(edit_res, reverse('portfolio:editor'))
@@ -136,16 +209,17 @@ class PortfolioViewsAndSecurityTests(TestCase):
         pub_res = self.client.get(reverse('public_profile', args=['john.doe']))
         self.assertEqual(pub_res.status_code, 200)
         self.assertContains(pub_res, 'Aplikasi Jadwal UI v2')
-        self.assertContains(pub_res, '@john.doe')
+        self.assertContains(pub_res, 'Okt 2026 - Des 2026')
+        self.assertContains(pub_res, 'Jan 2026 - Sekarang')
+        self.assertNotContains(pub_res, 'john.doe@ui.ac.id')
 
-        # Other user cannot edit or delete item
+        # Other user cannot delete item (404); ADMIN blocked from /portfolio/edit/ (403)
         User = get_user_model()
         other = User.objects.create_user(username='other.port')
         UserProfile.objects.create(user=other, account_role=AccountRole.USER)
         self.client.force_login(other)
-        self.assertEqual(self.client.post(reverse('portfolio:project_delete', args=[item.id])).status_code, 404)
+        self.assertEqual(self.client.post(reverse('portfolio:project_delete', args=[item1.id])).status_code, 404)
 
-        # ADMIN is blocked from /portfolio/edit/
         admin_user = User.objects.create_user(username='admin.port', email='adminp@ui.ac.id', password='x', is_staff=True)
         UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN)
         self.client.force_login(admin_user)
@@ -160,11 +234,131 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.assertEqual(taken_down_res.status_code, 404)
         self.assertContains(taken_down_res, 'Portofolio Tidak Tersedia', status_code=404)
 
-        # Owner deletes project item cleanly
+        # Owner deletes manual project cleanly
         self.client.force_login(self.user)
-        del_res = self.client.post(reverse('portfolio:project_delete', args=[item.id]))
+        del_res = self.client.post(reverse('portfolio:project_delete', args=[item1.id]))
         self.assertRedirects(del_res, reverse('portfolio:editor'))
-        self.assertFalse(PortfolioProject.objects.filter(pk=item.id).exists())
+        self.assertFalse(PortfolioProject.objects.filter(pk=item1.id).exists())
+
+    def test_4_3_gallery_max_5_webp_exif_strip_and_storage_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                self.client.force_login(self.user)
+                self.client.post(
+                    reverse('portfolio:project_add'),
+                    {
+                        'title': 'Galeri Karya',
+                        'start_month': '2026-05',
+                        'description': 'Uji dokumentasi 4:3.',
+                    },
+                )
+                item = PortfolioProject.objects.get(user=self.user, title='Galeri Karya')
+
+                for idx in range(MAX_PORTFOLIO_PROJECT_IMAGES):
+                    res = self.client.post(
+                        reverse('portfolio:project_image_add', args=[item.id]),
+                        {'image': _make_test_image(900, 600, with_exif=(idx == 0))},
+                    )
+                    self.assertRedirects(res, reverse('portfolio:editor'))
+
+                self.assertEqual(item.images.count(), MAX_PORTFOLIO_PROJECT_IMAGES)
+
+                # 6th image rejected cleanly
+                over_res = self.client.post(
+                    reverse('portfolio:project_image_add', args=[item.id]),
+                    {'image': _make_test_image(800, 600)},
+                    follow=True,
+                )
+                self.assertEqual(item.images.count(), MAX_PORTFOLIO_PROJECT_IMAGES)
+                self.assertContains(over_res, f'Maksimal {MAX_PORTFOLIO_PROJECT_IMAGES}')
+
+                # First image converted to UUID WebP with EXIF stripped & 4:3 dimensions
+                first_img = item.images.first()
+                self.assertTrue(first_img.image.name.startswith('portfolio/'))
+                self.assertTrue(first_img.image.name.endswith('.webp'))
+                img_path = first_img.image.path
+                self.assertTrue(os.path.exists(img_path))
+                with Image.open(img_path) as saved:
+                    self.assertEqual(saved.format, 'WEBP')
+                    self.assertEqual(len(saved.getexif()), 0)
+                    w, h = saved.size
+                    self.assertAlmostEqual(w / h, 4 / 3, places=2)
+
+                # Deleting image deletes backing storage file
+                del_img_res = self.client.post(reverse('portfolio:project_image_delete', args=[first_img.id]))
+                self.assertRedirects(del_img_res, reverse('portfolio:editor'))
+                self.assertFalse(PortfolioProjectImage.objects.filter(pk=first_img.id).exists())
+                self.assertFalse(os.path.exists(img_path))
+
+    def test_synced_project_non_deletable_visibility_and_revealed_peer_reviews(self):
+        User = get_user_model()
+        leader = User.objects.create_user(username='leader.rev')
+        UserProfile.objects.create(
+            user=leader,
+            display_name='Leader Reviewer',
+            contact_email='leader.rev@ui.ac.id',
+            slug='leader.rev',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+        )
+        proj = Project.objects.create(
+            initiator=leader,
+            title='Proyek Sinkron Kampus',
+            category='Kompetisi / Lomba',
+            problem_statement='Kolaborasi riset bersama.',
+            target_output='Publikasi & Demo',
+        )
+        role = ProjectRole.objects.create(project=proj, title='Frontend Dev', slots=1, min_hours_per_week=5)
+        publish_project(proj, leader)
+        ProjectMembership.objects.create(project=proj, role=role, user=self.user)
+        close_recruitment(proj, leader)
+        proj.refresh_from_db()
+
+        open_peer_review_window(proj, leader)
+        submit_peer_review(
+            proj,
+            leader,
+            self.user,
+            'Komponen UI dibuat sangat rapi, responsif, dan tepat waktu.',
+        )
+
+        proj.is_work_finished = True
+        proj.work_finished_at = timezone.now()
+        proj.save(update_fields=['is_work_finished', 'work_finished_at', 'updated_at'])
+        sync_finished_project_to_portfolios(proj)
+
+        synced_item = PortfolioProject.objects.get(user=self.user, source_project=proj)
+        self.assertTrue(synced_item.is_synced)
+
+        # Unrevealed peer review must stay hidden publicly
+        pub_hidden = self.client.get(reverse('public_profile', args=['tirta']))
+        self.assertContains(pub_hidden, 'Proyek Sinkron Kampus')
+        self.assertContains(pub_hidden, 'Terverifikasi CampuMatch')
+        self.assertNotContains(pub_hidden, 'Komponen UI dibuat sangat rapi')
+
+        # Reveal peer review via expired deadline -> public profile displays review + attribution
+        proj.peer_review_closes_at = timezone.now() - timedelta(minutes=1)
+        proj.save(update_fields=['peer_review_closes_at'])
+        try_reveal_peer_reviews(proj)
+
+        pub_revealed = self.client.get(reverse('public_profile', args=['tirta']))
+        self.assertContains(pub_revealed, 'Komponen UI dibuat sangat rapi, responsif, dan tepat waktu.')
+        self.assertContains(pub_revealed, 'Leader Reviewer')
+
+        # Owner cannot delete synced project (403), but can hide it from public profile
+        self.client.force_login(self.user)
+        del_synced_res = self.client.post(reverse('portfolio:project_delete', args=[synced_item.id]))
+        self.assertEqual(del_synced_res.status_code, 403)
+        self.assertTrue(PortfolioProject.objects.filter(pk=synced_item.id).exists())
+
+        vis_res = self.client.post(reverse('portfolio:project_visibility', args=[synced_item.id]))
+        self.assertRedirects(vis_res, reverse('portfolio:editor'))
+        synced_item.refresh_from_db()
+        self.assertFalse(synced_item.is_visible)
+
+        self.client.logout()
+        pub_after_hide = self.client.get(reverse('public_profile', args=['tirta']))
+        self.assertNotContains(pub_after_hide, 'Proyek Sinkron Kampus')
 
     def test_inactive_user_returns_404_on_public_profile_and_raw_view(self):
         self.user.is_active = False

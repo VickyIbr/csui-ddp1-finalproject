@@ -1,20 +1,30 @@
 """Views for anonymous public /@<slug>/ profiles, raw sandbox, and Portfolio Studio."""
 
+import uuid
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ObjectDoesNotExist
-from django.http import Http404, HttpResponse
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.decorators import user_role_required
 from apps.accounts.models import AccountRole, UserProfile
+from apps.core.storage import delete_storage_file_safely
 from apps.portfolio.forms import PortfolioEditorForm, PortfolioProjectForm
-from apps.portfolio.models import PortfolioMode, PortfolioPage, PortfolioProject
-from apps.portfolio.sanitizer import PortfolioValidationError
+from apps.portfolio.models import (
+    MAX_PORTFOLIO_PROJECT_IMAGES,
+    PortfolioProject,
+    PortfolioProjectImage,
+)
 from apps.portfolio.services import (
+    add_portfolio_project_image,
+    delete_portfolio_project_image,
     get_or_create_portfolio,
-    get_verified_projects_for_user,
+    get_public_peer_reviews_by_project,
+    reorder_portfolio_projects,
 )
 from apps.talents.forms import PortfolioIdentityForm, UserSkillForm
 from apps.talents.models import Skill, UserSkill
@@ -43,6 +53,11 @@ def _editor_context(
     portfolio = get_or_create_portfolio(user)
     if editing_project is not None and project_form is None:
         project_form = PortfolioProjectForm(instance=editing_project)
+    portfolio_projects = list(
+        PortfolioProject.objects.filter(user=user)
+        .select_related('source_project')
+        .prefetch_related('images')
+    )
     return {
         'profile': profile,
         'portfolio': portfolio,
@@ -50,14 +65,14 @@ def _editor_context(
         'identity_form': identity_form or PortfolioIdentityForm(instance=profile),
         'project_form': project_form or PortfolioProjectForm(),
         'editing_project': editing_project,
-        'portfolio_projects': list(PortfolioProject.objects.filter(user=user)),
+        'portfolio_projects': portfolio_projects,
         'skill_form': skill_form or UserSkillForm(),
         'user_skills': list(
             UserSkill.objects.select_related('skill').filter(user=user).order_by('display_order', 'id')
         ),
-        'curated_skills': list(Skill.objects.all()),
+        'curated_skills': list(Skill.objects.filter(is_verified=True)),
         'max_skills': MAX_USER_SKILLS,
-        'verified_projects': get_verified_projects_for_user(user),
+        'max_project_images': MAX_PORTFOLIO_PROJECT_IMAGES,
     }
 
 
@@ -89,8 +104,16 @@ def public_profile_view(request, slug: str):
         UserSkill.objects.select_related('skill').filter(user=profile.user).order_by('display_order', 'id')
     )
     top_skills = user_skills[:3]
-    portfolio_projects = list(PortfolioProject.objects.filter(user=profile.user))
-    verified_projects = get_verified_projects_for_user(profile.user)
+    portfolio_projects = list(
+        PortfolioProject.objects.filter(user=profile.user, is_visible=True)
+        .select_related('source_project')
+        .prefetch_related('images')
+    )
+    reviews_by_project = get_public_peer_reviews_by_project(profile.user)
+    for item in portfolio_projects:
+        item.public_reviews = (
+            reviews_by_project.get(item.source_project_id, []) if item.source_project_id else []
+        )
 
     return render(
         request,
@@ -100,7 +123,6 @@ def public_profile_view(request, slug: str):
             'user_skills': user_skills,
             'top_skills': top_skills,
             'portfolio_projects': portfolio_projects,
-            'verified_projects': verified_projects,
             'available_hours': profile.weekly_available_hours,
             'is_owner': is_owner,
             'portfolio_taken_down_public': False,
@@ -119,9 +141,17 @@ def portfolio_sandbox_raw_view(request, slug: str):
 def portfolio_editor_view(request):
     """Render Portfolio Studio (Profile Card mode active; Custom HTML soft-disabled)."""
     editing_project = None
-    edit_id = request.GET.get('edit_project')
-    if edit_id and edit_id.isdigit():
-        editing_project = PortfolioProject.objects.filter(pk=int(edit_id), user=request.user).first()
+    raw_edit_id = (request.GET.get('edit_project') or '').strip()
+    if raw_edit_id:
+        try:
+            edit_uuid = uuid.UUID(raw_edit_id)
+            editing_project = (
+                PortfolioProject.objects.prefetch_related('images')
+                .filter(pk=edit_uuid, user=request.user)
+                .first()
+            )
+        except ValueError:
+            editing_project = None
 
     if request.method == 'POST':
         messages.info(request, 'Mode portofolio saat ini menggunakan kartu profil standar.')
@@ -163,7 +193,20 @@ def portfolio_project_add_view(request):
     if project_form.is_valid():
         item = project_form.save(commit=False)
         item.user = request.user
+        item.display_order = PortfolioProject.objects.filter(user=request.user).count()
         item.save()
+
+        uploaded_image = request.FILES.get('image')
+        if uploaded_image is not None:
+            try:
+                add_portfolio_project_image(item, uploaded_image)
+            except ValidationError as exc:
+                messages.warning(
+                    request,
+                    f'Proyek disimpan, tetapi foto dokumentasi gagal diunggah: {"; ".join(exc.messages)}',
+                )
+                return redirect('portfolio:editor')
+
         messages.success(request, 'Proyek portofolio berhasil ditambahkan.')
         return redirect('portfolio:editor')
 
@@ -178,7 +221,7 @@ def portfolio_project_add_view(request):
 @login_required
 @user_role_required
 @require_POST
-def portfolio_project_edit_view(request, pk: int):
+def portfolio_project_edit_view(request, pk: uuid.UUID):
     """Update an owned PortfolioProject item."""
     item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
     project_form = PortfolioProjectForm(request.POST, instance=item)
@@ -198,9 +241,102 @@ def portfolio_project_edit_view(request, pk: int):
 @login_required
 @user_role_required
 @require_POST
-def portfolio_project_delete_view(request, pk: int):
-    """Delete an owned PortfolioProject item."""
-    item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
+def portfolio_project_delete_view(request, pk: uuid.UUID):
+    """Delete an owned manual PortfolioProject item (synced CampuMatch projects forbidden)."""
+    item = get_object_or_404(PortfolioProject.objects.prefetch_related('images'), pk=pk, user=request.user)
+    if item.is_synced:
+        return HttpResponseForbidden(
+            'Proyek terverifikasi CampuMatch tidak dapat dihapus, gunakan tombol sembunyikan.'
+        )
+
+    for img in item.images.all():
+        delete_storage_file_safely(img.image)
     item.delete()
     messages.success(request, 'Proyek portofolio berhasil dihapus.')
+    return redirect('portfolio:editor')
+
+
+@login_required
+@user_role_required
+@require_POST
+def portfolio_project_reorder_view(request):
+    """Persist display_order across unified portfolio projects via ordered UUIDs or move_id/direction."""
+    raw_list = request.POST.getlist('project_ids')
+    if not raw_list and request.POST.get('ordered_ids'):
+        raw_list = [tok for tok in request.POST.get('ordered_ids', '').split(',') if tok.strip()]
+
+    try:
+        if raw_list:
+            ordered_ids = [uuid.UUID(str(item).strip()) for item in raw_list]
+        else:
+            move_id = uuid.UUID(str(request.POST.get('move_id', '')).strip())
+            direction = request.POST.get('direction', '').strip().lower()
+            if direction not in {'up', 'down'}:
+                raise ValueError('Arah urutan tidak valid.')
+            ordered_ids = list(
+                PortfolioProject.objects.filter(user=request.user)
+                .order_by('display_order', '-created_at')
+                .values_list('id', flat=True)
+            )
+            if move_id not in ordered_ids:
+                messages.error(request, 'Proyek portofolio tidak ditemukan.')
+                return redirect('portfolio:editor')
+            idx = ordered_ids.index(move_id)
+            swap_idx = idx - 1 if direction == 'up' else idx + 1
+            if 0 <= swap_idx < len(ordered_ids):
+                ordered_ids[idx], ordered_ids[swap_idx] = ordered_ids[swap_idx], ordered_ids[idx]
+        reorder_portfolio_projects(request.user, ordered_ids)
+    except ValueError:
+        messages.error(request, 'Urutan proyek tidak valid.')
+
+    return redirect('portfolio:editor')
+
+
+@login_required
+@user_role_required
+@require_POST
+def portfolio_project_visibility_view(request, pk: uuid.UUID):
+    """Toggle public visibility on an owned PortfolioProject (used to hide synced projects)."""
+    item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
+    item.is_visible = not item.is_visible
+    item.save(update_fields=['is_visible', 'updated_at'])
+    if item.is_visible:
+        messages.success(request, 'Proyek kembali ditampilkan di profil publik.')
+    else:
+        messages.info(request, 'Proyek disembunyikan dari profil publik.')
+    return redirect('portfolio:editor')
+
+
+@login_required
+@user_role_required
+@require_POST
+def portfolio_project_image_add_view(request, pk: uuid.UUID):
+    """Attach one 4:3 documentation image (max 5) to an owned PortfolioProject."""
+    item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
+    uploaded = request.FILES.get('image')
+    try:
+        add_portfolio_project_image(item, uploaded)
+        messages.success(request, 'Foto dokumentasi proyek berhasil diunggah.')
+    except ValidationError as exc:
+        messages.error(request, '; '.join(exc.messages))
+    if request.POST.get('redirect_edit') == '1':
+        return redirect(f"{reverse('portfolio:editor')}?edit_project={item.id}")
+    return redirect('portfolio:editor')
+
+
+@login_required
+@user_role_required
+@require_POST
+def portfolio_project_image_delete_view(request, pk: uuid.UUID):
+    """Delete one 4:3 documentation image owned by the current user."""
+    img = get_object_or_404(
+        PortfolioProjectImage.objects.select_related('portfolio_project'),
+        pk=pk,
+        portfolio_project__user=request.user,
+    )
+    project_id = img.portfolio_project_id
+    delete_portfolio_project_image(img)
+    messages.success(request, 'Foto dokumentasi berhasil dihapus.')
+    if request.POST.get('redirect_edit') == '1':
+        return redirect(f"{reverse('portfolio:editor')}?edit_project={project_id}")
     return redirect('portfolio:editor')

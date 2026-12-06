@@ -143,7 +143,7 @@
           <div class="space-y-1">
             <h2 class="font-heading text-xl font-semibold text-card-foreground">Evaluasi Rekan Tim 360°</h2>
             <p class="text-sm text-muted-foreground">
-              Penilaian bersifat tertutup agar jujur. Hasil dan skor reputasi tim baru terbuka setelah seluruh anggota menilai atau batas 7 hari berakhir.
+              Ulasan bersifat tertutup agar jujur. Hasil ulasan rekan tim baru terbuka setelah seluruh anggota mengirim ulasan atau batas 7 hari berakhir.
             </p>
           </div>
 
@@ -152,60 +152,35 @@
               Jendela evaluasi terbuka hingga <span class="font-mono font-semibold">{{ project.peer_review_closes_at|date:"Y-m-d H:i" }}</span>.
             </div>
             {% for target in review_targets %}
-            <form method="post" action="{% url 'execution:peer_review_submit' project.id %}" class="space-y-4 rounded-xl border border-border bg-surface p-4">
+            <form method="post" action="{% url 'execution:peer_review_submit' project.id %}" class="space-y-3 rounded-xl border border-border bg-surface p-4">
               {% csrf_token %}
               <input type="hidden" name="reviewee_id" value="{{ target.id }}">
               <p class="font-heading text-base font-semibold text-foreground">
-                Nilai untuk: {{ target.get_full_name|default:target.username }}
+                Ulasan untuk: {{ target.profile.display_name|default:target.get_full_name|default:target.username }}
               </p>
 
-              <div class="grid grid-cols-3 gap-2.5">
-                <div class="space-y-1">
-                  <label for="rel-{{ target.id }}" class="block cursor-pointer text-xs font-medium text-foreground">Ketepatan Waktu</label>
-                  <input
-                    id="rel-{{ target.id }}"
-                    type="number"
-                    name="reliability"
-                    min="1"
-                    max="5"
-                    value="5"
-                    required
-                    class="min-h-12 w-full rounded-xl border border-border bg-card px-3 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-                  >
-                </div>
-                <div class="space-y-1">
-                  <label for="comm-{{ target.id }}" class="block cursor-pointer text-xs font-medium text-foreground">Komunikasi</label>
-                  <input
-                    id="comm-{{ target.id }}"
-                    type="number"
-                    name="communication"
-                    min="1"
-                    max="5"
-                    value="5"
-                    required
-                    class="min-h-12 w-full rounded-xl border border-border bg-card px-3 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-                  >
-                </div>
-                <div class="space-y-1">
-                  <label for="contrib-{{ target.id }}" class="block cursor-pointer text-xs font-medium text-foreground">Kontribusi</label>
-                  <input
-                    id="contrib-{{ target.id }}"
-                    type="number"
-                    name="contribution"
-                    min="1"
-                    max="5"
-                    value="5"
-                    required
-                    class="min-h-12 w-full rounded-xl border border-border bg-card px-3 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-                  >
-                </div>
+              <div class="space-y-1.5">
+                <label for="comment-{{ target.id }}" class="block cursor-pointer text-xs font-medium text-foreground">
+                  Ulasan Kolaborasi &amp; Kontribusi
+                </label>
+                <textarea
+                  id="comment-{{ target.id }}"
+                  name="comment"
+                  rows="3"
+                  minlength="10"
+                  maxlength="1000"
+                  required
+                  placeholder="Ceritakan pengalaman bekerja sama, ketepatan waktu, komunikasi, dan kontribusinya di proyek ini."
+                  class="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+                ></textarea>
+                <p class="text-xs text-muted-foreground">Minimal 10 karakter, maksimal 1000 karakter.</p>
               </div>
 
               <button
                 type="submit"
                 class="cm-btn-sheen inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                Kirim Penilaian
+                Kirim Ulasan
               </button>
             </form>
             {% empty %}
@@ -235,13 +210,16 @@
           {% if revealed_reviews %}
           <div class="space-y-2.5 pt-2">
             <h3 class="font-heading text-sm font-semibold uppercase tracking-wider text-muted-foreground">Hasil Evaluasi Terungkap</h3>
-            <ul class="space-y-2">
+            <ul class="space-y-2.5">
               {% for rev in revealed_reviews %}
-              <li class="rounded-xl border border-border bg-surface px-4 py-3 text-sm">
-                <p class="font-semibold text-foreground">{{ rev.reviewee.get_full_name|default:rev.reviewee.username }}</p>
-                <p class="mt-0.5 font-mono text-xs text-muted-foreground">
-                  Ketepatan {{ rev.reliability }}/5 | Komunikasi {{ rev.communication }}/5 | Kontribusi {{ rev.contribution }}/5
+              <li class="space-y-1.5 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
+                <p class="text-xs font-medium text-muted-foreground">
+                  Dari
+                  <span class="font-semibold text-foreground">{{ rev.reviewer.profile.display_name|default:rev.reviewer.get_full_name|default:rev.reviewer.username }}</span>
+                  untuk
+                  <span class="font-semibold text-foreground">{{ rev.reviewee.profile.display_name|default:rev.reviewee.get_full_name|default:rev.reviewee.username }}</span>
                 </p>
+                <p class="text-sm leading-relaxed text-card-foreground">{{ rev.comment }}</p>
               </li>
               {% endfor %}
             </ul>

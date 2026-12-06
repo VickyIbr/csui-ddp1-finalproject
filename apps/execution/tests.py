@@ -1,5 +1,4 @@
 from datetime import timedelta
-from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -7,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import UserProfile
+from apps.core.models import Notification, NotificationType
 from apps.execution.models import Milestone, PeerReview
 from apps.execution.services import (
     ExecutionError,
@@ -18,6 +18,7 @@ from apps.execution.services import (
     toggle_milestone,
     try_reveal_peer_reviews,
 )
+from apps.portfolio.models import PortfolioProject
 from apps.projects.models import (
     Project,
     ProjectCategory,
@@ -26,7 +27,6 @@ from apps.projects.models import (
 )
 from apps.projects.services import (
     close_recruitment,
-    get_user_verified_projects,
     publish_project,
 )
 
@@ -41,6 +41,7 @@ class ExecutionServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Exec Init',
+            contact_email='exec_init@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
             weekly_available_hours=15,
@@ -48,6 +49,7 @@ class ExecutionServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.member,
             display_name='Exec Mem',
+            contact_email='exec_mem@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Manajemen',
             weekly_available_hours=15,
@@ -55,6 +57,7 @@ class ExecutionServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.outsider,
             display_name='Exec Out',
+            contact_email='exec_out@ui.ac.id',
             faculty='Fakultas Teknik',
             study_program='Teknik Industri',
             weekly_available_hours=15,
@@ -94,38 +97,71 @@ class ExecutionServicesTests(TestCase):
         self.assertTrue(toggled.is_done)
         self.assertIsNotNone(toggled.completed_at)
 
-    def test_double_blind_eager_reveal_updates_s_rep(self):
+    def test_double_blind_subjective_review_eager_reveal_and_notifications(self):
         close_recruitment(self.project, self.initiator)
         self.project.refresh_from_db()
         open_peer_review_window(self.project, self.initiator)
 
-        # First rating stays hidden
-        r1 = submit_peer_review(self.project, self.initiator, self.member, 5, 4, 5)
-        self.assertFalse(r1.is_revealed)
-        member_profile = UserProfile.objects.get(user=self.member)
-        self.assertEqual(member_profile.review_count, 0)
-        self.assertEqual(member_profile.s_rep, Decimal('3.50'))
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.member,
+                notification_type=NotificationType.PEER_REVIEW_OPEN,
+            ).exists()
+        )
 
-        # Second rating completes all required directed pairs -> eager reveal
-        r2 = submit_peer_review(self.project, self.member, self.initiator, 4, 4, 4)
+        with self.assertRaises(ExecutionError):
+            submit_peer_review(self.project, self.initiator, self.member, 'Singkat')
+
+        # First review stays hidden until all pairs submit
+        r1 = submit_peer_review(
+            self.project,
+            self.initiator,
+            self.member,
+            'Sangat proaktif menyelesaikan integrasi API sesuai tenggat dan komunikatif.',
+        )
+        self.assertFalse(r1.is_revealed)
+        self.assertFalse(
+            Notification.objects.filter(
+                recipient=self.member,
+                notification_type=NotificationType.PEER_REVIEW_REVEALED,
+            ).exists()
+        )
+
+        # Second review completes all required directed pairs -> eager reveal + notifications
+        r2 = submit_peer_review(
+            self.project,
+            self.member,
+            self.initiator,
+            'Koordinasi tim sangat jelas dan membantu saat debugging deployment.',
+        )
         r1.refresh_from_db()
         r2.refresh_from_db()
         self.assertTrue(r1.is_revealed)
         self.assertTrue(r2.is_revealed)
-
-        member_profile.refresh_from_db()
-        initiator_profile = UserProfile.objects.get(user=self.initiator)
-        self.assertEqual(member_profile.review_count, 1)
-        self.assertEqual(member_profile.s_rep, Decimal('4.67'))
-        self.assertEqual(initiator_profile.review_count, 1)
-        self.assertEqual(initiator_profile.s_rep, Decimal('4.00'))
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.member,
+                notification_type=NotificationType.PEER_REVIEW_REVEALED,
+            ).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.initiator,
+                notification_type=NotificationType.PEER_REVIEW_REVEALED,
+            ).exists()
+        )
 
     def test_lazy_reveal_on_expired_window(self):
         close_recruitment(self.project, self.initiator)
         self.project.refresh_from_db()
         open_peer_review_window(self.project, self.initiator)
 
-        r1 = submit_peer_review(self.project, self.initiator, self.member, 5, 5, 5)
+        r1 = submit_peer_review(
+            self.project,
+            self.initiator,
+            self.member,
+            'Selalu menepati tenggat dan hasil kode rapi terdokumentasi.',
+        )
         self.assertFalse(r1.is_revealed)
 
         # Simulate window expiration without full submissions
@@ -136,10 +172,12 @@ class ExecutionServicesTests(TestCase):
         self.assertTrue(revealed_now)
         r1.refresh_from_db()
         self.assertTrue(r1.is_revealed)
-
-        member_profile = UserProfile.objects.get(user=self.member)
-        self.assertEqual(member_profile.s_rep, Decimal('5.00'))
-        self.assertEqual(member_profile.review_count, 1)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.member,
+                notification_type=NotificationType.PEER_REVIEW_REVEALED,
+            ).exists()
+        )
 
     def test_self_review_and_duplicate_blocked(self):
         close_recruitment(self.project, self.initiator)
@@ -147,16 +185,36 @@ class ExecutionServicesTests(TestCase):
         open_peer_review_window(self.project, self.initiator)
 
         with self.assertRaises(ExecutionError):
-            submit_peer_review(self.project, self.initiator, self.initiator, 5, 5, 5)
+            submit_peer_review(
+                self.project,
+                self.initiator,
+                self.initiator,
+                'Menilai diri sendiri seharusnya ditolak sistem.',
+            )
 
-        submit_peer_review(self.project, self.initiator, self.member, 4, 4, 4)
+        submit_peer_review(
+            self.project,
+            self.initiator,
+            self.member,
+            'Kontribusi desain antarmuka sangat baik dan responsif.',
+        )
         with self.assertRaises(ExecutionError):
-            submit_peer_review(self.project, self.initiator, self.member, 5, 5, 5)
+            submit_peer_review(
+                self.project,
+                self.initiator,
+                self.member,
+                'Ulasan kedua untuk rekan yang sama ditolak.',
+            )
 
         with self.assertRaises(ExecutionPermissionError):
-            submit_peer_review(self.project, self.outsider, self.member, 5, 5, 5)
+            submit_peer_review(
+                self.project,
+                self.outsider,
+                self.member,
+                'Bukan anggota tim mencoba menilai rekan.',
+            )
 
-    def test_mark_work_finished_preserves_static_hours_and_verified_badge(self):
+    def test_mark_work_finished_syncs_unified_portfolio_idempotently(self):
         close_recruitment(self.project, self.initiator)
         self.project.refresh_from_db()
 
@@ -165,11 +223,14 @@ class ExecutionServicesTests(TestCase):
 
         mark_work_finished(self.project, self.initiator)
         self.project.refresh_from_db()
-        self.member.profile.refresh_from_db()
         self.assertTrue(self.project.is_work_finished)
-        self.assertEqual(self.member.profile.weekly_available_hours, 15)
-        self.assertIn(self.project, list(get_user_verified_projects(self.member)))
-        self.assertIn(self.project, list(get_user_verified_projects(self.initiator)))
+
+        init_synced = PortfolioProject.objects.get(user=self.initiator, source_project=self.project)
+        mem_synced = PortfolioProject.objects.get(user=self.member, source_project=self.project)
+        self.assertEqual(init_synced.role_title, 'Leader')
+        self.assertEqual(mem_synced.role_title, 'Engineer')
+        self.assertTrue(init_synced.is_synced)
+        self.assertTrue(mem_synced.is_visible)
 
 
 class ExecutionViewsTests(TestCase):
@@ -182,6 +243,7 @@ class ExecutionViewsTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Exec V Init',
+            contact_email='exec_v_init@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
             weekly_available_hours=15,
@@ -189,6 +251,7 @@ class ExecutionViewsTests(TestCase):
         UserProfile.objects.create(
             user=self.member,
             display_name='Exec V Mem',
+            contact_email='exec_v_mem@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Manajemen',
             weekly_available_hours=15,
@@ -196,6 +259,7 @@ class ExecutionViewsTests(TestCase):
         UserProfile.objects.create(
             user=self.outsider,
             display_name='Exec V Out',
+            contact_email='exec_v_out@ui.ac.id',
             faculty='Fakultas Teknik',
             study_program='Teknik Industri',
             weekly_available_hours=15,
@@ -239,19 +303,15 @@ class ExecutionViewsTests(TestCase):
         ms.refresh_from_db()
         self.assertTrue(ms.is_done)
 
-    def test_lazy_reveal_on_workspace_get_and_mark_finished_preserves_static_hours(self):
-        self.client.force_login(self.member)
-        talent_res = self.client.get(reverse('talents:profile_edit'))
-        self.assertEqual(talent_res.status_code, 200)
-        self.assertNotIn('committed_hours', talent_res.context)
-        self.assertNotIn('remaining_hours', talent_res.context)
-
-        # Initiator opens review and submits one partial rating
+    def test_lazy_reveal_on_workspace_get_and_mark_finished_syncs_portfolio(self):
         self.client.force_login(self.initiator)
         self.client.post(reverse('execution:open_review', args=[self.project.id]))
         self.client.post(
             reverse('execution:peer_review_submit', args=[self.project.id]),
-            {'reviewee_id': self.member.id, 'reliability': 5, 'communication': 4, 'contribution': 5},
+            {
+                'reviewee_id': self.member.id,
+                'comment': 'Kolaborasi stabil dan tanggap dalam menyelesaikan target sprint.',
+            },
         )
         self.assertFalse(PeerReview.objects.get(project=self.project, reviewee=self.member).is_revealed)
 
@@ -263,11 +323,9 @@ class ExecutionViewsTests(TestCase):
         ws_res = self.client.get(reverse('execution:workspace', args=[self.project.id]))
         self.assertEqual(ws_res.status_code, 200)
         self.assertTrue(PeerReview.objects.get(project=self.project, reviewee=self.member).is_revealed)
-        member_profile = UserProfile.objects.get(user=self.member)
-        self.assertEqual(member_profile.s_rep, Decimal('4.67'))
-        self.assertEqual(member_profile.review_count, 1)
+        self.assertContains(ws_res, 'Kolaborasi stabil dan tanggap dalam menyelesaikan target sprint.')
 
-        # Non-initiator cannot mark finished (403); initiator marks finished
+        # Non-initiator cannot mark finished (403); initiator marks finished -> synced portfolio created
         self.assertEqual(
             self.client.post(reverse('execution:mark_finished', args=[self.project.id])).status_code,
             403,
@@ -275,8 +333,4 @@ class ExecutionViewsTests(TestCase):
         self.client.force_login(self.initiator)
         fin_res = self.client.post(reverse('execution:mark_finished', args=[self.project.id]))
         self.assertRedirects(fin_res, reverse('execution:workspace', args=[self.project.id]))
-
-        self.client.force_login(self.member)
-        self.member.profile.refresh_from_db()
-        self.assertEqual(self.member.profile.weekly_available_hours, 15)
-
+        self.assertTrue(PortfolioProject.objects.filter(user=self.member, source_project=self.project).exists())

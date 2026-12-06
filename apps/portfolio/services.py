@@ -1,6 +1,19 @@
-"""Services for saving sanitized public portfolios and fetching verified projects."""
+"""Services for sanitized portfolios, unified project syncing, ordering, and 4:3 images."""
 
-from apps.portfolio.models import PortfolioMode, PortfolioPage
+import uuid
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from apps.core.storage import delete_storage_file_safely, process_uploaded_image
+from apps.portfolio.models import (
+    MAX_PORTFOLIO_PROJECT_IMAGES,
+    PortfolioMode,
+    PortfolioPage,
+    PortfolioProject,
+    PortfolioProjectImage,
+)
 from apps.portfolio.sanitizer import PortfolioValidationError, sanitize_portfolio_html
 
 
@@ -29,10 +42,127 @@ def save_portfolio_page(user, mode: str, raw_html: str = '') -> PortfolioPage:
     return portfolio
 
 
-def get_verified_projects_for_user(user):
-    """Fetch completed projects via apps.projects with graceful fallback."""
-    try:
-        from apps.projects.services import get_user_verified_projects
-    except ImportError:
-        return []
-    return list(get_user_verified_projects(user))
+@transaction.atomic
+def sync_finished_project_to_portfolios(project) -> list[PortfolioProject]:
+    """Idempotently sync a finished CampuMatch project to initiator & active members' portfolios."""
+    start_month = project.created_at.date().replace(day=1)
+    end_dt = project.work_finished_at or timezone.now()
+    end_month = end_dt.date().replace(day=1)
+    if end_month < start_month:
+        end_month = start_month
+
+    description = (project.problem_statement or project.target_output or project.title).strip()[:1200]
+
+    participants: dict[int, tuple] = {project.initiator_id: (project.initiator, 'Leader')}
+    memberships = project.memberships.filter(is_active=True).select_related('user', 'role')
+    for membership in memberships:
+        if membership.user_id not in participants:
+            role_label = membership.role.title if membership.role_id else 'Anggota'
+            participants[membership.user_id] = (membership.user, role_label[:80])
+
+    synced_items: list[PortfolioProject] = []
+    for member_user, role_title in participants.values():
+        existing = PortfolioProject.objects.filter(user=member_user, source_project=project).first()
+        if existing is not None:
+            synced_items.append(existing)
+            continue
+
+        order_idx = PortfolioProject.objects.filter(user=member_user).count()
+        item = PortfolioProject.objects.create(
+            user=member_user,
+            source_project=project,
+            title=project.title[:120],
+            description=description,
+            role_title=role_title,
+            start_date=start_month,
+            end_date=end_month,
+            is_ongoing=False,
+            display_order=order_idx,
+            is_visible=True,
+        )
+        synced_items.append(item)
+    return synced_items
+
+
+@transaction.atomic
+def reorder_portfolio_projects(user, ordered_ids: list[str]) -> list[PortfolioProject]:
+    """Persist display_order across the user's portfolio projects atomically."""
+    items = list(PortfolioProject.objects.select_for_update().filter(user=user))
+    by_id = {item.id: item for item in items}
+
+    ordered_items: list[PortfolioProject] = []
+    seen: set[uuid.UUID] = set()
+    for raw_id in ordered_ids:
+        try:
+            parsed = raw_id if isinstance(raw_id, uuid.UUID) else uuid.UUID(str(raw_id).strip())
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if parsed in by_id and parsed not in seen:
+            ordered_items.append(by_id[parsed])
+            seen.add(parsed)
+
+    for item in items:
+        if item.id not in seen:
+            ordered_items.append(item)
+
+    to_update = []
+    for idx, item in enumerate(ordered_items):
+        if item.display_order != idx:
+            item.display_order = idx
+            to_update.append(item)
+    if to_update:
+        PortfolioProject.objects.bulk_update(to_update, ['display_order'])
+    return ordered_items
+
+
+@transaction.atomic
+def add_portfolio_project_image(
+    portfolio_project: PortfolioProject,
+    uploaded_file,
+) -> PortfolioProjectImage:
+    """Validate max-5 limit, crop/compress 4:3 WebP, and attach image to PortfolioProject."""
+    locked = PortfolioProject.objects.select_for_update().get(pk=portfolio_project.pk)
+    existing_count = locked.images.count()
+    if existing_count >= MAX_PORTFOLIO_PROJECT_IMAGES:
+        raise ValidationError(
+            f'Maksimal {MAX_PORTFOLIO_PROJECT_IMAGES} foto dokumentasi untuk satu proyek.'
+        )
+
+    processed = process_uploaded_image(uploaded_file, target_ratio=(4, 3), max_dim=1200)
+    return PortfolioProjectImage.objects.create(
+        portfolio_project=locked,
+        image=processed,
+        display_order=existing_count,
+    )
+
+
+@transaction.atomic
+def delete_portfolio_project_image(image: PortfolioProjectImage) -> None:
+    """Delete one 4:3 portfolio image from storage and re-index sibling display_order."""
+    project_id = image.portfolio_project_id
+    delete_storage_file_safely(image.image)
+    image.delete()
+
+    remaining = list(PortfolioProjectImage.objects.filter(portfolio_project_id=project_id))
+    to_update = []
+    for idx, item in enumerate(remaining):
+        if item.display_order != idx:
+            item.display_order = idx
+            to_update.append(item)
+    if to_update:
+        PortfolioProjectImage.objects.bulk_update(to_update, ['display_order'])
+
+
+def get_public_peer_reviews_by_project(user) -> dict[uuid.UUID, list]:
+    """Return revealed PeerReview rows received by user, grouped by source project_id."""
+    from apps.execution.models import PeerReview
+
+    reviews = (
+        PeerReview.objects.filter(reviewee=user, is_revealed=True)
+        .select_related('reviewer', 'reviewer__profile', 'project')
+        .order_by('-submitted_at')
+    )
+    grouped: dict[uuid.UUID, list] = {}
+    for review in reviews:
+        grouped.setdefault(review.project_id, []).append(review)
+    return grouped
