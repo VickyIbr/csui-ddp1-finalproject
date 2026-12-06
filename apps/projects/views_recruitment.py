@@ -5,7 +5,7 @@ import uuid
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
@@ -105,8 +105,12 @@ def role_matches_view(request, role_id: uuid.UUID):
 def invite_to_role_view(request, role_id: uuid.UUID):
     """Send a push invitation from project initiator to an eligible student."""
     role = get_object_or_404(ProjectRole.objects.select_related('project'), pk=role_id)
+    try:
+        invitee_id = int(request.POST.get('invitee_id') or '')
+    except (TypeError, ValueError) as exc:
+        raise Http404('Pengguna tidak ditemukan.') from exc
     User = get_user_model()
-    invitee = get_object_or_404(User, pk=request.POST.get('invitee_id'))
+    invitee = get_object_or_404(User, pk=invitee_id)
     try:
         invite_to_role(
             role,

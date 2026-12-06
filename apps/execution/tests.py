@@ -325,7 +325,15 @@ class ExecutionViewsTests(TestCase):
         self.assertTrue(PeerReview.objects.get(project=self.project, reviewee=self.member).is_revealed)
         self.assertContains(ws_res, 'Kolaborasi stabil dan tanggap dalam menyelesaikan target sprint.')
 
-        # Non-initiator cannot mark finished (403); initiator marks finished -> synced portfolio created
+        # Non-initiator cannot mark finished (403); invalid non-int reviewee_id returns 404 (not 500)
+        self.client.force_login(self.initiator)
+        bad_reviewee_res = self.client.post(
+            reverse('execution:peer_review_submit', args=[self.project.id]),
+            {'reviewee_id': 'not-an-int', 'comment': 'Ulasan valid minimal sepuluh karakter.'},
+        )
+        self.assertEqual(bad_reviewee_res.status_code, 404)
+
+        self.client.force_login(self.member)
         self.assertEqual(
             self.client.post(reverse('execution:mark_finished', args=[self.project.id])).status_code,
             403,

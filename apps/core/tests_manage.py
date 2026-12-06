@@ -173,6 +173,23 @@ class ManageDashboardRBACAndModerationTests(TestCase):
         )
         self.assertTrue(Skill.objects.filter(name='Rust').exists())
 
+        # Unverified student-created skill can be verified via toggle AND promoted via add_skill
+        unverified_one = Skill.objects.create(name='Custom Unverified A', category=SkillCategory.TECH, is_verified=False)
+        toggle_res = self.client.post(reverse('manage:skill_toggle_verified', args=[unverified_one.id]))
+        self.assertRedirects(toggle_res, reverse('manage:catalog'))
+        unverified_one.refresh_from_db()
+        self.assertTrue(unverified_one.is_verified)
+
+        unverified_two = Skill.objects.create(name='Custom Unverified B', category=SkillCategory.DESIGN, is_verified=False)
+        promote_res = self.client.post(
+            reverse('manage:catalog'),
+            {'action': 'add_skill', 'name': 'Custom Unverified B', 'category': SkillCategory.TECH, 'is_verified': 'on'},
+        )
+        self.assertRedirects(promote_res, reverse('manage:catalog'))
+        unverified_two.refresh_from_db()
+        self.assertTrue(unverified_two.is_verified)
+        self.assertEqual(unverified_two.category, SkillCategory.TECH)
+
         self.client.post(
             reverse('manage:catalog'),
             {'action': 'add_category', 'name': 'Lomba Karya Tulis', 'display_order': 2, 'is_active': 'on'},

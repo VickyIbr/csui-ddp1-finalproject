@@ -453,7 +453,7 @@
           <div class="flex justify-end gap-2">
             <button
               type="button"
-              @click="applyCrop(); if (previewUrl) { uploadedPreview = previewUrl; avatarMode = 'UPLOAD'; avatarModalOpen = false; }"
+              @click="applyCrop((url) => { uploadedPreview = url; avatarMode = 'UPLOAD'; avatarModalOpen = false; })"
               class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Gunakan Foto Ini

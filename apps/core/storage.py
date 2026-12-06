@@ -77,7 +77,7 @@ def process_uploaded_image(
             fitted = ImageOps.fit(img, (out_w, out_h), method=Image.Resampling.LANCZOS)
             out_buf = io.BytesIO()
             fitted.save(out_buf, format='WEBP', quality=82, method=6)
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as exc:
         raise ValidationError('Berkas bukan gambar yang valid atau rusak.') from exc
 
     return ContentFile(out_buf.getvalue(), name=f'{uuid.uuid4()}.webp')

@@ -50,7 +50,7 @@
       >
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>Target: <strong class="font-medium text-foreground">{{ project.target_output }}</strong></span>
-          <span class="font-mono font-medium text-secondary-text">{{ project.roles.count }} peran</span>
+          <span class="font-mono font-medium text-secondary-text">{{ project.roles.all|length }} peran</span>
         </div>
         <div class="flex items-center justify-between gap-2">
           <span class="truncate text-xs text-muted-foreground">

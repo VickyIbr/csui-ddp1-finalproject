@@ -163,7 +163,7 @@ def project_create_view(request):
     if not profile.is_profile_complete:
         messages.warning(
             request,
-            'Lengkapi profil wajibmu (Nama, Fakultas, Program Studi, Jam Luang) supaya kamu bisa membuka rekrutmen.',
+            'Lengkapi profil wajibmu (Nama, Email Kontak, Fakultas, Program Studi, Jam Luang) supaya kamu bisa membuka rekrutmen.',
         )
         return redirect('talents:profile_edit')
 
@@ -361,8 +361,12 @@ def leave_project_view(request, pk: uuid.UUID):
     project = get_object_or_404(Project, pk=pk)
     member_id = request.POST.get('member_id')
     if member_id:
+        try:
+            parsed_member_id = int(member_id)
+        except (TypeError, ValueError) as exc:
+            raise Http404('Anggota tidak ditemukan.') from exc
         User = get_user_model()
-        target_user = get_object_or_404(User, pk=member_id)
+        target_user = get_object_or_404(User, pk=parsed_member_id)
     else:
         target_user = request.user
 

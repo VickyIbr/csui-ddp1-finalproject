@@ -138,7 +138,7 @@
         this.onZoomChange();
       },
 
-      applyCrop() {
+      applyCrop(onDone) {
         if (!this.imgEl || !this.stageW || !this.stageH) return;
         this.measureStage();
         const scale = this.baseScale() * this.zoom;
@@ -168,11 +168,16 @@
             dt.items.add(new File([blob], `cropped.${ext}`, { type: blob.type }));
             fileInput.files = dt.files;
           }
-          if (this.previewUrl && this.previewUrl.startsWith('blob:')) {
-            URL.revokeObjectURL(this.previewUrl);
-          }
-          this.previewUrl = URL.createObjectURL(blob);
+          const nextUrl = URL.createObjectURL(blob);
+          const prevUrl = this.previewUrl;
+          this.previewUrl = nextUrl;
           this.croppedReady = true;
+          if (prevUrl && prevUrl.startsWith('blob:')) {
+            URL.revokeObjectURL(prevUrl);
+          }
+          if (typeof onDone === 'function') {
+            onDone(nextUrl);
+          }
         };
 
         canvas.toBlob(

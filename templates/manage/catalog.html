@@ -74,21 +74,39 @@
     {% if skills %}
     <ul class="max-h-96 space-y-2 overflow-y-auto pr-1">
       {% for skill in skills %}
-      <li class="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5">
-        <div class="min-w-0">
-          <p class="truncate text-sm font-semibold text-foreground">{{ skill.name }}</p>
+      <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5">
+        <div class="min-w-0 space-y-0.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <p class="truncate text-sm font-semibold text-foreground">{{ skill.name }}</p>
+            {% if skill.is_verified %}
+            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">Resmi</span>
+            {% else %}
+            <span class="rounded-full border border-primary/40 bg-primary-tint px-2 py-0.5 text-xs font-semibold text-accent">Usulan Mahasiswa</span>
+            {% endif %}
+          </div>
           <p class="text-xs text-muted-foreground">{{ skill.get_category_display }}</p>
         </div>
-        <form method="post" action="{% url 'manage:skill_delete' skill.id %}">
-          {% csrf_token %}
-          <button
-            type="submit"
-            aria-label="Hapus keahlian {{ skill.name }}"
-            class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/30 bg-tertiary-tint px-3 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15"
-          >
-            Hapus
-          </button>
-        </form>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <form method="post" action="{% url 'manage:skill_toggle_verified' skill.id %}">
+            {% csrf_token %}
+            <button
+              type="submit"
+              class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-secondary-text hover:bg-secondary-tint"
+            >
+              {% if skill.is_verified %}Nonaktifkan{% else %}Verifikasi{% endif %}
+            </button>
+          </form>
+          <form method="post" action="{% url 'manage:skill_delete' skill.id %}">
+            {% csrf_token %}
+            <button
+              type="submit"
+              aria-label="Hapus keahlian {{ skill.name }}"
+              class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/30 bg-tertiary-tint px-3 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15"
+            >
+              Hapus
+            </button>
+          </form>
+        </div>
       </li>
       {% endfor %}
     </ul>

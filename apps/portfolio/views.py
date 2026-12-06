@@ -68,7 +68,7 @@ def _editor_context(
         'portfolio_projects': portfolio_projects,
         'skill_form': skill_form or UserSkillForm(),
         'user_skills': list(
-            UserSkill.objects.select_related('skill').filter(user=user).order_by('display_order', 'id')
+            UserSkill.objects.select_related('skill').filter(user=user).order_by('display_order', 'created_at')
         ),
         'curated_skills': list(Skill.objects.filter(is_verified=True)),
         'max_skills': MAX_USER_SKILLS,
@@ -101,7 +101,7 @@ def public_profile_view(request, slug: str):
         )
 
     user_skills = list(
-        UserSkill.objects.select_related('skill').filter(user=profile.user).order_by('display_order', 'id')
+        UserSkill.objects.select_related('skill').filter(user=profile.user).order_by('display_order', 'created_at')
     )
     top_skills = user_skills[:3]
     portfolio_projects = list(

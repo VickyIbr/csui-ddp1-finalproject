@@ -319,3 +319,16 @@ class RecruitmentViewsTests(TestCase):
             ).exists()
         )
 
+        # Malformed non-integer invitee_id / member_id return 404 (not 500)
+        self.client.force_login(self.initiator)
+        bad_inv = self.client.post(
+            reverse('projects:invite', args=[role2.id]),
+            {'invitee_id': 'invalid-uuid-string'},
+        )
+        self.assertEqual(bad_inv.status_code, 404)
+        bad_leave = self.client.post(
+            reverse('projects:leave', args=[self.project.id]),
+            {'member_id': 'invalid-uuid-string'},
+        )
+        self.assertEqual(bad_leave.status_code, 404)
+

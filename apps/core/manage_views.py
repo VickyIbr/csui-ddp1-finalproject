@@ -229,10 +229,21 @@ def manage_catalog_view(request):
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'add_skill':
-            skill_form = SkillCatalogForm(request.POST)
+            raw_name = ' '.join((request.POST.get('name') or '').strip().split()).lower()
+            existing_unverified = (
+                Skill.objects.filter(normalized_name=raw_name, is_verified=False).first()
+                if raw_name
+                else None
+            )
+            skill_form = SkillCatalogForm(request.POST, instance=existing_unverified)
             if skill_form.is_valid():
                 skill_form.save()
-                messages.success(request, 'Keahlian resmi berhasil ditambahkan ke katalog.')
+                msg = (
+                    'Keahlian usulan berhasil diverifikasi ke katalog resmi.'
+                    if existing_unverified is not None
+                    else 'Keahlian resmi berhasil ditambahkan ke katalog.'
+                )
+                messages.success(request, msg)
                 return redirect('manage:catalog')
         elif action == 'add_category':
             category_form = CategoryRecommendationForm(request.POST)
@@ -246,11 +257,25 @@ def manage_catalog_view(request):
         'manage/catalog.html',
         {
             'skill_form': skill_form,
-            'skills': Skill.objects.all(),
+            'skills': Skill.objects.all().order_by('is_verified', 'category', 'name'),
             'category_form': category_form,
             'categories': CategoryRecommendation.objects.all(),
         },
     )
+
+
+@admin_required
+@require_POST
+def manage_skill_toggle_verified_view(request, pk: uuid.UUID):
+    """Verify or unverify a skill in the official catalog recommendations."""
+    skill = get_object_or_404(Skill, pk=pk)
+    skill.is_verified = not skill.is_verified
+    skill.save(update_fields=['is_verified'])
+    if skill.is_verified:
+        messages.success(request, f'Keahlian "{skill.name}" diverifikasi sebagai rekomendasi resmi.')
+    else:
+        messages.info(request, f'Keahlian "{skill.name}" diturunkan dari rekomendasi resmi.')
+    return redirect('manage:catalog')
 
 
 @admin_required

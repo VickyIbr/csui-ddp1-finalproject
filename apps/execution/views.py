@@ -5,7 +5,7 @@ import uuid
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
@@ -184,8 +184,12 @@ def open_review_view(request, project_id: uuid.UUID):
 def peer_review_submit_view(request, project_id: uuid.UUID):
     """Submit a subjective teammate evaluation inside an open review window."""
     project = get_object_or_404(Project, pk=project_id)
+    try:
+        reviewee_id = int(request.POST.get('reviewee_id') or '')
+    except (TypeError, ValueError) as exc:
+        raise Http404('Rekan tidak ditemukan.') from exc
     User = get_user_model()
-    reviewee = get_object_or_404(User, pk=request.POST.get('reviewee_id'))
+    reviewee = get_object_or_404(User, pk=reviewee_id)
     form = PeerReviewForm(request.POST)
     if not form.is_valid():
         messages.error(request, 'Ulasan rekan minimal 10 karakter dan maksimal 1000 karakter.')

@@ -39,6 +39,7 @@ urlpatterns = [
         name='portfolio_restore',
     ),
     path('catalog/', manage_views.manage_catalog_view, name='catalog'),
+    path('catalog/skills/<uuid:pk>/toggle-verified/', manage_views.manage_skill_toggle_verified_view, name='skill_toggle_verified'),
     path('catalog/skills/<uuid:pk>/delete/', manage_views.manage_skill_delete_view, name='skill_delete'),
     path('catalog/categories/<uuid:pk>/delete/', manage_views.manage_category_delete_view, name='category_delete'),
     path('admins/', manage_views.manage_admins_view, name='admins'),

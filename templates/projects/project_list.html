@@ -80,7 +80,7 @@
             </h3>
           </div>
           <div class="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">
-            <span class="font-mono">{{ mine.roles.count }} peran</span>
+            <span class="font-mono">{{ mine.roles.all|length }} peran</span>
             <a
               href="{% url 'projects:detail' mine.id %}"
               class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-secondary-text hover:underline"

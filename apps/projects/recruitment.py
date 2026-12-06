@@ -28,7 +28,7 @@ def _require_eligible_user(user) -> None:
     if not profile.is_regular_user:
         raise ProjectPermissionError('Akun pengelola tidak dapat mengisi slot kontributor.')
     if not profile.is_profile_complete:
-        raise ProjectDomainError('Lengkapi profil wajib (Nama, Fakultas, Program Studi, Jam Luang) sebelum melamar atau menerima undangan.')
+        raise ProjectDomainError('Lengkapi profil wajib (Nama, Email Kontak, Fakultas, Program Studi, Jam Luang) sebelum melamar atau menerima undangan.')
 
 
 def _ensure_eligible_for_project(project: Project, user) -> None:
