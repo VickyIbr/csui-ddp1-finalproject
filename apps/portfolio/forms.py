@@ -3,12 +3,13 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
-from apps.portfolio.models import PortfolioMode, PortfolioPage
+from apps.portfolio.models import PortfolioMode, PortfolioPage, PortfolioProject
 from apps.portfolio.sanitizer import (
     MAX_HTML_BYTES,
     PortfolioValidationError,
     sanitize_portfolio_html,
 )
+from apps.talents.validators import validate_http_url
 
 
 class PortfolioEditorForm(forms.ModelForm):
@@ -49,3 +50,42 @@ class PortfolioEditorForm(forms.ModelForm):
 
         cleaned['mode'] = cleaned.get('mode') or PortfolioMode.PROFILE_CARD
         return cleaned
+
+
+class PortfolioProjectForm(forms.ModelForm):
+    """Add or edit a manual portfolio showcase project item."""
+
+    display_order = forms.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=999,
+        initial=0,
+        label='Urutan Tampil',
+    )
+
+    class Meta:
+        model = PortfolioProject
+        fields = ['title', 'role_title', 'timeframe', 'description', 'project_url', 'display_order']
+        labels = {
+            'title': 'Nama Proyek / Karya',
+            'role_title': 'Peranmu',
+            'timeframe': 'Periode / Waktu',
+            'description': 'Deskripsi Singkat',
+            'project_url': 'Tautan Proyek (Opsional)',
+        }
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 3}),
+        }
+
+    def clean_title(self):
+        value = ' '.join((self.cleaned_data.get('title') or '').strip().split())
+        if not value:
+            raise ValidationError('Nama proyek wajib diisi.')
+        return value[:120]
+
+    def clean_display_order(self):
+        value = self.cleaned_data.get('display_order')
+        return 0 if value is None else value
+
+    def clean_project_url(self):
+        return validate_http_url(self.cleaned_data.get('project_url', ''))

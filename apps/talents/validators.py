@@ -13,10 +13,17 @@ RESERVED_SLUGS: frozenset[str] = frozenset({
     'logout',
     'callback',
     'dev-login',
+    'sso',
     'projects',
+    'recruitments',
     'talents',
     'execution',
     'portfolio',
+    'manage',
+    'people',
+    'community',
+    'announcements',
+    'dashboard',
     'static',
     'media',
     'settings',
@@ -28,26 +35,89 @@ RESERVED_SLUGS: frozenset[str] = frozenset({
     'health',
 })
 
-SLUG_RE = re.compile(r'^[a-z0-9_-]{3,30}$')
+SLUG_RE = re.compile(r'^[a-z0-9._-]{3,30}$')
+DICEBEAR_CC0_STYLES: tuple[tuple[str, str], ...] = (
+    ('notionists', 'Notionists'),
+    ('notionists-neutral', 'Notionists Neutral'),
+    ('lorelei', 'Lorelei'),
+    ('lorelei-neutral', 'Lorelei Neutral'),
+    ('open-peeps', 'Open Peeps'),
+    ('pixel-art', 'Pixel Art'),
+    ('pixel-art-neutral', 'Pixel Art Neutral'),
+    ('identicon', 'Identicon'),
+    ('initials', 'Initials'),
+    ('shapes', 'Shapes'),
+    ('glass', 'Glass'),
+    ('rings', 'Rings'),
+    ('thumbs', 'Thumbs'),
+    ('fun-emoji', 'Fun Emoji'),
+)
+DICEBEAR_CC0_STYLE_KEYS: frozenset[str] = frozenset(style for style, _ in DICEBEAR_CC0_STYLES)
 ALLOWED_SOCIAL_LINK_KEYS: frozenset[str] = frozenset({
-    'github',
     'linkedin',
-    'behance',
-    'dribbble',
     'website',
 })
+AVATAR_PICKER_STYLES: tuple[str, ...] = (
+    'notionists',
+    'lorelei',
+    'open-peeps',
+    'pixel-art',
+    'thumbs',
+    'fun-emoji',
+    'notionists-neutral',
+    'lorelei-neutral',
+)
 
 
 def validate_public_slug(value: str) -> str:
     """Normalize and validate a public /@<slug>/ handle."""
     normalized = (value or '').strip().lower()
-    if not SLUG_RE.match(normalized):
+    if (
+        not SLUG_RE.match(normalized)
+        or normalized.startswith('.')
+        or normalized.endswith('.')
+        or '..' in normalized
+    ):
         raise ValidationError(
-            'Handle harus 3–30 karakter dan hanya boleh huruf kecil, angka, tanda hubung (-), atau garis bawah (_).'
+            'Handle harus 3-30 karakter dan hanya boleh huruf kecil, angka, titik (.), tanda hubung (-), atau garis bawah (_).'
         )
     if normalized in RESERVED_SLUGS:
         raise ValidationError('Handle tersebut dicadangkan oleh sistem dan tidak dapat digunakan.')
     return normalized
+
+
+def validate_avatar_style(value: str) -> str:
+    """Validate a DiceBear style slug against the royalty-free CC0 1.0 allowlist."""
+    normalized = (value or '').strip().lower() or 'notionists'
+    if normalized not in DICEBEAR_CC0_STYLE_KEYS:
+        raise ValidationError('Gaya avatar harus berasal dari koleksi DiceBear CC0 1.0 yang diizinkan.')
+    return normalized
+
+
+def build_dicebear_url(style: str, seed: str) -> str:
+    """Build a safe DiceBear v9 SVG URL for a validated CC0 1.0 style and seed."""
+    safe_style = style if style in DICEBEAR_CC0_STYLE_KEYS else 'notionists'
+    safe_seed = urllib.parse.quote((seed or 'campumatch').strip() or 'campumatch', safe='')
+    return f'https://api.dicebear.com/9.x/{safe_style}/svg?seed={safe_seed}'
+
+
+def build_avatar_presets(batch_seed: str = 'campumatch', count: int = 24) -> list[dict[str, str]]:
+    """Build curated CC0 1.0 DiceBear v9 avatar options across allowlisted visual styles."""
+    base = (batch_seed or 'campumatch').strip() or 'campumatch'
+    style_labels = dict(DICEBEAR_CC0_STYLES)
+    presets: list[dict[str, str]] = []
+    for idx in range(count):
+        style = AVATAR_PICKER_STYLES[idx % len(AVATAR_PICKER_STYLES)]
+        seed = f'{base}-{idx + 1}'
+        presets.append(
+            {
+                'style': style,
+                'seed': seed,
+                'label': f'{style_labels.get(style, style)} #{idx + 1}',
+                'url': build_dicebear_url(style, seed),
+            }
+        )
+    return presets
 
 
 def validate_http_url(value: str) -> str:

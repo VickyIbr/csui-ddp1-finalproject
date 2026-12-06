@@ -13,28 +13,31 @@ from apps.projects.models import (
     ProjectMembership,
     ProjectRole,
     ProjectState,
-    ProjectStateAudit,
 )
 from apps.projects.services import ProjectDomainError, ProjectPermissionError
 
 
-def _require_student(user) -> None:
+def _require_eligible_user(user) -> None:
     try:
         profile = user.profile
     except ObjectDoesNotExist as exc:
-        raise ProjectPermissionError('Hanya akun mahasiswa UI yang dapat mengisi slot peran.') from exc
-    if not profile.is_student:
-        raise ProjectPermissionError('Akun dosen atau staf tidak dapat mengisi slot kontributor mahasiswa.')
+        raise ProjectPermissionError('Hanya pengguna kampus aktif yang dapat mengisi slot peran.') from exc
+    if not profile.is_regular_user:
+        raise ProjectPermissionError('Akun pengelola tidak dapat mengisi slot kontributor.')
+    if not profile.is_profile_complete:
+        raise ProjectDomainError('Lengkapi profil wajib (Nama, Fakultas, Program Studi, Jam Luang) sebelum melamar atau menerima undangan.')
 
 
 def _ensure_eligible_for_project(project: Project, user) -> None:
-    _require_student(user)
+    _require_eligible_user(user)
+    if project.is_taken_down:
+        raise ProjectDomainError('Proyek ini sedang ditakedown dan tidak menerima anggota.')
     if project.initiator_id == user.id:
         raise ProjectDomainError('Inisiator proyek tidak dapat melamar atau diundang sebagai anggota peran.')
     if project.state != ProjectState.OPEN_RECRUITMENT:
         raise ProjectDomainError('Proyek tidak sedang berada dalam fase rekrutmen terbuka.')
     if ProjectMembership.objects.filter(project=project, user=user, is_active=True).exists():
-        raise ProjectDomainError('Anda sudah terdaftar sebagai anggota aktif pada proyek ini.')
+        raise ProjectDomainError('Kamu sudah terdaftar sebagai anggota aktif pada proyek ini.')
 
 
 def _ensure_role_has_open_slot(role: ProjectRole) -> None:
@@ -47,17 +50,10 @@ def _admit_member(role: ProjectRole, talent) -> ProjectMembership:
     _ensure_eligible_for_project(role.project, talent)
     _ensure_role_has_open_slot(role)
 
-    already_closed_before = ProjectStateAudit.objects.filter(
-        project=role.project,
-        to_state=ProjectState.CLOSED_RECRUITMENT,
-    ).exists()
-
     membership = ProjectMembership.objects.create(
         project=role.project,
         role=role,
         user=talent,
-        committed_hours_per_week=role.min_hours_per_week if already_closed_before else 0,
-        hours_committed=already_closed_before,
         is_active=True,
     )
 
@@ -89,7 +85,7 @@ def apply_to_role(role: ProjectRole, applicant, pitch: str = '') -> ProjectAppli
         status=ApplicationStatus.PENDING,
     ).exists()
     if has_pending:
-        raise ProjectDomainError('Anda masih memiliki lamaran aktif yang menunggu keputusan pada proyek ini.')
+        raise ProjectDomainError('Kamu masih memiliki lamaran aktif yang menunggu keputusan pada proyek ini.')
 
     return ProjectApplication.objects.create(
         role=role,

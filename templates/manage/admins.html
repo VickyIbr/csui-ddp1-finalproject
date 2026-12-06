@@ -1,0 +1,188 @@
+{% extends "manage/base_manage.html" %}
+
+{% block title %}Kelola Akun Admin | CampuMatch{% endblock %}
+
+{% block manage_content %}
+<header class="space-y-1 border-b border-border pb-6">
+  <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+    Kelola Akun Admin &amp; Super Admin
+  </h1>
+  <p class="text-sm text-muted-foreground">
+    Tambahkan akun Admin atau Super Admin baru untuk membantu pengelolaan tanpa membuat halaman portofolio publik.
+  </p>
+</header>
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
+  <h2 class="font-heading text-lg font-semibold text-card-foreground">Buat Akun Pengelola Baru</h2>
+
+  <form method="post" action="{% url 'manage:admins' %}" class="space-y-4">
+    {% csrf_token %}
+    {% if create_form.non_field_errors %}
+    <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
+      {{ create_form.non_field_errors|join:", " }}
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="space-y-1.5">
+        <label for="{{ create_form.email.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Email Internal
+        </label>
+        <input
+          id="{{ create_form.email.id_for_label }}"
+          name="{{ create_form.email.html_name }}"
+          type="email"
+          required
+          value="{{ create_form.email.value|default:'' }}"
+          placeholder="admin.baru@ui.ac.id"
+          class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground"
+        >
+        {% if create_form.email.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ create_form.email.errors|join:", " }}</p>
+        {% endif %}
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="{{ create_form.display_name.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Nama Pengelola
+        </label>
+        <input
+          id="{{ create_form.display_name.id_for_label }}"
+          name="{{ create_form.display_name.html_name }}"
+          type="text"
+          required
+          value="{{ create_form.display_name.value|default:'' }}"
+          placeholder="Nama pengelola"
+          class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground"
+        >
+        {% if create_form.display_name.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ create_form.display_name.errors|join:", " }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="space-y-1.5">
+        <label for="{{ create_form.account_role.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Peran Akun
+        </label>
+        <select
+          id="{{ create_form.account_role.id_for_label }}"
+          name="{{ create_form.account_role.html_name }}"
+          class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-surface px-3 text-sm text-foreground"
+        >
+          {% for value, label in create_form.fields.account_role.choices %}
+          <option value="{{ value }}" {% if create_form.account_role.value == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="{{ create_form.password.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Kata Sandi Awal
+        </label>
+        <input
+          id="{{ create_form.password.id_for_label }}"
+          name="{{ create_form.password.html_name }}"
+          type="password"
+          required
+          placeholder="Minimal 8 karakter"
+          class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground"
+        >
+        {% if create_form.password.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ create_form.password.errors|join:", " }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <button
+      type="submit"
+      class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+    >
+      Buat Akun Pengelola
+    </button>
+  </form>
+</section>
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
+  <h2 class="font-heading text-lg font-semibold text-card-foreground">Daftar Pengelola Internal ({{ admins|length }})</h2>
+  {% if admins %}
+  <ul class="space-y-4">
+    {% for adm in admins %}
+    <li class="space-y-4 rounded-2xl border border-border bg-surface p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p class="font-heading text-base font-semibold text-foreground">{{ adm.full_name }}</p>
+          <p class="font-mono text-xs text-muted-foreground">{{ adm.user.email|default:adm.user.username }}</p>
+        </div>
+        <span class="rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold {% if adm.user.is_active %}border-emerald-200 bg-emerald-50 text-emerald-700{% else %}border-tertiary/30 bg-tertiary-tint text-tertiary-press{% endif %}">
+          {{ adm.account_role }} | {% if adm.user.is_active %}Aktif{% else %}Nonaktif{% endif %}
+        </span>
+      </div>
+
+      <form method="post" action="{% url 'manage:admin_update' adm.user_id %}" class="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">
+        {% csrf_token %}
+        <div class="space-y-1">
+          <label for="adm-name-{{ adm.user_id }}" class="block cursor-pointer text-xs font-medium text-foreground">Nama</label>
+          <input
+            id="adm-name-{{ adm.user_id }}"
+            type="text"
+            name="display_name"
+            required
+            value="{{ adm.display_name|default:adm.user.username }}"
+            class="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground"
+          >
+        </div>
+        <div class="space-y-1">
+          <label for="adm-role-{{ adm.user_id }}" class="block cursor-pointer text-xs font-medium text-foreground">Peran</label>
+          <select
+            id="adm-role-{{ adm.user_id }}"
+            name="account_role"
+            class="min-h-11 w-full cursor-pointer rounded-xl border border-border bg-card px-3 text-sm text-foreground"
+          >
+            <option value="ADMIN" {% if adm.account_role == 'ADMIN' %}selected{% endif %}>Admin</option>
+            <option value="SUPER_ADMIN" {% if adm.account_role == 'SUPER_ADMIN' %}selected{% endif %}>Super Admin</option>
+          </select>
+        </div>
+        <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+          <input
+            type="checkbox"
+            name="is_active"
+            {% if adm.user.is_active %}checked{% endif %}
+            class="h-4 w-4 cursor-pointer rounded border-border"
+          >
+          <span>Akun Aktif</span>
+        </label>
+        <button
+          type="submit"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-secondary px-4 text-xs font-semibold text-on-secondary hover:bg-secondary-text"
+        >
+          Perbarui Akun
+        </button>
+      </form>
+
+      <form method="post" action="{% url 'manage:admin_reset_password' adm.user_id %}" class="flex flex-wrap gap-2 border-t border-border pt-3">
+        {% csrf_token %}
+        <input
+          type="password"
+          name="new_password"
+          required
+          placeholder="Kata sandi baru (min. 8 karakter)"
+          aria-label="Kata sandi baru untuk {{ adm.user.email|default:adm.user.username }}"
+          class="min-h-11 flex-1 rounded-xl border border-border bg-card px-3 text-sm text-foreground"
+        >
+        <button
+          type="submit"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground hover:bg-muted"
+        >
+          Reset Kata Sandi
+        </button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-sm text-muted-foreground">Belum ada akun admin terdaftar.</p>
+  {% endif %}
+</section>
+{% endblock %}

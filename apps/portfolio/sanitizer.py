@@ -53,20 +53,27 @@ class PortfolioValidationError(Exception):
     """Raised when an uploaded portfolio HTML payload violates size or safety rules."""
 
 
-def _scrub_css(css_text: str) -> str:
-    """Remove external CSS imports, CSS expressions, and non-HTTPS url() references."""
-    unescaped = html.unescape(css_text)
-    cleaned = _CSS_COMMENT_RE.sub('', unescaped)
+def _scrub_css(css_text: str, *, unescape_entities: bool = False) -> str:
+    """Remove external CSS imports, CSS expressions, and non-HTTPS/unsafe url() references."""
+    working = html.unescape(css_text) if unescape_entities else css_text
+    cleaned = _CSS_COMMENT_RE.sub('', working)
     cleaned = _CSS_AT_RULE_RE.sub('', cleaned)
 
     def _filter_url(match: re.Match[str]) -> str:
         inner = match.group(1).strip().strip('"\'').strip()
-        if inner.lower().startswith('https://'):
-            return f'url("{inner}")'
-        return 'none'
+        if (
+            not inner.lower().startswith('https://')
+            or any(ch.isspace() for ch in inner)
+            or any(ch in inner for ch in ('"', "'", '\\', '\r', '\n', ')', '<', '>'))
+        ):
+            return 'none'
+        return f'url("{inner}")'
 
     cleaned = _CSS_URL_RE.sub(_filter_url, cleaned)
     cleaned = _CSS_UNSAFE_TOKEN_RE.sub('/*blocked*/', cleaned)
+    if not unescape_entities:
+        # RAWTEXT <style> blocks cannot contain HTML tags; strip '<' after comment/at-rule removal.
+        cleaned = cleaned.replace('<', '')
     return cleaned
 
 
@@ -88,11 +95,11 @@ def sanitize_portfolio_html(raw_html: str) -> str:
         strip_comments=True,
     )
     cleaned = _STYLE_TAG_RE.sub(
-        lambda m: f'{m.group(1)}{_scrub_css(m.group(2))}{m.group(3)}',
+        lambda m: f'{m.group(1)}{_scrub_css(m.group(2), unescape_entities=False)}{m.group(3)}',
         cleaned,
     )
     cleaned = _STYLE_ATTR_RE.sub(
-        lambda m: f'{m.group(1)}{m.group(2)}{html.escape(_scrub_css(m.group(3)), quote=True)}{m.group(2)}',
+        lambda m: f'{m.group(1)}{m.group(2)}{html.escape(_scrub_css(m.group(3), unescape_entities=True), quote=True)}{m.group(2)}',
         cleaned,
     )
     return cleaned.strip()

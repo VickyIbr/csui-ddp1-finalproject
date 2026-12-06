@@ -10,12 +10,12 @@
       tabindex="-1"
       class="rounded-lg border border-destructive/40 bg-card p-6 sm:p-8"
     >
-      <p class="text-xs font-medium uppercase tracking-wider text-destructive">Autentikasi SSO UI</p>
+      <p class="text-xs font-medium uppercase tracking-wider text-destructive">Gagal Masuk</p>
       <h1 class="mt-2 font-heading text-2xl font-bold tracking-tight text-card-foreground sm:text-3xl">
-        {{ error_title|default:"Autentikasi SSO UI Gagal" }}
+        {{ error_title|default:"Proses Masuk Belum Berhasil" }}
       </h1>
       <p class="mt-3 text-base leading-relaxed text-muted-foreground">
-        {{ error_message|default:"Terjadi kesalahan saat memvalidasi tiket masuk SSO UI Anda." }}
+        {{ error_message|default:"Verifikasi akunmu belum berhasil. Coba masuk lagi dalam beberapa saat." }}
       </p>
 
       <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-6">

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section
+  class="py-8 sm:py-12"
+  x-data="{ drawerOpen: false }"
+  @keydown.escape.window="if (drawerOpen) { drawerOpen = false; $refs.manageMenuTrigger && $refs.manageMenuTrigger.focus(); }"
+>
+  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+    <div class="mb-4 flex items-center justify-between lg:hidden">
+      <button
+        type="button"
+        x-ref="manageMenuTrigger"
+        @click="drawerOpen = !drawerOpen"
+        :aria-expanded="drawerOpen.toString()"
+        aria-controls="manage-mobile-nav"
+        class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-subtle"
+      >
+        Menu Pengelola
+      </button>
+      <span class="font-mono text-xs font-semibold uppercase tracking-wider text-secondary-text">
+        {% if viewer_is_superadmin %}SUPER ADMIN{% else %}ADMIN{% endif %}
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <aside
+        id="manage-mobile-nav"
+        :class="drawerOpen ? 'block' : 'hidden lg:block'"
+        class="lg:col-span-3"
+        aria-label="Navigasi Dashboard Pengelola"
+      >
+        <div class="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-subtle lg:sticky lg:top-24">
+          <div class="space-y-1">
+            <p class="px-3 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">Operasional</p>
+            <nav class="flex flex-col gap-1">
+              <a
+                href="{% url 'manage:dashboard' %}"
+                {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 py-2 text-sm transition-colors {% if request.resolver_match.url_name == 'dashboard' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              >
+                Ringkasan
+              </a>
+              <a
+                href="{% url 'manage:announcements' %}"
+                {% if request.resolver_match.url_name == 'announcements' %}aria-current="page"{% endif %}
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 py-2 text-sm transition-colors {% if request.resolver_match.url_name == 'announcements' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              >
+                Pengumuman
+              </a>
+              <a
+                href="{% url 'manage:moderation' %}"
+                {% if request.resolver_match.url_name == 'moderation' %}aria-current="page"{% endif %}
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 py-2 text-sm transition-colors {% if request.resolver_match.url_name == 'moderation' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              >
+                Moderasi &amp; Takedown
+              </a>
+            </nav>
+          </div>
+
+          <div class="space-y-1 border-t border-border pt-4">
+            <p class="px-3 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">Katalog Data</p>
+            <nav class="flex flex-col gap-1">
+              <a
+                href="{% url 'manage:catalog' %}"
+                {% if request.resolver_match.url_name == 'catalog' %}aria-current="page"{% endif %}
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 py-2 text-sm transition-colors {% if request.resolver_match.url_name == 'catalog' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              >
+                Keahlian &amp; Kategori
+              </a>
+            </nav>
+          </div>
+
+          {% if viewer_is_superadmin %}
+          <div class="space-y-1 border-t border-border pt-4">
+            <p class="px-3 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">Super Admin</p>
+            <nav class="flex flex-col gap-1">
+              <a
+                href="{% url 'manage:admins' %}"
+                {% if request.resolver_match.url_name == 'admins' %}aria-current="page"{% endif %}
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 py-2 text-sm transition-colors {% if request.resolver_match.url_name == 'admins' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              >
+                Kelola Akun Admin
+              </a>
+            </nav>
+          </div>
+          {% endif %}
+        </div>
+      </aside>
+
+      <div class="space-y-8 lg:col-span-9">
+        {% block manage_content %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

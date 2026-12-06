@@ -12,7 +12,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <strong class="text-sm font-semibold text-card-foreground">{{ profile.full_name }}</strong>
           <span class="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
-            {{ profile.short_faculty|default:profile.faculty|default:"UI" }}
+            {{ profile.faculty|default:"UI" }}
           </span>
           <span class="rounded-full border border-secondary/20 bg-secondary-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-secondary-text">
             Skor {{ breakdown.total_score }}%
@@ -28,7 +28,7 @@
         </div>
 
         <p class="font-mono text-xs text-muted-foreground">
-          Skill {{ breakdown.skill_score }}% | Jam {{ breakdown.availability_score }}% ({{ breakdown.remaining_hours }}j sisa) | Reputasi {{ breakdown.reputation_score }}%{% if breakdown.diversity_bonus %} | Bonus Lintas Fakultas +{{ breakdown.diversity_bonus }}{% endif %}
+          Skill {{ breakdown.skill_score }}% | Jam {{ breakdown.availability_score }}% ({{ breakdown.available_hours }}j/mgg) | Reputasi {{ breakdown.reputation_score }}%{% if breakdown.diversity_bonus %} | Bonus Lintas Fakultas +{{ breakdown.diversity_bonus }}{% endif %}
         </p>
 
         {% if breakdown.missing_must_have_skills %}

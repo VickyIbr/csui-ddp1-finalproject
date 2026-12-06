@@ -19,7 +19,7 @@ class SkillAliasAdmin(admin.ModelAdmin):
 
 @admin.register(UserSkill)
 class UserSkillAdmin(admin.ModelAdmin):
-    list_display = ('user', 'skill', 'proficiency', 'updated_at')
-    list_filter = ('proficiency', 'skill__category')
+    list_display = ('user', 'skill', 'display_order', 'updated_at')
+    list_filter = ('skill__category',)
     search_fields = ('user__username', 'skill__name')
     raw_id_fields = ('user', 'skill')

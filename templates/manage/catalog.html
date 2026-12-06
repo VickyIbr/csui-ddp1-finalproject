@@ -1,0 +1,183 @@
+{% extends "manage/base_manage.html" %}
+
+{% block title %}Katalog Keahlian &amp; Kategori | CampuMatch{% endblock %}
+
+{% block manage_content %}
+<header class="space-y-1 border-b border-border pb-6">
+  <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+    Katalog Keahlian &amp; Rekomendasi Kategori
+  </h1>
+  <p class="text-sm text-muted-foreground">
+    Atur daftar keahlian resmi untuk pilihan Top Skills mahasiswa serta rekomendasi kategori proyek.
+  </p>
+</header>
+
+<div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
+  <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5">
+    <h2 class="font-heading text-lg font-semibold text-card-foreground">Katalog Keahlian Resmi ({{ skills|length }})</h2>
+
+    <form method="post" action="{% url 'manage:catalog' %}" class="space-y-3 rounded-2xl border border-border bg-surface p-4">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_skill">
+
+      <div class="space-y-1.5">
+        <label for="{{ skill_form.name.id_for_label }}" class="block cursor-pointer text-xs font-medium text-foreground">
+          Nama Keahlian
+        </label>
+        <input
+          id="{{ skill_form.name.id_for_label }}"
+          name="{{ skill_form.name.html_name }}"
+          type="text"
+          required
+          value="{{ skill_form.name.value|default:'' }}"
+          placeholder="Mis. PyTorch, Figma, Public Speaking"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground"
+        >
+        {% if skill_form.name.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ skill_form.name.errors|join:", " }}</p>
+        {% endif %}
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="{{ skill_form.category.id_for_label }}" class="block cursor-pointer text-xs font-medium text-foreground">
+          Kelompok Keahlian
+        </label>
+        <select
+          id="{{ skill_form.category.id_for_label }}"
+          name="{{ skill_form.category.html_name }}"
+          class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-card px-3 text-sm text-foreground"
+        >
+          {% for value, label in skill_form.fields.category.choices %}
+          <option value="{{ value }}" {% if skill_form.category.value == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-foreground">
+        <input
+          type="checkbox"
+          name="{{ skill_form.is_verified.html_name }}"
+          checked
+          class="h-4 w-4 cursor-pointer rounded border-border"
+        >
+        <span>Terverifikasi Resmi</span>
+      </label>
+
+      <button
+        type="submit"
+        class="cm-btn-sheen inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+      >
+        Tambah Keahlian Resmi
+      </button>
+    </form>
+
+    {% if skills %}
+    <ul class="max-h-96 space-y-2 overflow-y-auto pr-1">
+      {% for skill in skills %}
+      <li class="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5">
+        <div class="min-w-0">
+          <p class="truncate text-sm font-semibold text-foreground">{{ skill.name }}</p>
+          <p class="text-xs text-muted-foreground">{{ skill.get_category_display }}</p>
+        </div>
+        <form method="post" action="{% url 'manage:skill_delete' skill.id %}">
+          {% csrf_token %}
+          <button
+            type="submit"
+            aria-label="Hapus keahlian {{ skill.name }}"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/30 bg-tertiary-tint px-3 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15"
+          >
+            Hapus
+          </button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-muted-foreground">Belum ada keahlian di katalog resmi.</p>
+    {% endif %}
+  </section>
+
+  <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5">
+    <h2 class="font-heading text-lg font-semibold text-card-foreground">Rekomendasi Kategori Proyek ({{ categories|length }})</h2>
+
+    <form method="post" action="{% url 'manage:catalog' %}" class="space-y-3 rounded-2xl border border-border bg-surface p-4">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_category">
+
+      <div class="space-y-1.5">
+        <label for="{{ category_form.name.id_for_label }}" class="block cursor-pointer text-xs font-medium text-foreground">
+          Nama Rekomendasi Kategori
+        </label>
+        <input
+          id="{{ category_form.name.id_for_label }}"
+          name="{{ category_form.name.html_name }}"
+          type="text"
+          required
+          value="{{ category_form.name.value|default:'' }}"
+          placeholder="Mis. Hackathon, Kompetisi Bisnis, PKM / Riset"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground"
+        >
+        {% if category_form.name.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ category_form.name.errors|join:", " }}</p>
+        {% endif %}
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="{{ category_form.display_order.id_for_label }}" class="block cursor-pointer text-xs font-medium text-foreground">
+          Urutan Tampil
+        </label>
+        <input
+          id="{{ category_form.display_order.id_for_label }}"
+          name="{{ category_form.display_order.html_name }}"
+          type="number"
+          min="0"
+          value="{{ category_form.display_order.value|default:0 }}"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground"
+        >
+      </div>
+
+      <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs text-foreground">
+        <input
+          type="checkbox"
+          name="{{ category_form.is_active.html_name }}"
+          checked
+          class="h-4 w-4 cursor-pointer rounded border-border"
+        >
+        <span>Aktif di Autofill Rekrutmen</span>
+      </label>
+
+      <button
+        type="submit"
+        class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-secondary px-4 text-sm font-semibold text-on-secondary hover:bg-secondary-text"
+      >
+        Tambah Rekomendasi Kategori
+      </button>
+    </form>
+
+    {% if categories %}
+    <ul class="space-y-2">
+      {% for cat in categories %}
+      <li class="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5">
+        <div class="min-w-0">
+          <p class="truncate text-sm font-semibold text-foreground">{{ cat.name }}</p>
+          <p class="font-mono text-xs text-muted-foreground">Urutan {{ cat.display_order }}</p>
+        </div>
+        <form method="post" action="{% url 'manage:category_delete' cat.id %}">
+          {% csrf_token %}
+          <button
+            type="submit"
+            aria-label="Hapus kategori {{ cat.name }}"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/30 bg-tertiary-tint px-3 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15"
+          >
+            Hapus
+          </button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-sm text-muted-foreground">Belum ada rekomendasi kategori.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

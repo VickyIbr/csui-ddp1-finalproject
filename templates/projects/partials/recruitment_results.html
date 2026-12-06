@@ -1,0 +1,133 @@
+<div id="recruitment-results" class="space-y-6">
+  <div id="project-grid" class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+    {% for project in projects %}
+    <article class="flex h-full flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium">
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center gap-2">
+          {% if project.state == 'OPEN_RECRUITMENT' %}
+          <span class="inline-flex min-w-0 max-w-full truncate rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            {{ project.get_state_display }}
+          </span>
+          {% elif project.state == 'DRAFT' %}
+          <span class="inline-flex min-w-0 max-w-full truncate rounded-full border border-primary/40 bg-primary-tint px-3 py-1 text-xs font-semibold text-accent">
+            {{ project.get_state_display }}
+          </span>
+          {% else %}
+          <span class="inline-flex min-w-0 max-w-full truncate rounded-full border border-secondary/20 bg-secondary-tint px-3 py-1 text-xs font-semibold text-secondary-text">
+            {{ project.get_state_display }}
+          </span>
+          {% endif %}
+          <span class="inline-flex min-w-0 max-w-full truncate rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
+            {{ project.category }}
+          </span>
+          {% if project.is_taken_down %}
+          <span class="inline-flex min-w-0 max-w-full truncate rounded-full border border-tertiary/30 bg-tertiary-tint px-3 py-1 text-xs font-semibold text-tertiary-press">
+            Ditakedown
+          </span>
+          {% endif %}
+        </div>
+
+        <h2 class="font-heading text-xl font-semibold text-card-foreground">
+          <a
+            href="{% url 'projects:detail' project.id %}"
+            class="cursor-pointer transition-colors hover:text-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {{ project.title }}
+          </a>
+        </h2>
+
+        <p class="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+          {{ project.problem_statement }}
+        </p>
+      </div>
+
+      <div class="space-y-3 border-t border-border pt-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>Target: <strong class="font-medium text-foreground">{{ project.target_output }}</strong></span>
+          <span class="font-mono font-medium text-secondary-text">{{ project.roles.count }} peran</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="truncate text-xs text-muted-foreground">
+            Inisiator: {{ project.initiator.profile.full_name|default:project.initiator.username }}{% if project.initiator.profile.faculty %} ({{ project.initiator.profile.faculty }}){% endif %}
+          </span>
+          <a
+            href="{% url 'projects:detail' project.id %}"
+            class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Lihat Rekrutmen
+          </a>
+        </div>
+      </div>
+    </article>
+    {% empty %}
+    <div class="col-span-full rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
+      {% if search_query or selected_state %}
+      <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada rekrutmen yang cocok dengan pencarianmu</h2>
+      <p class="mt-1 text-sm text-muted-foreground">Coba ubah kata kunci atau filter status untuk menemukan peran lainnya.</p>
+      <div class="mt-4">
+        <a
+          href="{% url 'projects:list' %}"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-5 text-sm font-semibold text-foreground hover:bg-muted"
+        >
+          Reset Pencarian
+        </a>
+      </div>
+      {% else %}
+      <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada rekrutmen terbuka saat ini</h2>
+      <p class="mt-1 text-sm text-muted-foreground">Buka rekrutmen pertamamu dan ajak mahasiswa lintas fakultas bergabung.</p>
+      <div class="mt-4">
+        {% if viewer_is_regular_user %}
+        <a
+          href="{% url 'projects:create' %}"
+          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+        >
+          Buat Rekrutmen Pertama
+        </a>
+        {% elif not request.user.is_authenticated %}
+        <a
+          href="{% url 'accounts:login' %}?next={% url 'projects:create' %}"
+          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+        >
+          Masuk untuk Buat Rekrutmen
+        </a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav aria-label="Navigasi halaman rekrutmen" class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+    <p class="font-mono text-xs text-muted-foreground">
+      Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} rekrutmen)
+    </p>
+    <div class="flex items-center gap-2">
+      {% if page_obj.has_previous %}
+      <a
+        href="?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}{% if selected_state %}state={{ selected_state|urlencode }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"
+        hx-get="{% url 'projects:list' %}?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}{% if selected_state %}state={{ selected_state|urlencode }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"
+        hx-target="#recruitment-results"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Sebelumnya
+      </a>
+      {% endif %}
+      {% if page_obj.has_next %}
+      <a
+        href="?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}{% if selected_state %}state={{ selected_state|urlencode }}&amp;{% endif %}page={{ page_obj.next_page_number }}"
+        hx-get="{% url 'projects:list' %}?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}{% if selected_state %}state={{ selected_state|urlencode }}&amp;{% endif %}page={{ page_obj.next_page_number }}"
+        hx-target="#recruitment-results"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Berikutnya
+      </a>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+</div>

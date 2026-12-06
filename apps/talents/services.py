@@ -1,30 +1,16 @@
-"""Domain services for canonical skill normalization and user competence matrices."""
+"""Domain services for admin-curated skill selection and sortable Key Skills."""
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, QuerySet
-from django.utils.text import slugify
 
-from apps.talents.models import Skill, SkillAlias, SkillCategory, UserSkill
-from apps.talents.validators import validate_http_url
+from apps.talents.models import Skill, SkillAlias, UserSkill
 
-
-def _unique_skill_slug(name: str) -> str:
-    base = slugify(name)[:82] or 'skill'
-    candidate = base
-    suffix = 2
-    while Skill.objects.filter(slug=candidate).exists():
-        candidate = f'{base}-{suffix}'[:90]
-        suffix += 1
-    return candidate
+MAX_USER_SKILLS = 10
 
 
-@transaction.atomic
-def resolve_or_create_skill(
-    raw_name: str,
-    category: str = SkillCategory.TECH,
-) -> Skill:
-    """Resolve an input skill name/alias to a canonical Skill, creating one if unseen."""
+def resolve_curated_skill(raw_name: str) -> Skill:
+    """Resolve an input skill name or alias strictly against the admin-curated Skill catalog."""
     cleaned = ' '.join((raw_name or '').strip().split())
     if not cleaned:
         raise ValidationError('Nama keahlian tidak boleh kosong.')
@@ -36,30 +22,13 @@ def resolve_or_create_skill(
 
     existing = Skill.objects.filter(normalized_name=normalized).first()
     if existing is not None:
-        SkillAlias.objects.get_or_create(
-            normalized_key=normalized,
-            defaults={'alias_name': existing.name, 'skill': existing},
-        )
         return existing
 
-    valid_categories = {choice for choice, _ in SkillCategory.choices}
-    chosen_category = category if category in valid_categories else SkillCategory.TECH
-    skill = Skill.objects.create(
-        name=cleaned[:80],
-        normalized_name=normalized[:80],
-        slug=_unique_skill_slug(cleaned),
-        category=chosen_category,
-        is_verified=False,
-    )
-    SkillAlias.objects.get_or_create(
-        normalized_key=normalized[:80],
-        defaults={'alias_name': skill.name, 'skill': skill},
-    )
-    return skill
+    raise ValidationError('Keahlian tidak ditemukan di katalog resmi. Pilih keahlian yang disediakan admin.')
 
 
-def search_skills(query: str, limit: int = 10) -> QuerySet[Skill]:
-    """Return canonical skills matching name or alias prefixes/substrings."""
+def search_skills(query: str, limit: int = 12) -> QuerySet[Skill]:
+    """Return curated skills matching name or alias substrings."""
     cleaned = (query or '').strip()
     qs = Skill.objects.all()
     if cleaned:
@@ -70,33 +39,56 @@ def search_skills(query: str, limit: int = 10) -> QuerySet[Skill]:
 
 
 @transaction.atomic
-def upsert_user_skill(
-    user,
-    raw_skill_name: str,
-    proficiency: int = 3,
-    proof_url: str = '',
-    category: str = SkillCategory.TECH,
-) -> UserSkill:
-    """Attach or update a canonical skill on a user's competence matrix."""
-    if not isinstance(proficiency, int) or isinstance(proficiency, bool):
-        raise ValidationError('Tingkat kemahiran harus berupa bilangan bulat 1–5.')
-    if proficiency < 1 or proficiency > 5:
-        raise ValidationError('Tingkat kemahiran harus berada di antara 1 hingga 5.')
+def upsert_user_skill(user, raw_skill_name: str) -> UserSkill:
+    """Attach an admin-curated Key Skill to a user profile (capped at MAX_USER_SKILLS)."""
+    skill = resolve_curated_skill(raw_skill_name)
+    owned = list(UserSkill.objects.select_for_update().filter(user=user).order_by('display_order', 'id'))
+    for existing in owned:
+        if existing.skill_id == skill.id:
+            return existing
 
-    cleaned_url = validate_http_url(proof_url)
-    skill = resolve_or_create_skill(raw_skill_name, category=category)
-    user_skill, _ = UserSkill.objects.update_or_create(
+    if len(owned) >= MAX_USER_SKILLS:
+        raise ValidationError(
+            f'Kamu maksimal dapat menyimpan {MAX_USER_SKILLS} Key Skills. Hapus salah satu jika ingin mengganti.'
+        )
+
+    return UserSkill.objects.create(
         user=user,
         skill=skill,
-        defaults={
-            'proficiency': proficiency,
-            'proof_url': cleaned_url,
-        },
+        display_order=len(owned),
     )
-    return user_skill
 
 
+@transaction.atomic
+def reorder_user_skills(user, ordered_ids: list[int]) -> list[UserSkill]:
+    """Persist an exact user-owned ordering so positions 0-2 become Top Skills."""
+    owned_rows = list(UserSkill.objects.select_for_update().filter(user=user).order_by('display_order', 'id'))
+    owned_map = {row.id: row for row in owned_rows}
+    if not owned_rows:
+        raise ValidationError('Belum ada keahlian untuk diurutkan.')
+    if len(ordered_ids) != len(owned_map) or set(ordered_ids) != set(owned_map.keys()):
+        raise ValidationError('Daftar urutan keahlian tidak lengkap atau tidak valid.')
+
+    reordered: list[UserSkill] = []
+    for idx, skill_id in enumerate(ordered_ids):
+        row = owned_map[skill_id]
+        if row.display_order != idx:
+            row.display_order = idx
+            row.save(update_fields=['display_order', 'updated_at'])
+        reordered.append(row)
+    return reordered
+
+
+@transaction.atomic
 def remove_user_skill(user, user_skill_id: int) -> bool:
-    """Delete a UserSkill only if owned by user; return whether a row was removed."""
+    """Delete a UserSkill if owned by user and re-compact remaining display_order."""
     deleted_count, _ = UserSkill.objects.filter(id=user_skill_id, user=user).delete()
-    return deleted_count > 0
+    if deleted_count == 0:
+        return False
+
+    remaining = list(UserSkill.objects.select_for_update().filter(user=user).order_by('display_order', 'id'))
+    for idx, row in enumerate(remaining):
+        if row.display_order != idx:
+            row.display_order = idx
+            row.save(update_fields=['display_order'])
+    return True

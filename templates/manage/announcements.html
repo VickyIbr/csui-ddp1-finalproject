@@ -1,0 +1,163 @@
+{% extends "manage/base_manage.html" %}
+
+{% block title %}Kelola Pengumuman | CampuMatch{% endblock %}
+
+{% block manage_content %}
+<header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+  <div class="space-y-1">
+    <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      Kelola Pengumuman
+    </h1>
+    <p class="text-sm text-muted-foreground">
+      Buat pengumuman baru atau atur apakah menu Pengumuman tampil untuk mahasiswa.
+    </p>
+  </div>
+
+  <form method="post" action="{% url 'manage:announcements_toggle' %}">
+    {% csrf_token %}
+    <button
+      type="submit"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-subtle transition-colors {% if site_config.announcements_enabled %}border border-border bg-card text-foreground hover:bg-surface{% else %}bg-primary text-on-primary hover:bg-primary-press{% endif %}"
+    >
+      {% if site_config.announcements_enabled %}Sembunyikan dari Navigasi{% else %}Tampilkan ke Publik{% endif %}
+    </button>
+  </form>
+</header>
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
+  <h2 class="font-heading text-lg font-semibold text-card-foreground">
+    {% if editing_announcement %}Edit Pengumuman{% else %}Buat Pengumuman Baru{% endif %}
+  </h2>
+
+  <form method="post" action="{% url 'manage:announcements' %}" class="space-y-4">
+    {% csrf_token %}
+    {% if editing_announcement %}
+    <input type="hidden" name="announcement_id" value="{{ editing_announcement.id }}">
+    {% endif %}
+
+    {% if announcement_form.non_field_errors %}
+    <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
+      {{ announcement_form.non_field_errors|join:", " }}
+    </div>
+    {% endif %}
+
+    <div class="space-y-1.5">
+      <label for="{{ announcement_form.title.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        Judul Pengumuman
+      </label>
+      <input
+        id="{{ announcement_form.title.id_for_label }}"
+        name="{{ announcement_form.title.html_name }}"
+        type="text"
+        required
+        value="{{ announcement_form.title.value|default:'' }}"
+        placeholder="Judul pengumuman resmi"
+        class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >
+      {% if announcement_form.title.errors %}
+      <p role="alert" class="text-xs font-medium text-tertiary-press">{{ announcement_form.title.errors|join:", " }}</p>
+      {% endif %}
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="{{ announcement_form.summary.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        Ringkasan Singkat (Opsional)
+      </label>
+      <input
+        id="{{ announcement_form.summary.id_for_label }}"
+        name="{{ announcement_form.summary.html_name }}"
+        type="text"
+        value="{{ announcement_form.summary.value|default:'' }}"
+        placeholder="Satu kalimat pengantar di daftar pengumuman"
+        class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="{{ announcement_form.content.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        Isi Pengumuman
+      </label>
+      <textarea
+        id="{{ announcement_form.content.id_for_label }}"
+        name="{{ announcement_form.content.html_name }}"
+        rows="5"
+        required
+        placeholder="Tulis detail informasi yang perlu diketahui mahasiswa"
+        class="w-full rounded-xl border border-border bg-surface p-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >{{ announcement_form.content.value|default:'' }}</textarea>
+      {% if announcement_form.content.errors %}
+      <p role="alert" class="text-xs font-medium text-tertiary-press">{{ announcement_form.content.errors|join:", " }}</p>
+      {% endif %}
+    </div>
+
+    <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-foreground">
+      <input
+        type="checkbox"
+        name="{{ announcement_form.is_published.html_name }}"
+        {% if announcement_form.is_published.value %}checked{% endif %}
+        class="h-4 w-4 cursor-pointer rounded border-border text-primary focus:ring-ring"
+      >
+      <span>Publikasikan ke halaman Pengumuman</span>
+    </label>
+
+    <div class="flex flex-wrap gap-3">
+      <button
+        type="submit"
+        class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+      >
+        {% if editing_announcement %}Simpan Perubahan{% else %}Simpan Pengumuman{% endif %}
+      </button>
+      {% if editing_announcement %}
+      <a
+        href="{% url 'manage:announcements' %}"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-medium text-foreground hover:bg-muted"
+      >
+        Batal Edit
+      </a>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
+  <h2 class="font-heading text-lg font-semibold text-card-foreground">Daftar Pengumuman ({{ announcements|length }})</h2>
+  {% if announcements %}
+  <ul class="space-y-3">
+    {% for item in announcements %}
+    <li class="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-start sm:justify-between">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="font-heading text-base font-semibold text-foreground">{{ item.title }}</h3>
+          <span class="rounded-full border px-2.5 py-0.5 text-xs font-semibold {% if item.is_published %}border-emerald-200 bg-emerald-50 text-emerald-700{% else %}border-border bg-card text-muted-foreground{% endif %}">
+            {% if item.is_published %}Terbit{% else %}Draf{% endif %}
+          </span>
+        </div>
+        {% if item.summary %}<p class="text-sm text-muted-foreground">{{ item.summary }}</p>{% endif %}
+      </div>
+      <div class="flex shrink-0 items-center gap-2">
+        <a
+          href="?edit={{ item.id }}"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted"
+        >
+          Edit
+        </a>
+        <form method="post" action="{% url 'manage:announcement_delete' item.id %}">
+          {% csrf_token %}
+          <button
+            type="submit"
+            class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-tertiary/30 bg-tertiary-tint px-3.5 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15"
+          >
+            Hapus
+          </button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
+    Belum ada pengumuman. Buat pengumuman baru menggunakan formulir di atas.
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

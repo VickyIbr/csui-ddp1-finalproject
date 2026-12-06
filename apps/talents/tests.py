@@ -4,11 +4,13 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import AccountRole, UserProfile
 from apps.talents.models import Skill, SkillAlias, SkillCategory, UserSkill
 from apps.talents.services import (
+    MAX_USER_SKILLS,
     remove_user_skill,
-    resolve_or_create_skill,
+    reorder_user_skills,
+    resolve_curated_skill,
     search_skills,
     upsert_user_skill,
 )
@@ -27,54 +29,67 @@ class TalentsServicesTests(TestCase):
         SkillAlias.objects.create(alias_name='Py', skill=self.python_skill)
         SkillAlias.objects.create(alias_name='Python3', skill=self.python_skill)
 
-    def test_resolve_or_create_skill_normalizes_alias(self):
-        resolved_alias = resolve_or_create_skill('  py  ')
+    def test_resolve_curated_skill_accepts_catalog_and_rejects_unlisted(self):
+        resolved_alias = resolve_curated_skill('  py  ')
         self.assertEqual(resolved_alias.id, self.python_skill.id)
 
-        resolved_name = resolve_or_create_skill('PYTHON')
+        resolved_name = resolve_curated_skill('PYTHON')
         self.assertEqual(resolved_name.id, self.python_skill.id)
 
-        created = resolve_or_create_skill('Figma Prototyping', category=SkillCategory.DESIGN)
-        self.assertFalse(created.is_verified)
-        self.assertEqual(created.category, SkillCategory.DESIGN)
-        self.assertEqual(resolve_or_create_skill('figma prototyping').id, created.id)
+        with self.assertRaises(ValidationError):
+            resolve_curated_skill('Unlisted Magic Skill')
 
         results = list(search_skills('py'))
         self.assertIn(self.python_skill, results)
 
-    def test_upsert_user_skill_enforces_proficiency_and_url(self):
-        user_skill = upsert_user_skill(
-            self.user,
-            'Py',
-            proficiency=4,
-            proof_url='https://github.com/tirta',
-        )
-        self.assertEqual(user_skill.skill_id, self.python_skill.id)
-        self.assertEqual(user_skill.proficiency, 4)
+    def test_upsert_key_skills_max_10_reorder_and_top_3(self):
+        first = upsert_user_skill(self.user, 'Py')
+        self.assertEqual(first.skill_id, self.python_skill.id)
+        self.assertEqual(first.display_order, 0)
+        self.assertTrue(first.is_top_skill)
 
-        updated = upsert_user_skill(
-            self.user,
-            'Python3',
-            proficiency=5,
-            proof_url='https://github.com/tirta/repo',
-        )
-        self.assertEqual(updated.id, user_skill.id)
-        self.assertEqual(updated.proficiency, 5)
+        # Adding alias for an already-owned skill returns existing row without duplicate
+        same = upsert_user_skill(self.user, 'Python3')
+        self.assertEqual(same.id, first.id)
         self.assertEqual(UserSkill.objects.filter(user=self.user).count(), 1)
 
-        with self.assertRaises(ValidationError):
-            upsert_user_skill(self.user, 'Python', proficiency=6)
+        # Fill up to MAX_USER_SKILLS (10)
+        created_ids = [first.id]
+        for idx in range(2, MAX_USER_SKILLS + 1):
+            extra_skill = Skill.objects.create(name=f'Skill {idx}', category=SkillCategory.TECH, is_verified=True)
+            row = upsert_user_skill(self.user, extra_skill.name)
+            self.assertEqual(row.display_order, idx - 1)
+            created_ids.append(row.id)
 
+        overflow_skill = Skill.objects.create(name='Skill 11', category=SkillCategory.TECH, is_verified=True)
         with self.assertRaises(ValidationError):
-            upsert_user_skill(self.user, 'Python', proficiency=3, proof_url='javascript:alert(1)')
+            upsert_user_skill(self.user, overflow_skill.name)
 
-    def test_remove_user_skill_scopes_to_owner(self):
-        user_skill = upsert_user_skill(self.user, 'Python', proficiency=4)
+        # Reorder reverses list -> positions 0..2 are automatically Top Skills
+        reversed_ids = list(reversed(created_ids))
+        reordered = reorder_user_skills(self.user, reversed_ids)
+        self.assertEqual([r.id for r in reordered], reversed_ids)
+        self.assertTrue(reordered[0].is_top_skill)
+        self.assertTrue(reordered[2].is_top_skill)
+        self.assertFalse(reordered[3].is_top_skill)
+
+        # Partial or non-owned ID lists are rejected
+        other_skill = upsert_user_skill(self.other_user, 'Python')
+        with self.assertRaises(ValidationError):
+            reorder_user_skills(self.user, reversed_ids[:-1] + [other_skill.id])
+
+    def test_remove_user_skill_scopes_to_owner_and_recompacts_order(self):
+        user_skill = upsert_user_skill(self.user, 'Python')
+        second_skill = Skill.objects.create(name='Go', category=SkillCategory.TECH, is_verified=True)
+        us2 = upsert_user_skill(self.user, second_skill.name)
+
         self.assertFalse(remove_user_skill(self.other_user, user_skill.id))
         self.assertTrue(UserSkill.objects.filter(id=user_skill.id).exists())
 
         self.assertTrue(remove_user_skill(self.user, user_skill.id))
         self.assertFalse(UserSkill.objects.filter(id=user_skill.id).exists())
+        us2.refresh_from_db()
+        self.assertEqual(us2.display_order, 0)
 
     def test_seed_skills_command_is_idempotent(self):
         call_command('seed_skills')
@@ -92,62 +107,169 @@ class TalentsViewsTests(TestCase):
         User = get_user_model()
         self.user = User.objects.create_user(username='tirta.ui')
         self.other_user = User.objects.create_user(username='budi.ui')
-        UserProfile.objects.create(user=self.user, npm='2306111111', role='mahasiswa')
-        UserProfile.objects.create(user=self.other_user, npm='2306222222', role='mahasiswa')
+        UserProfile.objects.create(
+            user=self.user,
+            account_role=AccountRole.USER,
+            display_name='Tirta UI',
+            slug='tirta.ui',
+        )
+        UserProfile.objects.create(
+            user=self.other_user,
+            account_role=AccountRole.USER,
+            display_name='Budi UI',
+            slug='budi.ui',
+            faculty='Fakultas Ekonomi & Bisnis',
+            study_program='Manajemen',
+        )
         self.skill = Skill.objects.create(name='Django', category=SkillCategory.TECH, is_verified=True)
         SkillAlias.objects.create(alias_name='DRF-Alt', skill=self.skill)
 
-    def test_anonymous_redirects_to_login(self):
+    def test_anonymous_redirects_to_login_on_edit_and_serves_community_with_people_404(self):
         response = self.client.get(reverse('talents:profile_edit'))
         self.assertEqual(response.status_code, 302)
         self.assertIn('/accounts/login/', response['Location'])
 
-    def test_profile_edit_updates_slug_headline_and_social_links(self):
+        self.assertEqual(self.client.get('/people/').status_code, 404)
+        self.assertEqual(reverse('community'), '/community/')
+
+        community_res = self.client.get(reverse('community'))
+        self.assertEqual(community_res.status_code, 200)
+        self.assertContains(community_res, 'Komunitas')
+        self.assertContains(community_res, 'Budi UI')
+        self.assertContains(community_res, '@budi.ui')
+        self.assertNotContains(community_res, 'Terapkan Filter')
+
+    def test_mandatory_profile_edit_locks_display_name_saves_username_notes_and_avatar(self):
         self.client.force_login(self.user)
         response = self.client.post(
             reverse('talents:profile_edit'),
             {
-                'slug': 'Tirta_UI',
-                'display_name': 'Tirta Mahasiswa',
-                'headline': 'Backend & Data',
-                'bio': 'Antusias lintas fakultas.',
-                'github': 'https://github.com/tirta',
-                'linkedin': 'https://linkedin.com/in/tirta',
+                'slug': 'tirta.custom',
+                'display_name': 'Nama Palsu',
+                'faculty': 'Fakultas Ilmu Komputer',
+                'study_program': 'Ilmu Komputer',
+                'weekly_available_hours': 18,
+                'availability_notes': 'Banyak waktu di hari Selasa dan Kamis sore',
+                'avatar_style': 'lorelei',
+                'avatar_seed': 'tirta-seed',
             },
         )
         self.assertRedirects(response, reverse('talents:profile_edit'))
         profile = UserProfile.objects.get(user=self.user)
-        self.assertEqual(profile.slug, 'tirta_ui')
-        self.assertEqual(profile.headline, 'Backend & Data')
-        self.assertEqual(
-            profile.social_links,
-            {'github': 'https://github.com/tirta', 'linkedin': 'https://linkedin.com/in/tirta'},
-        )
+        self.assertTrue(profile.is_profile_complete)
+        self.assertEqual(profile.display_name, 'Tirta UI')
+        self.assertEqual(profile.slug, 'tirta.custom')
+        self.assertEqual(profile.faculty, 'Fakultas Ilmu Komputer')
+        self.assertEqual(profile.study_program, 'Ilmu Komputer')
+        self.assertEqual(profile.weekly_available_hours, 18)
+        self.assertEqual(profile.availability_notes, 'Banyak waktu di hari Selasa dan Kamis sore')
+        self.assertEqual(profile.avatar_style, 'lorelei')
+        self.assertIn('lorelei/svg?seed=tirta-seed', profile.avatar_url)
 
-    def test_profile_edit_rejects_reserved_slug(self):
+    def test_mandatory_profile_rejects_non_cc0_avatar_and_invalid_or_duplicate_username(self):
         self.client.force_login(self.user)
-        response = self.client.post(
+        bad_avatar = self.client.post(
             reverse('talents:profile_edit'),
-            {'slug': 'admin', 'display_name': 'Tirta'},
+            {
+                'slug': 'tirta.ui',
+                'faculty': 'Fakultas Ilmu Komputer',
+                'study_program': 'Ilmu Komputer',
+                'weekly_available_hours': 12,
+                'avatar_style': 'avataaars',
+            },
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertFormError(response.context['profile_form'], 'slug', 'Handle tersebut dicadangkan oleh sistem dan tidak dapat digunakan.')
+        self.assertEqual(bad_avatar.status_code, 400)
+        self.assertTrue(bad_avatar.context['profile_form'].errors.get('avatar_style'))
 
-    def test_htmx_skill_add_autocomplete_and_owner_scoped_delete(self):
+        for bad_slug in ('', 'budi.ui', 'BUDI.UI', 'community', 'recruitments'):
+            res = self.client.post(
+                reverse('talents:profile_edit'),
+                {
+                    'slug': bad_slug,
+                    'faculty': 'Fakultas Ilmu Komputer',
+                    'study_program': 'Ilmu Komputer',
+                    'weekly_available_hours': 12,
+                    'avatar_style': 'notionists',
+                },
+            )
+            self.assertEqual(res.status_code, 400)
+            self.assertTrue(res.context['profile_form'].errors.get('slug'))
+
+    def test_username_check_htmx_endpoint_returns_live_status(self):
+        self.client.force_login(self.user)
+        current = self.client.get(reverse('talents:username_check'), {'slug': 'tirta.ui'})
+        self.assertContains(current, 'Username aktifmu saat ini')
+
+        taken = self.client.get(reverse('talents:username_check'), {'slug': 'budi.ui'})
+        self.assertContains(taken, 'sudah digunakan')
+
+        reserved = self.client.get(reverse('talents:username_check'), {'slug': 'community'})
+        self.assertContains(reserved, 'dicadangkan')
+
+        available = self.client.get(reverse('talents:username_check'), {'slug': 'tirta.baru'})
+        self.assertContains(available, 'Username tersedia')
+
+    def test_htmx_curated_skill_add_reorder_and_owner_scoped_delete(self):
         self.client.force_login(self.user)
 
         autocomplete = self.client.get(reverse('talents:skill_search'), {'skill_name': 'Dja'})
         self.assertEqual(autocomplete.status_code, 200)
         self.assertContains(autocomplete, 'Django')
 
+        # Unlisted skill must be rejected
+        bad_res = self.client.post(
+            reverse('talents:skill_add'),
+            {'skill_name': 'Unknown Skill X'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(bad_res.status_code, 200)
+        self.assertContains(bad_res, 'katalog resmi')
+
         add_res = self.client.post(
             reverse('talents:skill_add'),
-            {'skill_name': 'DRF-Alt', 'category': SkillCategory.TECH, 'proficiency': 4, 'proof_url': 'https://github.com/tirta/p1'},
+            {'skill_name': 'DRF-Alt'},
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(add_res.status_code, 200)
         self.assertContains(add_res, 'Django')
+        self.assertNotContains(add_res, 'Level (1-5)')
+        self.assertNotContains(add_res, 'Tautan Bukti')
         user_skill = UserSkill.objects.get(user=self.user, skill=self.skill)
+        self.assertEqual(user_skill.display_order, 0)
+        self.assertTrue(user_skill.is_top_skill)
+
+        skill2 = Skill.objects.create(name='PostgreSQL', category=SkillCategory.TECH, is_verified=True)
+        add_res2 = self.client.post(
+            reverse('talents:skill_add'),
+            {'skill_name': skill2.name},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(add_res2.status_code, 200)
+        user_skill2 = UserSkill.objects.get(user=self.user, skill=skill2)
+        self.assertEqual(user_skill2.display_order, 1)
+
+        # Up/Down move button + drag-and-drop ordered_ids reorder
+        move_res = self.client.post(
+            reverse('talents:skill_reorder'),
+            {'move_id': user_skill2.id, 'direction': 'up'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(move_res.status_code, 200)
+        user_skill.refresh_from_db()
+        user_skill2.refresh_from_db()
+        self.assertEqual(user_skill2.display_order, 0)
+        self.assertEqual(user_skill.display_order, 1)
+
+        drag_res = self.client.post(
+            reverse('talents:skill_reorder'),
+            {'ordered_ids': f'{user_skill.id},{user_skill2.id}'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(drag_res.status_code, 200)
+        user_skill.refresh_from_db()
+        user_skill2.refresh_from_db()
+        self.assertEqual(user_skill.display_order, 0)
+        self.assertEqual(user_skill2.display_order, 1)
 
         # Other user cannot delete Tirta's skill
         self.client.force_login(self.other_user)
@@ -156,7 +278,6 @@ class TalentsViewsTests(TestCase):
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(forbidden_del.status_code, 404)
-        self.assertTrue(UserSkill.objects.filter(id=user_skill.id).exists())
 
         # Owner deletes skill via HTMX
         self.client.force_login(self.user)
@@ -166,32 +287,94 @@ class TalentsViewsTests(TestCase):
         )
         self.assertEqual(del_res.status_code, 200)
         self.assertFalse(UserSkill.objects.filter(id=user_skill.id).exists())
+        user_skill2.refresh_from_db()
+        self.assertEqual(user_skill2.display_order, 0)
 
-    def test_availability_update_view(self):
-        self.client.force_login(self.user)
-        response = self.client.post(
-            reverse('talents:availability_update'),
-            {'weekly_available_hours': 18, 'busy_notes': 'Kosong sore hari'},
+    def test_community_directory_excludes_admins_taken_down_and_supports_seeded_pagination(self):
+        User = get_user_model()
+        admin_user = User.objects.create_user(username='admin.dir', email='admindir@ui.ac.id', password='x', is_staff=True)
+        UserProfile.objects.create(
+            user=admin_user,
+            account_role=AccountRole.ADMIN,
+            display_name='Admin Hidden',
         )
-        self.assertRedirects(response, reverse('talents:profile_edit'))
-        profile = UserProfile.objects.get(user=self.user)
-        self.assertEqual(profile.weekly_available_hours, 18)
-        self.assertEqual(profile.busy_notes, 'Kosong sore hari')
+        UserProfile.objects.filter(user=self.other_user).update(is_portfolio_taken_down=True)
 
-    def test_talents_and_account_templates_respect_ui_guards(self):
+        comm_res = self.client.get(reverse('community'))
+        self.assertEqual(comm_res.status_code, 200)
+        self.assertContains(comm_res, 'Tirta UI')
+        self.assertNotContains(comm_res, 'Admin Hidden')
+        self.assertNotContains(comm_res, 'Budi UI')
+
+        # Re-enable Budi + create 10 extra members (12 total) to verify seeded pagination
+        UserProfile.objects.filter(user=self.other_user).update(is_portfolio_taken_down=False)
+        upsert_user_skill(self.other_user, 'Django')
+        for idx in range(1, 11):
+            extra = User.objects.create_user(username=f'member{idx}.ui')
+            UserProfile.objects.create(
+                user=extra,
+                account_role=AccountRole.USER,
+                display_name=f'Member {idx:02d}',
+                slug=f'member.{idx:02d}',
+                faculty='Fakultas Teknik',
+            )
+
+        page1 = self.client.get(reverse('community'), {'seed': 'seed2026', 'page': 1})
+        page2 = self.client.get(reverse('community'), {'seed': 'seed2026', 'page': 2})
+        p1_slugs = [c['profile'].slug for c in page1.context['community_cards']]
+        p2_slugs = [c['profile'].slug for c in page2.context['community_cards']]
+        self.assertEqual(len(p1_slugs), 10)
+        self.assertEqual(len(p2_slugs), 2)
+        self.assertEqual(len(set(p1_slugs) | set(p2_slugs)), 12)
+
+        # HTMX search + refresh shuffle
+        htmx_search = self.client.get(
+            reverse('community'),
+            {'q': 'Django', 'seed': 'seed2026'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertTemplateUsed(htmx_search, 'talents/partials/community_results.html')
+        self.assertContains(htmx_search, 'Budi UI')
+        self.assertNotContains(htmx_search, 'Member 01')
+
+        shuffled = self.client.get(
+            reverse('community'),
+            {'seed': 'seed2026', 'shuffle': '1'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(shuffled.status_code, 200)
+        self.assertNotEqual(shuffled.context['seed'], 'seed2026')
+        self.assertIn('seed=', shuffled['HX-Push-Url'])
+        self.assertNotIn('shuffle=1', shuffled['HX-Push-Url'])
+
+    def test_talents_and_community_templates_respect_ui_guards(self):
+        community_html = self.client.get(reverse('community')).content.decode('utf-8')
         self.client.force_login(self.user)
         edit_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
-        account_html = self.client.get(reverse('accounts:profile')).content.decode('utf-8')
 
-        for html in (edit_html, account_html):
+        self.assertIn('Pilih Avatar', edit_html)
+        self.assertIn('Nama Lengkap', edit_html)
+        self.assertNotIn('SSO UI', edit_html)
+        self.assertNotIn('SSO UI', community_html)
+        self.assertIn('Catatan Jam Luang', edit_html)
+        self.assertNotIn('Terpakai', edit_html)
+        self.assertNotIn('type="text" name="avatar_seed"', edit_html)
+
+        for html in (community_html, edit_html):
             for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', 'text-[', '—'):
                 self.assertNotIn(forbidden, html)
             self.assertIn('min-h-11', html)
             self.assertIn('cursor-pointer', html)
 
-        self.assertIn('#skill-matrix', edit_html)
-        self.assertIn('id="skill-matrix"', edit_html)
-        self.assertIn('min-h-12', edit_html)
-        self.assertIn('Belum ada ulasan', account_html)
-
-
+    def test_zero_weekly_hours_preserved_and_prodi_map_uses_json_script(self):
+        profile = self.user.profile
+        profile.weekly_available_hours = 0
+        profile.save(update_fields=['weekly_available_hours'])
+        self.client.force_login(self.user)
+        res = self.client.get(reverse('talents:profile_edit'))
+        self.assertEqual(res.status_code, 200)
+        html = res.content.decode('utf-8')
+        self.assertIn('name="weekly_available_hours"', html)
+        self.assertIn('value="0"', html)
+        self.assertIn('id="prodi-map-data"', html)
+        self.assertNotIn('prodiMap: {', html)

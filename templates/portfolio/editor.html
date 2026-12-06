@@ -1,123 +1,319 @@
-{% extends "base.html" %}
+{% extends "partials/user_dashboard_shell.html" %}
 
-{% block title %}Editor Portofolio | CampuMatch{% endblock %}
+{% block title %}Portofolio Studio | CampuMatch{% endblock %}
 
-{% block content %}
-<section class="py-10 sm:py-14">
-  <div class="mx-auto max-w-4xl space-y-8 px-4 sm:px-6 lg:px-8">
-    <header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-      <div class="space-y-1">
-        <p class="font-mono text-xs font-semibold uppercase tracking-wider text-secondary-text">Halaman Publik /@slug</p>
-        <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Editor Portofolio Publik
-        </h1>
-        <p class="text-sm text-muted-foreground">
-          Pilih kartu profil standar atau unggah HTML/CSS kustom (maksimum 256 KB, disanitasi otomatis).
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-2.5">
-        <a
-          href="{% url 'talents:profile_edit' %}"
-          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-surface"
-        >
-          Edit Handle &amp; Skill
-        </a>
-        {% if profile.slug %}
-        <a
-          href="{% url 'public_profile' profile.slug %}"
-          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
-        >
-          Lihat /@{{ profile.slug }}/
-        </a>
-        {% endif %}
-      </div>
-    </header>
+{% block dashboard_content %}
+<header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+  <div class="space-y-1">
+    <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      Portofolio Studio
+    </h1>
+    <p class="text-sm text-muted-foreground">
+      Atur headline, deskripsi, hingga 10 Key Skills, dan daftar karyamu untuk halaman portofolio publikmu.
+    </p>
+  </div>
+  {% if profile.slug %}
+  <a
+    href="{% url 'public_profile' profile.slug %}"
+    class="cm-btn-sheen inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+  >
+    Lihat /@{{ profile.slug }}/
+  </a>
+  {% endif %}
+</header>
 
-    {% if not profile.slug %}
-    <div role="status" class="rounded-2xl border border-primary/40 bg-primary-tint px-5 py-4 text-sm font-medium text-accent">
-      Anda belum mengklaim handle publik. Atur kolom Handle Publik di <a href="{% url 'talents:profile_edit' %}" class="underline">Edit Profil</a> agar portofolio dapat diakses melalui /@handle/.
+{% if profile.is_portfolio_taken_down %}
+<div role="alert" class="rounded-2xl border border-tertiary/30 bg-tertiary-tint px-5 py-4 text-sm font-medium text-tertiary-press">
+  Portofolio publikmu sedang ditangguhkan oleh pengelola.
+  {% if profile.portfolio_takedown_reason %}Alasan: {{ profile.portfolio_takedown_reason }}{% endif %}
+</div>
+{% endif %}
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8 space-y-5">
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div class="space-y-1">
+      <h2 class="font-heading text-xl font-semibold text-card-foreground">1. Headline, Deskripsi &amp; Tautan</h2>
+      <p class="text-sm text-muted-foreground">
+        Perkenalkan fokus keahlianmu dan cantumkan tautan LinkedIn atau situs pribadimu.
+      </p>
+    </div>
+    {% if profile.slug %}
+    <a
+      href="{% url 'talents:profile_edit' %}"
+      class="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-secondary-text transition-colors hover:bg-secondary-tint"
+    >
+      Username: /@{{ profile.slug }}/ (Ubah di Profil)
+    </a>
+    {% endif %}
+  </div>
+
+  <form method="post" action="{% url 'portfolio:identity_update' %}" class="space-y-4">
+    {% csrf_token %}
+    {% if identity_form.non_field_errors %}
+    <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
+      {{ identity_form.non_field_errors|join:", " }}
     </div>
     {% endif %}
 
-    <form
-      method="post"
-      enctype="multipart/form-data"
-      class="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8"
-      x-data="{ selectedMode: '{{ form.mode.value|default:portfolio.mode }}' }"
-    >
-      {% csrf_token %}
-      {% if form.non_field_errors %}
-      <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
-        {{ form.non_field_errors|join:", " }}
-      </div>
+    <div class="space-y-1.5">
+      <label for="{{ identity_form.headline.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        Headline
+      </label>
+      <input
+        id="{{ identity_form.headline.id_for_label }}"
+        name="{{ identity_form.headline.html_name }}"
+        type="text"
+        value="{{ identity_form.headline.value|default:'' }}"
+        placeholder="Contoh: Backend Engineer &amp; Data Enthusiast"
+        class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >
+      {% if identity_form.headline.errors %}
+      <p role="alert" class="text-xs font-medium text-tertiary-press">{{ identity_form.headline.errors|join:", " }}</p>
       {% endif %}
+    </div>
 
+    <div class="space-y-1.5">
+      <label for="{{ identity_form.bio.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        Deskripsi Portofolio
+      </label>
+      <textarea
+        id="{{ identity_form.bio.id_for_label }}"
+        name="{{ identity_form.bio.html_name }}"
+        rows="4"
+        placeholder="Ceritakan pengalaman, minat kolaborasi, atau fokus karyamu"
+        class="w-full rounded-xl border border-border bg-surface p-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >{{ identity_form.bio.value|default:'' }}</textarea>
+      {% if identity_form.bio.errors %}
+      <p role="alert" class="text-xs font-medium text-tertiary-press">{{ identity_form.bio.errors|join:", " }}</p>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {% for field in identity_form %}
+        {% if field.name in 'linkedin,website' %}
+        <div class="space-y-1.5">
+          <label for="{{ field.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+            {{ field.label }}
+          </label>
+          <input
+            id="{{ field.id_for_label }}"
+            name="{{ field.html_name }}"
+            type="url"
+            value="{{ field.value|default:'' }}"
+            placeholder="https://..."
+            class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+          >
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <button
+      type="submit"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-secondary px-5 py-2.5 text-sm font-semibold text-on-secondary transition-colors hover:bg-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Simpan Identitas Portofolio
+    </button>
+  </form>
+</section>
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8 space-y-5">
+  <div class="space-y-1">
+    <h2 class="font-heading text-xl font-semibold text-card-foreground">2. Key Skills &amp; Top Skills</h2>
+    <p class="text-sm text-muted-foreground">
+      Pilih hingga 10 keahlian dari katalog resmi dan atur urutannya. Tiga keahlian teratas tampil sebagai Top Skills.
+    </p>
+  </div>
+  {% include "talents/partials/skill_matrix.html" %}
+</section>
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8 space-y-6">
+  <div class="space-y-1">
+    <h2 class="font-heading text-xl font-semibold text-card-foreground">3. Daftar Proyek &amp; Karyamu</h2>
+    <p class="text-sm text-muted-foreground">
+      Tambahkan proyek pribadi, lomba, riset, atau karya lain untuk kamu tampilkan di halaman portofolio publikmu.
+    </p>
+  </div>
+
+  <form
+    method="post"
+    action="{% if editing_project %}{% url 'portfolio:project_edit' editing_project.id %}{% else %}{% url 'portfolio:project_add' %}{% endif %}"
+    class="space-y-4 rounded-2xl border border-border bg-surface p-5"
+  >
+    {% csrf_token %}
+    {% if project_form.non_field_errors %}
+    <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
+      {{ project_form.non_field_errors|join:", " }}
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div class="space-y-1.5">
-        <label for="{{ form.mode.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Mode Tampilan Publik
+        <label for="{{ project_form.title.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Nama Proyek / Karya
         </label>
-        <select
-          id="{{ form.mode.id_for_label }}"
-          name="{{ form.mode.html_name }}"
-          x-model="selectedMode"
-          class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-surface px-3 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        <input
+          id="{{ project_form.title.id_for_label }}"
+          name="{{ project_form.title.html_name }}"
+          type="text"
+          required
+          value="{{ project_form.title.value|default:'' }}"
+          placeholder="Mis. Sistem Monitoring Kualitas Udara"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
         >
-          {% for value, label in form.fields.mode.choices %}
-          <option value="{{ value }}" {% if form.mode.value == value %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-        {% if form.mode.errors %}
-        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ form.mode.errors|join:", " }}</p>
+        {% if project_form.title.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ project_form.title.errors|join:", " }}</p>
         {% endif %}
       </div>
 
-      <div class="space-y-5" x-show="selectedMode === 'CUSTOM_HTML'">
-        <div class="rounded-xl border border-secondary/20 bg-secondary-tint px-4 py-3 text-xs text-secondary-text">
-          Untuk keamanan, seluruh tag skrip, event handler, form, dan impor eksternal dibersihkan di server (`nh3`), lalu dirender terisolasi di dalam iframe sandbox tanpa skrip.
-        </div>
-
-        <div class="space-y-1.5">
-          <label for="{{ form.html_file.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-            Unggah Berkas index.html (Opsional, maks. 256 KB)
-          </label>
-          <input
-            id="{{ form.html_file.id_for_label }}"
-            name="{{ form.html_file.html_name }}"
-            type="file"
-            accept=".html,text/html"
-            class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-foreground"
-          >
-          {% if form.html_file.errors %}
-          <p role="alert" class="text-xs font-medium text-tertiary-press">{{ form.html_file.errors|join:", " }}</p>
-          {% endif %}
-        </div>
-
-        <div class="space-y-1.5">
-          <label for="{{ form.raw_html.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-            Kode HTML/CSS Kustom
-          </label>
-          <textarea
-            id="{{ form.raw_html.id_for_label }}"
-            name="{{ form.raw_html.html_name }}"
-            rows="12"
-            placeholder="<section><h1>Halo</h1><p>Portofolio saya</p></section>"
-            class="w-full rounded-xl border border-border bg-surface p-4 font-mono text-xs text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-          >{{ form.raw_html.value|default:'' }}</textarea>
-          {% if form.raw_html.errors %}
-          <p role="alert" class="text-xs font-medium text-tertiary-press">{{ form.raw_html.errors|join:", " }}</p>
-          {% endif %}
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-3 pt-1">
-        <button
-          type="submit"
-          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      <div class="space-y-1.5">
+        <label for="{{ project_form.role_title.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Peran (Opsional)
+        </label>
+        <input
+          id="{{ project_form.role_title.id_for_label }}"
+          name="{{ project_form.role_title.html_name }}"
+          type="text"
+          value="{{ project_form.role_title.value|default:'' }}"
+          placeholder="Mis. Lead Developer"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
         >
-          Simpan Portofolio
-        </button>
       </div>
-    </form>
-  </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div class="space-y-1.5">
+        <label for="{{ project_form.timeframe.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Waktu / Periode
+        </label>
+        <input
+          id="{{ project_form.timeframe.id_for_label }}"
+          name="{{ project_form.timeframe.html_name }}"
+          type="text"
+          value="{{ project_form.timeframe.value|default:'' }}"
+          placeholder="Mis. Agu - Nov 2026"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="{{ project_form.project_url.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Tautan Karya (Opsional)
+        </label>
+        <input
+          id="{{ project_form.project_url.id_for_label }}"
+          name="{{ project_form.project_url.html_name }}"
+          type="url"
+          value="{{ project_form.project_url.value|default:'' }}"
+          placeholder="https://github.com/..."
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+        {% if project_form.project_url.errors %}
+        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ project_form.project_url.errors|join:", " }}</p>
+        {% endif %}
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="{{ project_form.display_order.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+          Urutan Tampil
+        </label>
+        <input
+          id="{{ project_form.display_order.id_for_label }}"
+          name="{{ project_form.display_order.html_name }}"
+          type="number"
+          min="0"
+          max="999"
+          value="{{ project_form.display_order.value|default:0 }}"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+      </div>
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="{{ project_form.description.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        Deskripsi Proyek
+      </label>
+      <textarea
+        id="{{ project_form.description.id_for_label }}"
+        name="{{ project_form.description.html_name }}"
+        rows="3"
+        required
+        placeholder="Ceritakan masalah yang diselesaikan, kontribusimu, dan hasil akhirnya"
+        class="w-full rounded-xl border border-border bg-card p-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >{{ project_form.description.value|default:'' }}</textarea>
+      {% if project_form.description.errors %}
+      <p role="alert" class="text-xs font-medium text-tertiary-press">{{ project_form.description.errors|join:", " }}</p>
+      {% endif %}
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="submit"
+        class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+      >
+        {% if editing_project %}Simpan Perubahan Proyek{% else %}Tambah Proyek Portofolio{% endif %}
+      </button>
+      {% if editing_project %}
+      <a
+        href="{% url 'portfolio:editor' %}"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
+      >
+        Batal Edit
+      </a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if portfolio_projects %}
+  <ul class="space-y-3">
+    {% for item in portfolio_projects %}
+    <li class="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-start sm:justify-between">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="font-heading text-base font-semibold text-foreground">{{ item.title }}</h3>
+          {% if item.role_title %}
+          <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground">{{ item.role_title }}</span>
+          {% endif %}
+          {% if item.timeframe %}
+          <span class="font-mono text-xs text-muted-foreground">{{ item.timeframe }}</span>
+          {% endif %}
+        </div>
+        <p class="text-sm leading-relaxed text-muted-foreground">{{ item.description }}</p>
+        {% if item.project_url %}
+        <a
+          href="{{ item.project_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex min-h-11 cursor-pointer items-center text-xs font-semibold text-secondary-text hover:underline"
+        >
+          Lihat Tautan Proyek
+        </a>
+        {% endif %}
+      </div>
+      <div class="flex shrink-0 items-center gap-2">
+        <a
+          href="?edit_project={{ item.id }}"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted"
+        >
+          Edit
+        </a>
+        <form method="post" action="{% url 'portfolio:project_delete' item.id %}">
+          {% csrf_token %}
+          <button
+            type="submit"
+            class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-tertiary/30 bg-tertiary-tint px-3.5 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15"
+          >
+            Hapus
+          </button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
+      Belum ada karya yang kamu tambahkan. Gunakan formulir di atas untuk menampilkan proyek pertamamu.
+    </p>
+  {% endif %}
 </section>
 {% endblock %}

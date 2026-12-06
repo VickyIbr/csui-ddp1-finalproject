@@ -5,9 +5,10 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import AccountRole, UserProfile
 from apps.projects.models import (
     ApplicationStatus,
+    CategoryRecommendation,
     InvitationStatus,
     Project,
     ProjectApplication,
@@ -15,6 +16,7 @@ from apps.projects.models import (
     ProjectInvitation,
     ProjectMembership,
     ProjectRole,
+    ProjectRoleSkill,
     ProjectState,
     ProjectStateAudit,
 )
@@ -23,12 +25,12 @@ from apps.projects.services import (
     ProjectPermissionError,
     close_recruitment,
     delete_project,
-    get_user_committed_hours,
     get_user_verified_projects,
     publish_project,
     remove_or_leave_member,
     reopen_recruitment,
 )
+from apps.talents.models import Skill, SkillCategory
 
 
 class ProjectFSMServicesTests(TestCase):
@@ -37,9 +39,27 @@ class ProjectFSMServicesTests(TestCase):
         self.initiator = User.objects.create_user(username='initiator.ui')
         self.member = User.objects.create_user(username='member.ui')
         self.outsider = User.objects.create_user(username='outsider.ui')
-        UserProfile.objects.create(user=self.initiator, npm='2306000001', role='mahasiswa', weekly_available_hours=20)
-        UserProfile.objects.create(user=self.member, npm='2306000002', role='mahasiswa', weekly_available_hours=15)
-        UserProfile.objects.create(user=self.outsider, npm='2306000003', role='mahasiswa', weekly_available_hours=15)
+        UserProfile.objects.create(
+            user=self.initiator,
+            display_name='Initiator UI',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            weekly_available_hours=20,
+        )
+        UserProfile.objects.create(
+            user=self.member,
+            display_name='Member UI',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Sistem Informasi',
+            weekly_available_hours=15,
+        )
+        UserProfile.objects.create(
+            user=self.outsider,
+            display_name='Outsider UI',
+            faculty='Fakultas Ekonomi & Bisnis',
+            study_program='Manajemen',
+            weekly_available_hours=15,
+        )
 
         self.project = Project.objects.create(
             initiator=self.initiator,
@@ -66,16 +86,14 @@ class ProjectFSMServicesTests(TestCase):
         with self.assertRaises(ProjectDomainError):
             publish_project(self.project, self.initiator)
 
-    def test_close_recruitment_auto_declines_pending_and_commits_hours_idempotently(self):
+    def test_close_recruitment_auto_declines_pending_requests(self):
         role = ProjectRole.objects.create(project=self.project, title='Analyst', slots=2, min_hours_per_week=6)
         publish_project(self.project, self.initiator)
 
-        membership = ProjectMembership.objects.create(
+        ProjectMembership.objects.create(
             project=self.project,
             role=role,
             user=self.member,
-            committed_hours_per_week=role.min_hours_per_week,
-            hours_committed=False,
         )
         pending_app = ProjectApplication.objects.create(role=role, applicant=self.outsider, pitch='Siap bantu')
         pending_inv = ProjectInvitation.objects.create(
@@ -87,30 +105,27 @@ class ProjectFSMServicesTests(TestCase):
 
         close_recruitment(self.project, self.initiator)
         self.project.refresh_from_db()
-        membership.refresh_from_db()
         pending_app.refresh_from_db()
         pending_inv.refresh_from_db()
+        self.member.profile.refresh_from_db()
 
         self.assertEqual(self.project.state, ProjectState.CLOSED_RECRUITMENT)
-        self.assertTrue(membership.hours_committed)
-        self.assertEqual(membership.committed_hours_per_week, 6)
-        self.assertEqual(get_user_committed_hours(self.member), 6)
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
         self.assertEqual(pending_app.status, ApplicationStatus.DECLINED)
         self.assertEqual(pending_inv.status, InvitationStatus.DECLINED)
 
-        # Reopen and re-close must not double-deduct hours
         reopen_recruitment(self.project, self.initiator)
         close_recruitment(self.project, self.initiator)
-        self.assertEqual(get_user_committed_hours(self.member), 6)
+        self.member.profile.refresh_from_db()
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
 
     def test_reopen_recruitment_requires_unfinished_and_open_slot(self):
         role = ProjectRole.objects.create(project=self.project, title='Designer', slots=1, min_hours_per_week=5)
         publish_project(self.project, self.initiator)
-        membership = ProjectMembership.objects.create(
+        ProjectMembership.objects.create(
             project=self.project,
             role=role,
             user=self.member,
-            committed_hours_per_week=5,
         )
         close_recruitment(self.project, self.initiator)
 
@@ -132,6 +147,18 @@ class ProjectFSMServicesTests(TestCase):
         self.project.is_work_finished = True
         self.project.work_finished_at = timezone.now()
         self.project.save()
+
+        with self.assertRaises(ProjectDomainError):
+            reopen_recruitment(self.project, self.initiator)
+
+    def test_reopen_recruitment_blocked_when_taken_down(self):
+        role = ProjectRole.objects.create(project=self.project, title='QA', slots=1, min_hours_per_week=4)
+        publish_project(self.project, self.initiator)
+        close_recruitment(self.project, self.initiator)
+
+        self.project.is_taken_down = True
+        self.project.takedown_reason = 'Pelanggaran'
+        self.project.save(update_fields=['is_taken_down', 'takedown_reason'])
 
         with self.assertRaises(ProjectDomainError):
             reopen_recruitment(self.project, self.initiator)
@@ -160,19 +187,22 @@ class ProjectFSMServicesTests(TestCase):
         delete_project(self.project, self.initiator)
         self.assertFalse(Project.objects.filter(id=project_id).exists())
 
-    def test_member_departure_releases_hours_and_verified_projects(self):
+    def test_member_departure_preserves_static_hours_and_verified_projects(self):
         role = ProjectRole.objects.create(project=self.project, title='Researcher', slots=2, min_hours_per_week=7)
         publish_project(self.project, self.initiator)
         ProjectMembership.objects.create(project=self.project, role=role, user=self.member)
         close_recruitment(self.project, self.initiator)
-        self.assertEqual(get_user_committed_hours(self.member), 7)
+        self.member.profile.refresh_from_db()
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
 
         # Outsider cannot remove member
         with self.assertRaises(ProjectPermissionError):
             remove_or_leave_member(self.project, self.member, self.outsider)
 
-        remove_or_leave_member(self.project, self.member, self.member)
-        self.assertEqual(get_user_committed_hours(self.member), 0)
+        membership = remove_or_leave_member(self.project, self.member, self.member)
+        self.assertFalse(membership.is_active)
+        self.member.profile.refresh_from_db()
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
 
         # Completed projects show up for active members and initiator
         ProjectMembership.objects.create(project=self.project, role=role, user=self.outsider, is_active=True)
@@ -189,13 +219,69 @@ class ProjectViewsTests(TestCase):
         User = get_user_model()
         self.initiator = User.objects.create_user(username='init_v.ui')
         self.other = User.objects.create_user(username='other_v.ui')
-        UserProfile.objects.create(user=self.initiator, npm='2306010001', role='mahasiswa', short_faculty='Fasilkom')
-        UserProfile.objects.create(user=self.other, npm='2306010002', role='mahasiswa', short_faculty='FEB')
+        UserProfile.objects.create(
+            user=self.initiator,
+            display_name='Inisiator V',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+        )
+        UserProfile.objects.create(
+            user=self.other,
+            display_name='Other V',
+            faculty='Fakultas Ekonomi & Bisnis',
+            study_program='Akuntansi',
+        )
 
-    def test_anonymous_projects_redirects_to_login(self):
-        res = self.client.get(reverse('projects:list'))
-        self.assertEqual(res.status_code, 302)
-        self.assertIn('/accounts/login/', res['Location'])
+    def test_public_recruitment_browsing_role_gates_and_takedown(self):
+        open_proj = Project.objects.create(
+            initiator=self.initiator,
+            title='Kompetisi Data Nasional',
+            category='Data Science Challenge',
+            problem_statement='Cari rekan analisis data.',
+            target_output='Juara 1',
+            state=ProjectState.OPEN_RECRUITMENT,
+        )
+        draft_proj = Project.objects.create(
+            initiator=self.initiator,
+            title='Proyek Draf Rahasia',
+            category='Startup',
+            problem_statement='Masih draf.',
+            target_output='MVP',
+            state=ProjectState.DRAFT,
+        )
+
+        # Public visitor can browse list & open detail, but not draft or taken-down
+        list_res = self.client.get(reverse('projects:list'))
+        self.assertEqual(list_res.status_code, 200)
+        self.assertContains(list_res, 'Kompetisi Data Nasional')
+        self.assertContains(list_res, 'Data Science Challenge')
+        self.assertNotContains(list_res, 'Proyek Draf Rahasia')
+
+        detail_res = self.client.get(reverse('projects:detail', args=[open_proj.id]))
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertContains(detail_res, 'Masuk untuk Melamar')
+        self.assertEqual(self.client.get(reverse('projects:detail', args=[draft_proj.id])).status_code, 404)
+
+        # Takedown hides project from public list and detail
+        open_proj.is_taken_down = True
+        open_proj.takedown_reason = 'Konten tidak relevan'
+        open_proj.save()
+        self.assertNotContains(self.client.get(reverse('projects:list')), 'Kompetisi Data Nasional')
+        self.assertEqual(self.client.get(reverse('projects:detail', args=[open_proj.id])).status_code, 404)
+
+        # ADMIN cannot create recruitment (403)
+        User = get_user_model()
+        admin_user = User.objects.create_user(username='admin_p.ui', email='admin_p@ui.ac.id', password='x', is_staff=True)
+        UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN, display_name='Admin P')
+        self.client.force_login(admin_user)
+        self.assertEqual(self.client.get(reverse('projects:create')).status_code, 403)
+
+        # Incomplete USER is nudged to /talents/edit/ when trying to create
+        incomplete = User.objects.create_user(username='incomplete.ui')
+        UserProfile.objects.create(user=incomplete, account_role=AccountRole.USER, display_name='Incomplete')
+        self.client.force_login(incomplete)
+        create_redirect = self.client.get(reverse('projects:create'))
+        self.assertRedirects(create_redirect, reverse('talents:profile_edit'), fetch_redirect_response=False)
 
     def test_initiator_crud_role_and_fsm_lifecycle_and_non_owner_forbidden(self):
         self.client.force_login(self.initiator)
@@ -203,12 +289,14 @@ class ProjectViewsTests(TestCase):
             reverse('projects:create'),
             {
                 'title': 'Platform Smart Kampus',
-                'category': ProjectCategory.COMPETITION,
+                'category': 'Inovasi IoT Kampus',
                 'problem_statement': 'Integrasi data kampus.',
                 'target_output': 'Web App',
             },
         )
         project = Project.objects.get(title='Platform Smart Kampus')
+        self.assertEqual(project.category, 'Inovasi IoT Kampus')
+        self.assertTrue(CategoryRecommendation.objects.filter(is_active=True).exists())
         self.assertRedirects(create_res, reverse('projects:detail', args=[project.id]))
 
         # Non-initiator cannot inspect DRAFT or mutate it
@@ -251,9 +339,9 @@ class ProjectViewsTests(TestCase):
         project.refresh_from_db()
         self.assertEqual(project.state, ProjectState.OPEN_RECRUITMENT)
 
-        # Directory listing visible to other user once published
+        # Directory listing visible to other user once published via search q
         self.client.force_login(self.other)
-        list_res = self.client.get(reverse('projects:list'), {'faculty': 'Fasilkom'})
+        list_res = self.client.get(reverse('projects:list'), {'q': 'Ilmu Komputer'})
         self.assertContains(list_res, 'Platform Smart Kampus')
 
         # Non-owner cannot delete
@@ -293,5 +381,51 @@ class ProjectViewsTests(TestCase):
             self.assertIsNone(bad_hover_pair.search(html))
             self.assertIn('min-h-11', html)
             self.assertIn('cursor-pointer', html)
+
+    def test_recruitments_htmx_search_status_pagination_and_old_route_404(self):
+        self.assertEqual(reverse('projects:list'), '/recruitments/')
+        self.assertEqual(self.client.get('/projects/').status_code, 404)
+
+        rust_skill = Skill.objects.create(name='Rust', category=SkillCategory.TECH, is_verified=True)
+        for idx in range(1, 12):
+            state = ProjectState.CLOSED_RECRUITMENT if idx == 1 else ProjectState.OPEN_RECRUITMENT
+            proj = Project.objects.create(
+                initiator=self.initiator,
+                title=f'Rekrutmen Tim #{idx:02d}',
+                category='Riset' if idx == 11 else 'Kompetisi / Lomba',
+                problem_statement='Kolaborasi riset.',
+                target_output='Prototipe',
+                state=state,
+            )
+            role = ProjectRole.objects.create(project=proj, title='Engineer', slots=1, min_hours_per_week=5)
+            if idx == 11:
+                ProjectRoleSkill.objects.create(role=role, skill=rust_skill)
+
+        page1 = self.client.get(reverse('projects:list'))
+        self.assertEqual(page1.status_code, 200)
+        self.assertEqual(len(page1.context['projects']), 9)
+        self.assertNotContains(page1, 'Terapkan Filter')
+
+        page2 = self.client.get(reverse('projects:list'), {'page': 2})
+        self.assertEqual(page2.status_code, 200)
+        self.assertEqual(len(page2.context['projects']), 2)
+
+        htmx_skill = self.client.get(
+            reverse('projects:list'),
+            {'q': 'Rust', 'state': ProjectState.OPEN_RECRUITMENT},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(htmx_skill.status_code, 200)
+        self.assertTemplateUsed(htmx_skill, 'projects/partials/recruitment_results.html')
+        self.assertContains(htmx_skill, 'Rekrutmen Tim #11')
+        self.assertNotContains(htmx_skill, 'Rekrutmen Tim #01')
+
+        htmx_closed = self.client.get(
+            reverse('projects:list'),
+            {'state': ProjectState.CLOSED_RECRUITMENT},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertContains(htmx_closed, 'Rekrutmen Tim #01')
+        self.assertNotContains(htmx_closed, 'Rekrutmen Tim #11')
 
 

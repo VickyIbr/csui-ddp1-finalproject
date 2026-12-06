@@ -178,18 +178,18 @@ def submit_peer_review(
 
     team_ids = get_team_user_ids(project)
     if not reviewer or reviewer.id not in team_ids:
-        raise ExecutionPermissionError('Anda bukan anggota tim proyek ini.')
+        raise ExecutionPermissionError('Kamu bukan anggota tim proyek ini.')
     if not reviewee or reviewee.id not in team_ids:
         raise ExecutionError('Rekan yang dinilai harus merupakan anggota aktif proyek ini.')
     if reviewer.id == reviewee.id:
-        raise ExecutionError('Anda tidak dapat menilai diri sendiri.')
+        raise ExecutionError('Kamu tidak dapat menilai diri sendiri.')
 
     for value in (reliability, communication, contribution):
         if not isinstance(value, int) or isinstance(value, bool) or value < 1 or value > 5:
             raise ExecutionError('Setiap indikator penilaian harus bernilai 1 hingga 5.')
 
     if PeerReview.objects.filter(project=project, reviewer=reviewer, reviewee=reviewee).exists():
-        raise ExecutionError('Anda sudah mengirimkan penilaian untuk rekan ini.')
+        raise ExecutionError('Kamu sudah mengirim penilaian untuk rekan ini.')
 
     review = PeerReview.objects.create(
         project=project,
@@ -207,7 +207,7 @@ def submit_peer_review(
 
 @transaction.atomic
 def mark_work_finished(project: Project, actor) -> Project:
-    """Mark project finished as initiator and release active members' committed hours."""
+    """Mark project finished as initiator while preserving active memberships."""
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not actor or actor.id != project.initiator_id:
         raise ExecutionPermissionError('Hanya inisiator yang dapat menandai proyek selesai.')
@@ -219,10 +219,4 @@ def mark_work_finished(project: Project, actor) -> Project:
     project.is_work_finished = True
     project.work_finished_at = timezone.now()
     project.save(update_fields=['is_work_finished', 'work_finished_at', 'updated_at'])
-
-    # Release committed weekly bandwidth while keeping is_active=True for verified project badges.
-    project.memberships.filter(hours_committed=True).update(
-        committed_hours_per_week=0,
-        hours_committed=False,
-    )
     return project

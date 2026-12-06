@@ -1,6 +1,6 @@
 <header
-  x-data="{ mobileMenuOpen: false }"
-  @keydown.escape.window="mobileMenuOpen = false"
+  x-data="{ mobileMenuOpen: false, userMenuOpen: false }"
+  @keydown.escape.window="mobileMenuOpen = false; userMenuOpen = false"
   class="sticky top-4 z-40 w-full px-4 sm:px-6 lg:px-8"
 >
   <nav
@@ -18,11 +18,10 @@
     <span class="hidden h-5 w-px bg-border/80 md:block" aria-hidden="true"></span>
 
     <div class="hidden items-center gap-0.5 md:flex">
-      {% if request.user.is_authenticated %}
       <a
         href="{% url 'core:landing' %}"
-        {% if request.resolver_match.app_name == 'core' %}aria-current="page"{% endif %}
-        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.app_name == 'core' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
+        {% if request.resolver_match.url_name == 'landing' %}aria-current="page"{% endif %}
+        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.url_name == 'landing' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
       >
         Beranda
       </a>
@@ -31,36 +30,22 @@
         {% if request.resolver_match.app_name == 'projects' and request.resolver_match.url_name != 'my_recruitment' %}aria-current="page"{% endif %}
         class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.app_name == 'projects' and request.resolver_match.url_name != 'my_recruitment' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
       >
-        Proyek
-      </a>
-      <a
-        href="{% url 'projects:my_recruitment' %}"
-        {% if request.resolver_match.url_name == 'my_recruitment' %}aria-current="page"{% endif %}
-        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.url_name == 'my_recruitment' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
-      >
         Rekrutmen
       </a>
-      {% else %}
       <a
-        href="{% url 'core:landing' %}"
-        data-scroll-target="top"
-        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        href="{% url 'community' %}"
+        {% if request.resolver_match.url_name == 'community' %}aria-current="page"{% endif %}
+        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.url_name == 'community' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
       >
-        Beranda
+        Komunitas
       </a>
+      {% if announcements_enabled %}
       <a
-        href="{% url 'core:landing' %}"
-        data-scroll-target="fitur"
-        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        href="{% url 'core:announcement_list' %}"
+        {% if request.resolver_match.url_name == 'announcement_list' or request.resolver_match.url_name == 'announcement_detail' %}aria-current="page"{% endif %}
+        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.url_name == 'announcement_list' or request.resolver_match.url_name == 'announcement_detail' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
       >
-        Fitur
-      </a>
-      <a
-        href="{% url 'core:landing' %}"
-        data-scroll-target="cara-kerja"
-        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        Cara Kerja
+        Pengumuman
       </a>
       {% endif %}
     </div>
@@ -69,28 +54,81 @@
 
     <div class="hidden items-center gap-1.5 md:ml-1.5 md:mr-0.5 md:flex">
       {% if request.user.is_authenticated %}
-      <a
-        href="{% url 'accounts:profile' %}"
-        {% if request.resolver_match.app_name == 'accounts' or request.resolver_match.app_name == 'talents' %}aria-current="page"{% endif %}
-        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.app_name == 'accounts' or request.resolver_match.app_name == 'talents' %}bg-white/75 font-semibold text-foreground{% else %}text-foreground{% endif %}"
-      >
-        {{ request.user.get_full_name|default:request.user.username }}
-      </a>
-      <form method="post" action="{% url 'accounts:logout' %}" class="inline">
-        {% csrf_token %}
+      <div class="relative" @click.outside="userMenuOpen = false">
         <button
-          type="submit"
-          class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full border border-border/80 bg-white/80 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          type="button"
+          @click="userMenuOpen = !userMenuOpen"
+          :aria-expanded="userMenuOpen.toString()"
+          aria-haspopup="menu"
+          class="inline-flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-border/80 bg-white/80 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Keluar
+          <span class="max-w-36 truncate">
+            {% if viewer_profile %}{{ viewer_profile.full_name }}{% else %}{{ request.user.get_full_name|default:request.user.username }}{% endif %}
+          </span>
+          <svg class="h-4 w-4 text-muted-foreground" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+          </svg>
         </button>
-      </form>
+
+        <div
+          x-show="userMenuOpen"
+          x-transition
+          x-cloak
+          role="menu"
+          class="absolute right-0 mt-2 w-56 rounded-2xl border border-border bg-card p-2 shadow-large"
+        >
+          {% if viewer_is_admin %}
+          <a
+            href="{% url 'manage:dashboard' %}"
+            role="menuitem"
+            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+          >
+            Dashboard Admin
+          </a>
+          {% else %}
+          <a
+            href="{% url 'talents:profile_edit' %}"
+            role="menuitem"
+            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+          >
+            Profil Saya
+          </a>
+          <a
+            href="{% url 'portfolio:editor' %}"
+            role="menuitem"
+            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+          >
+            Portofolio Studio
+          </a>
+          <a
+            href="{% url 'projects:my_recruitment' %}"
+            role="menuitem"
+            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+          >
+            Rekrutmen Saya
+          </a>
+          {% endif %}
+
+          <div class="my-1 border-t border-border"></div>
+
+          <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button
+              type="submit"
+              role="menuitem"
+              class="flex min-h-11 w-full cursor-pointer items-center rounded-xl px-3.5 py-2 text-left text-sm font-semibold text-tertiary-press transition-colors hover:bg-tertiary-tint"
+            >
+              Keluar
+            </button>
+          </form>
+        </div>
+      </div>
       {% else %}
       <a
         href="{% url 'accounts:login' %}"
         class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        Masuk dengan SSO UI
+        Masuk
       </a>
       {% endif %}
     </div>
@@ -98,7 +136,7 @@
     <button
       type="button"
       @click="mobileMenuOpen = !mobileMenuOpen"
-      :aria-expanded="mobileMenuOpen"
+      :aria-expanded="mobileMenuOpen.toString()"
       aria-controls="mobile-nav-drawer"
       aria-label="Buka menu navigasi"
       class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
@@ -144,7 +182,6 @@
     class="cm-liquid-glass mx-auto mt-2.5 w-full rounded-2xl p-3 md:hidden"
   >
     <div class="flex flex-col gap-1">
-      {% if request.user.is_authenticated %}
       <a
         href="{% url 'core:landing' %}"
         @click="mobileMenuOpen = false"
@@ -157,65 +194,66 @@
         @click="mobileMenuOpen = false"
         class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
       >
-        Proyek
-      </a>
-      <a
-        href="{% url 'projects:my_recruitment' %}"
-        @click="mobileMenuOpen = false"
-        class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
-      >
         Rekrutmen
       </a>
       <a
-        href="{% url 'talents:profile_edit' %}"
+        href="{% url 'community' %}"
         @click="mobileMenuOpen = false"
         class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
       >
-        Edit Profil &amp; Keahlian
+        Komunitas
       </a>
-      {% else %}
+      {% if announcements_enabled %}
       <a
-        href="{% url 'core:landing' %}"
-        data-scroll-target="top"
+        href="{% url 'core:announcement_list' %}"
         @click="mobileMenuOpen = false"
         class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
       >
-        Beranda
-      </a>
-      <a
-        href="{% url 'core:landing' %}"
-        data-scroll-target="fitur"
-        @click="mobileMenuOpen = false"
-        class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/60 hover:text-foreground"
-      >
-        Fitur
-      </a>
-      <a
-        href="{% url 'core:landing' %}"
-        data-scroll-target="cara-kerja"
-        @click="mobileMenuOpen = false"
-        class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-white/60 hover:text-foreground"
-      >
-        Cara Kerja
+        Pengumuman
       </a>
       {% endif %}
     </div>
 
     <div class="mt-3 border-t border-border/70 pt-3">
       {% if request.user.is_authenticated %}
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-col gap-1">
+        {% if viewer_is_admin %}
         <a
-          href="{% url 'accounts:profile' %}"
+          href="{% url 'manage:dashboard' %}"
+          @click="mobileMenuOpen = false"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-white/60"
+        >
+          Dashboard Admin
+        </a>
+        {% else %}
+        <a
+          href="{% url 'talents:profile_edit' %}"
           @click="mobileMenuOpen = false"
           class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
         >
-          {{ request.user.get_full_name|default:request.user.username }}
+          Profil Saya
         </a>
-        <form method="post" action="{% url 'accounts:logout' %}" class="inline">
+        <a
+          href="{% url 'portfolio:editor' %}"
+          @click="mobileMenuOpen = false"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
+        >
+          Portofolio Studio
+        </a>
+        <a
+          href="{% url 'projects:my_recruitment' %}"
+          @click="mobileMenuOpen = false"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
+        >
+          Rekrutmen Saya
+        </a>
+        {% endif %}
+
+        <form method="post" action="{% url 'accounts:logout' %}" class="mt-1">
           {% csrf_token %}
           <button
             type="submit"
-            class="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border/80 bg-white/75 px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-white"
+            class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full border border-border/80 bg-white/75 px-5 py-2.5 text-sm font-semibold text-tertiary-press transition-colors hover:bg-white"
           >
             Keluar
           </button>
@@ -227,7 +265,7 @@
         @click="mobileMenuOpen = false"
         class="cm-btn-sheen flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full bg-primary px-6 py-2.5 text-center text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press"
       >
-        Masuk SSO UI
+        Masuk
       </a>
       {% endif %}
     </div>

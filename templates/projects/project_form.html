@@ -6,12 +6,11 @@
 <section class="py-10 sm:py-14">
   <div class="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
     <header class="space-y-1 border-b border-border pb-5">
-      <p class="font-mono text-xs font-semibold uppercase tracking-wider text-secondary-text">Piagam Proyek</p>
       <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-        {% if project %}Edit Piagam: {{ project.title }}{% else %}Buat Piagam Proyek Baru{% endif %}
+        {% if project %}Edit Proyek: {{ project.title }}{% else %}Buka Rekrutmen Proyek Baru{% endif %}
       </h1>
       <p class="text-sm text-muted-foreground">
-        Definisikan tujuan, kategori, masalah, dan target luaran proyek sebelum menambahkan slot peran tim.
+        Tuliskan tujuan, kategori, masalah, dan target luaran proyekmu supaya calon rekan tim langsung paham peran yang kamu cari.
       </p>
     </header>
 
@@ -41,20 +40,39 @@
         {% endif %}
       </div>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" x-data="{ cat: '{{ form.category.value|default:''|escapejs }}' }">
         <div class="space-y-1.5">
           <label for="{{ form.category.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
             Kategori Proyek
           </label>
-          <select
+          <input
             id="{{ form.category.id_for_label }}"
             name="{{ form.category.html_name }}"
-            class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-surface px-3 text-sm text-foreground transition-colors hover:border-border-hover focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+            type="text"
+            list="category-recommendations"
+            x-model="cat"
+            required
+            placeholder="Ketik atau pilih rekomendasi kategori"
+            class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground transition-colors hover:border-border-hover focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
           >
-            {% for value, label in form.fields.category.choices %}
-            <option value="{{ value }}" {% if form.category.value == value %}selected{% endif %}>{{ label }}</option>
+          <datalist id="category-recommendations">
+            {% for rec in category_recommendations %}
+            <option value="{{ rec.name }}"></option>
             {% endfor %}
-          </select>
+          </datalist>
+          {% if category_recommendations %}
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            {% for rec in category_recommendations %}
+            <button
+              type="button"
+              @click="cat = '{{ rec.name|escapejs }}'"
+              class="min-h-11 cursor-pointer rounded-full border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:border-secondary/40 hover:bg-secondary-tint"
+            >
+              {{ rec.name }}
+            </button>
+            {% endfor %}
+          </div>
+          {% endif %}
           {% if form.category.errors %}
           <p role="alert" class="text-xs font-medium text-tertiary-press">{{ form.category.errors|join:", " }}</p>
           {% endif %}
@@ -86,7 +104,7 @@
           name="{{ form.problem_statement.html_name }}"
           rows="4"
           required
-          placeholder="Jelaskan masalah yang ingin diselesaikan dan peran lintas fakultas yang dibutuhkan"
+          placeholder="Jelaskan masalah yang ingin kamu selesaikan dan peran lintas fakultas yang timmu butuhkan"
           class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-foreground transition-colors hover:border-border-hover focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
         >{{ form.problem_statement.value|default:'' }}</textarea>
         {% if form.problem_statement.errors %}
@@ -117,7 +135,7 @@
           type="submit"
           class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          {% if project %}Simpan Perubahan{% else %}Buat Piagam Proyek{% endif %}
+          {% if project %}Simpan Perubahan{% else %}Simpan &amp; Tambah Peran{% endif %}
         </button>
         <a
           href="{% if project %}{% url 'projects:detail' project.id %}{% else %}{% url 'projects:list' %}{% endif %}"

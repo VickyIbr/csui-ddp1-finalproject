@@ -27,7 +27,7 @@
         {% for rid, score in my_match_scores.items %}
           {% if rid == role.id %}
           <div class="rounded-xl border border-primary/40 bg-primary-tint px-3.5 py-2 text-right">
-            <p class="text-xs font-medium text-accent">Kecocokan Anda</p>
+            <p class="text-xs font-medium text-accent">Kecocokanmu</p>
             <p class="font-mono text-lg font-bold text-foreground">{{ score.total_score }}%</p>
           </div>
           {% endif %}
@@ -118,7 +118,7 @@
           id="pitch-{{ role.id }}"
           name="pitch"
           rows="2"
-          placeholder="Jelaskan pengalaman relevan atau ketersediaan Anda untuk peran ini"
+          placeholder="Ceritakan pengalaman relevan dan waktu luangmu untuk peran ini"
           class="min-h-12 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
         ></textarea>
       </div>
@@ -144,7 +144,7 @@
   </article>
   {% empty %}
   <div class="rounded-2xl border border-dashed border-border bg-surface p-6 text-sm text-muted-foreground">
-    Belum ada peran terbuka. Tambahkan minimal satu peran dengan slot >= 1 agar proyek dapat dipublikasikan.
+    Belum ada peran yang dibuka. Tambahkan minimal satu peran (slot minimal 1) supaya rekrutmenmu siap dipublikasikan.
   </div>
   {% endfor %}
 </div>

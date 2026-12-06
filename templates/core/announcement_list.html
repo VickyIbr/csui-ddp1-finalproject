@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Pengumuman | CampuMatch{% endblock %}
+
+{% block content %}
+<section class="py-10 sm:py-14">
+  <div class="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
+    <header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div class="space-y-1">
+        <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Pengumuman
+        </h1>
+        <p class="text-sm text-muted-foreground">
+          Dapatkan info resmi lomba, agenda kolaborasi kampus, dan pembaruan CampuMatch terbaru.
+        </p>
+      </div>
+    </header>
+
+    {% if not announcements_enabled %}
+    <div role="status" class="rounded-2xl border border-warning/40 bg-primary-tint px-5 py-4 text-sm font-medium text-accent">
+      Mode pratinjau admin: halaman Pengumuman saat ini disembunyikan dari publik.
+    </div>
+    {% endif %}
+
+    {% if announcements %}
+    <div class="space-y-4">
+      {% for item in announcements %}
+      <article class="rounded-2xl border border-border bg-card p-6 shadow-subtle transition-colors hover:border-border-hover">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <time
+            datetime="{{ item.published_at|date:'c' }}"
+            class="font-mono text-xs font-medium text-muted-foreground"
+          >
+            {{ item.published_at|date:"d M Y" }}
+          </time>
+          {% if item.author %}
+          <span class="font-mono text-xs text-muted-foreground">
+            Oleh {{ item.author.get_full_name|default:item.author.username }}
+          </span>
+          {% endif %}
+        </div>
+        <h2 class="mt-2 font-heading text-xl font-semibold text-card-foreground">
+          <a
+            href="{% url 'core:announcement_detail' item.slug %}"
+            class="cursor-pointer hover:text-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {{ item.title }}
+          </a>
+        </h2>
+        {% if item.summary %}
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{{ item.summary }}</p>
+        {% else %}
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{{ item.content|truncatewords:32 }}</p>
+        {% endif %}
+        <div class="mt-4">
+          <a
+            href="{% url 'core:announcement_detail' item.slug %}"
+            class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-secondary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Baca pengumuman selengkapnya
+          </a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="rounded-2xl border border-border bg-surface p-8 text-center">
+      <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada pengumuman terbaru</h2>
+      <p class="mt-2 text-sm text-muted-foreground">
+        Saat ada info lomba atau pembaruan penting untukmu, kabarnya akan langsung tampil di sini.
+      </p>
+      <div class="mt-5 flex justify-center gap-3">
+        <a
+          href="{% url 'projects:list' %}"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+        >
+          Jelajahi Rekrutmen
+        </a>
+        <a
+          href="{% url 'core:landing' %}"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-5 text-sm font-semibold text-foreground hover:bg-surface"
+        >
+          Kembali ke Beranda
+        </a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

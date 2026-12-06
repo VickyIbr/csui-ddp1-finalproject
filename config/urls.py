@@ -18,14 +18,17 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.portfolio.views import public_profile_view
+from apps.talents.views import community_directory_view
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('apps.accounts.urls')),
     path('talents/', include('apps.talents.urls')),
-    path('projects/', include('apps.projects.urls')),
+    path('recruitments/', include('apps.projects.urls')),
     path('execution/', include('apps.execution.urls')),
     path('portfolio/', include('apps.portfolio.urls')),
-    path('@<slug:slug>/', public_profile_view, name='public_profile'),
+    path('manage/', include('apps.core.manage_urls')),
+    path('community/', community_directory_view, name='community'),
+    path('@<str:slug>/', public_profile_view, name='public_profile'),
     path('', include('apps.core.urls')),
 ]

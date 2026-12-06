@@ -7,13 +7,13 @@ from apps.accounts.models import UserProfile
 class UserProfileAdmin(admin.ModelAdmin):
     list_display = (
         'user',
+        'account_role',
         'display_name',
         'slug',
-        'npm',
-        'role',
-        'short_faculty',
+        'faculty',
         'study_program',
         'weekly_available_hours',
+        'is_portfolio_taken_down',
         's_rep',
         'review_count',
         'updated_at',
@@ -23,9 +23,8 @@ class UserProfileAdmin(admin.ModelAdmin):
         'user__email',
         'display_name',
         'slug',
-        'npm',
-        'nip',
-        'kd_org',
+        'faculty',
+        'study_program',
     )
-    list_filter = ('role', 'short_faculty', 'program_type')
-    raw_id_fields = ('user',)
+    list_filter = ('account_role', 'is_portfolio_taken_down', 'faculty')
+    raw_id_fields = ('user', 'portfolio_taken_down_by')

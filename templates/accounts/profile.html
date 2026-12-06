@@ -7,11 +7,11 @@
   <div class="mx-auto max-w-4xl space-y-8 px-4 sm:px-6 lg:px-8">
     <div class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="border-l-2 border-secondary pl-3 text-sm font-medium text-secondary-text">Identitas SSO UI</p>
+        <p class="border-l-2 border-secondary pl-3 text-sm font-medium text-secondary-text">Ringkasan Akun</p>
         <h1 class="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           {% if profile %}{{ profile.full_name }}{% else %}{{ request.user.get_full_name|default:request.user.username }}{% endif %}
         </h1>
-        <p class="mt-1 font-mono text-sm text-muted-foreground">@{{ request.user.username }}</p>
+        <p class="mt-1 font-mono text-sm text-muted-foreground">@{{ profile.slug|default:request.user.username }}</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
@@ -39,29 +39,12 @@
     </div>
 
     {% if profile %}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="rounded-2xl border border-border bg-surface p-5 shadow-subtle">
-        <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Ketersediaan Mingguan</p>
-        <p class="mt-2 font-mono text-2xl font-bold text-foreground">{{ profile.weekly_available_hours }} jam/minggu</p>
-        <p class="mt-1 text-sm text-muted-foreground">
-          {% if profile.busy_notes %}{{ profile.busy_notes }}{% else %}Belum ada catatan jadwal sibuk.{% endif %}
-        </p>
-      </div>
-      <div class="rounded-2xl border border-border bg-surface p-5 shadow-subtle">
-        <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Reputasi Kolaborasi (S_rep)</p>
-        <div class="mt-2 flex flex-wrap items-center gap-2">
-          <span class="font-mono text-2xl font-bold text-foreground">{{ profile.s_rep }}</span>
-          {% if profile.review_count == 0 %}
-          <span class="inline-flex rounded-full border border-primary/40 bg-primary-tint px-3 py-1 text-xs font-semibold text-accent">
-            Belum ada ulasan
-          </span>
-          {% else %}
-          <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-            {{ profile.review_count }} ulasan rekan tim
-          </span>
-          {% endif %}
-        </div>
-      </div>
+    <div class="rounded-2xl border border-border bg-surface p-5 shadow-subtle">
+      <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Ketersediaan Mingguan</p>
+      <p class="mt-2 font-mono text-2xl font-bold text-foreground">{{ profile.weekly_available_hours }} jam/minggu</p>
+      <p class="mt-1 text-sm text-muted-foreground">
+        {% if profile.availability_notes %}{{ profile.availability_notes }}{% else %}Belum ada catatan jam luang.{% endif %}
+      </p>
     </div>
     {% endif %}
 
@@ -74,8 +57,10 @@
 
       <dl class="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0">
         <div class="border-b border-border p-6 sm:border-r">
-          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Username SSO</dt>
-          <dd class="mt-1.5 text-base font-medium text-card-foreground">{{ request.user.username }}</dd>
+          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Username Portofolio</dt>
+          <dd class="mt-1.5 font-mono text-base font-medium text-card-foreground">
+            {% if profile and profile.slug %}/@{{ profile.slug }}/{% else %}-{% endif %}
+          </dd>
         </div>
 
         <div class="border-b border-border p-6">
@@ -83,52 +68,24 @@
           <dd class="mt-1.5 text-base font-medium text-card-foreground">{{ request.user.email|default:"-" }}</dd>
         </div>
 
-        <div class="border-b border-border p-6 sm:border-r">
-          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">NPM / NIP</dt>
-          <dd class="mt-1.5 font-mono text-base font-medium text-card-foreground">
-            {% if profile %}{{ profile.npm|default:profile.nip|default:"-" }}{% else %}-{% endif %}
-          </dd>
-        </div>
-
-        <div class="border-b border-border p-6">
-          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Peran</dt>
-          <dd class="mt-1.5 text-base font-medium text-card-foreground">
-            {% if profile and profile.role %}{{ profile.role }}{% else %}-{% endif %}
-          </dd>
-        </div>
-
         <div class="border-b border-border p-6 sm:border-b-0 sm:border-r">
           <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Fakultas</dt>
           <dd class="mt-1.5 text-base font-medium text-card-foreground">
-            {% if profile and profile.faculty %}
-              {{ profile.faculty }}{% if profile.short_faculty %} ({{ profile.short_faculty }}){% endif %}
-            {% else %}
-              -
-            {% endif %}
+            {% if profile and profile.faculty %}{{ profile.faculty }}{% else %}-{% endif %}
           </dd>
         </div>
 
         <div class="p-6">
-          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Program Studi &amp; Kode Org</dt>
+          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Program Studi</dt>
           <dd class="mt-1.5 text-base font-medium text-card-foreground">
-            {% if profile %}
-              {% if profile.study_program %}
-                {{ profile.study_program }}{% if profile.program_type %} | {{ profile.program_type }}{% endif %}
-              {% elif profile.kd_org %}
-                Kode {{ profile.kd_org }}
-              {% else %}
-                -
-              {% endif %}
-            {% else %}
-              -
-            {% endif %}
+            {% if profile and profile.study_program %}{{ profile.study_program }}{% else %}-{% endif %}
           </dd>
         </div>
       </dl>
     </div>
 
     <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5">
-      <p class="text-sm text-muted-foreground">Sesi aktif menggunakan autentikasi SSO UI.</p>
+      <p class="text-sm text-muted-foreground">Sesi akunmu sedang aktif.</p>
       <form method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
         <button

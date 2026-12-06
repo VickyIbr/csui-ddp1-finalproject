@@ -5,27 +5,28 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from django.utils.formats import localize
+from django.utils import timezone
 
 from apps.accounts.cas import CasUser
-from apps.accounts.org_mapper import map_org_code
+from apps.accounts.models import AccountRole, UserProfile
 from apps.accounts.services import sync_sso_user
+from apps.core.models import Announcement, SiteConfig
 from apps.execution.models import Milestone
 from apps.portfolio.models import PortfolioMode, PortfolioPage
-from apps.portfolio.sanitizer import PORTFOLIO_CSP
 from apps.projects.models import (
     Project,
     ProjectApplication,
-    ProjectCategory,
     ProjectRole,
     ProjectState,
 )
-from apps.talents.models import Skill, SkillCategory
+from apps.talents.models import Skill
 from config.settings import _env_bool, _env_list, _load_dotenv
 
 
@@ -100,91 +101,120 @@ class LandingPageTests(TestCase):
         self.assertIn('Roboto+Mono', html)
         self.assertIn('cm-dot-grid', html)
 
-    def test_landing_page_brand_sections_and_sso_controls(self):
+    def test_landing_page_brand_sections_and_v2_navigation(self):
         response = self.client.get(reverse('core:landing'))
         html = response.content.decode('utf-8')
 
         for expected in (
             'CampuMatch',
-            'Masuk SSO UI',
+            'Beranda',
+            'Rekrutmen',
+            'Komunitas',
+            '/recruitments/',
+            '/community/',
+            'Pengumuman',
             '/accounts/login/',
-            'data-scroll-target="fitur"',
-            'data-scroll-target="cara-kerja"',
             ':aria-expanded',
         ):
             self.assertIn(expected, html)
+        self.assertNotIn('data-scroll-target', html)
+        self.assertNotIn('href="#"', html)
+        self.assertNotIn('Masuk dengan SSO UI', html)
+        self.assertNotIn('Masuk SSO UI', html)
         self.assertNotIn('cm-text-shine', html)
         self.assertNotIn('href="#fitur"', html)
         self.assertNotIn('href="#cara-kerja"', html)
-        self.assertNotIn('/#fitur', html)
-        self.assertNotIn('/#cara-kerja', html)
-        self.assertNotIn('Universitas Indonesia', html)
-        self.assertNotIn('#kategori', html)
-        self.assertNotIn('Kategori Kolaborasi', html)
-        self.assertNotIn('0 Proyek Terbuka', html)
-        self.assertNotIn('authModalOpen', html)
-        self.assertNotIn('Milestone Berikutnya', html)
+        self.assertEqual(self.client.get('/people/').status_code, 404)
+        self.assertEqual(self.client.get('/projects/').status_code, 404)
 
-    def test_landing_page_shows_profile_and_logout_when_authenticated(self):
-        student = sync_sso_user(
+        # Disabling announcements removes Pengumuman from navbar
+        config = SiteConfig.get_solo()
+        config.announcements_enabled = False
+        config.save()
+        hidden_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
+        self.assertNotIn('/announcements/', hidden_html)
+
+    def test_landing_page_shows_role_dropdown_and_logout_when_authenticated(self):
+        campus_user = sync_sso_user(
             CasUser(
                 username='budi.santoso',
                 nama='Budi Santoso',
-                npm='2406123456',
-                role='mahasiswa',
-                kd_org='01.00.12.01',
-                org=map_org_code('01.00.12.01'),
-            )
-        )
-        dosen = sync_sso_user(
-            CasUser(
-                username='citra.dosen',
-                nama='Dr. Citra',
-                nip='198001012005011009',
-                role='dosen',
+                email='budi.santoso@ui.ac.id',
             )
         )
         User = get_user_model()
-        superuser = User.objects.create_superuser(username='admin.landing', email='admin@ui.ac.id', password='x')
+        admin_user = User.objects.create_user(username='citra.admin', email='citra@ui.ac.id', password='x', is_staff=True)
+        UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN, display_name='Citra Admin')
 
-        for account, expected_name in (
-            (student, 'Budi Santoso'),
-            (dosen, 'Dr. Citra'),
-            (superuser, 'admin.landing'),
-        ):
-            self.client.force_login(account)
-            res = self.client.get(reverse('core:landing'))
-            self.assertEqual(res.status_code, 200)
-            html = res.content.decode('utf-8')
-            self.assertIn('/accounts/profile/', html)
-            self.assertIn('/accounts/logout/', html)
-            self.assertIn(expected_name, html)
+        self.client.force_login(campus_user)
+        user_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
+        self.assertIn('Budi Santoso', user_html)
+        self.assertIn('/talents/edit/', user_html)
+        self.assertIn('/portfolio/edit/', user_html)
+        self.assertIn('/recruitments/my-recruitment/', user_html)
+        self.assertIn('/accounts/logout/', user_html)
+        self.assertNotIn('/@budi.santoso/', user_html)
+        # Incomplete profile shows reminder banner
+        self.assertIn('profil wajibmu', user_html)
+
+        self.client.force_login(admin_user)
+        admin_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
+        self.assertIn('Citra Admin', admin_html)
+        self.assertIn('/manage/', admin_html)
+        self.assertIn('/accounts/logout/', admin_html)
+        self.assertNotIn('/portfolio/edit/', admin_html)
 
     @override_settings(DEBUG=True, SSO_UI_DEV_LOGIN=True)
     def test_landing_page_respects_design_token_and_contrast_guards(self):
         landing_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
         callback_html = self.client.get(reverse('accounts:callback')).content.decode('utf-8')
         dev_html = self.client.get(reverse('accounts:dev_login')).content.decode('utf-8')
-
-        guard_user = sync_sso_user(
-            CasUser(
-                username='guard.contrast',
-                nama='Guard Contrast',
-                npm='2406000099',
-                role='mahasiswa',
-                kd_org='01.00.12.01',
-                org=map_org_code('01.00.12.01'),
-            )
-        )
-        self.client.force_login(guard_user)
-        profile_html = self.client.get(reverse('accounts:profile')).content.decode('utf-8')
+        login_html = self.client.get(reverse('accounts:login')).content.decode('utf-8')
 
         for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', 'text-[', 'blur-2xl'):
             self.assertNotIn(forbidden, landing_html)
 
         bad_hover_pair = re.compile(r'class="[^"]*\bbg-primary\b[^"]*\bhover:bg-secondary\b[^"]*"')
-        for html in (landing_html, profile_html, callback_html, dev_html):
+        for html in (landing_html, login_html, callback_html, dev_html):
             self.assertIsNone(bad_hover_pair.search(html))
+
+    def test_all_templates_respect_v2_antislop_guards(self):
+        templates_dir = settings.BASE_DIR / 'templates'
+        anda_re = re.compile(r'\bAnda\b')
+        for path in templates_dir.rglob('*.html'):
+            content = path.read_text(encoding='utf-8')
+            for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', '🚀', 'text-[', 'href="#"', '—', '(CRUD)', 'S_rep', '(nh3)'):
+                self.assertNotIn(forbidden, content, msg=f'Forbidden token {forbidden!r} in {path}')
+            self.assertIsNone(anda_re.search(content), msg=f'Found formal "Anda" in {path}')
+
+            if path.name not in {'login.html', 'dev_login.html'}:
+                self.assertNotIn('SSO UI', content, msg=f'Found SSO UI copy outside login in {path}')
+
+            lines = content.splitlines()
+            for idx, line in enumerate(lines):
+                if 'font-heading' in line:
+                    window = lines[max(0, idx - 4) : idx]
+                    for prev in window:
+                        self.assertNotIn(
+                            'font-mono',
+                            prev,
+                            msg=f'Found font-mono eyebrow directly above font-heading in {path}:{idx + 1}',
+                        )
+
+        for hidden_rep in (
+            templates_dir / 'portfolio' / 'public_profile.html',
+            templates_dir / 'talents' / 'partials' / 'community_results.html',
+            templates_dir / 'accounts' / 'profile.html',
+        ):
+            self.assertNotIn('Reputasi', hidden_rep.read_text(encoding='utf-8'))
+
+        login_tpl = (templates_dir / 'accounts' / 'login.html').read_text(encoding='utf-8')
+        for forbidden_login in (
+            'Admin Internal',
+            'Pilih jalur masuk sesuai peranmu di kampus.',
+            'Gunakan akun SSO UI milikmu',
+        ):
+            self.assertNotIn(forbidden_login, login_tpl)
 
 
 class LandingPageContextTests(TestCase):
@@ -193,11 +223,7 @@ class LandingPageContextTests(TestCase):
             CasUser(
                 username='secret.initiator',
                 nama='Secret Initiator',
-                npm='2406999888',
-                role='mahasiswa',
-                kd_org='01.00.12.01',
                 email='secret@ui.ac.id',
-                org=map_org_code('01.00.12.01'),
             )
         )
         Project.objects.create(
@@ -230,43 +256,32 @@ class LandingPageContextTests(TestCase):
             'secret.initiator',
             'Secret Initiator',
             'secret@ui.ac.id',
-            '2406999888',
             'Confidential Draft Idea',
         ):
             self.assertNotIn(private_value, html)
 
-    def test_landing_context_handles_student_dosen_and_superuser_without_profile(self):
-        student = sync_sso_user(
+    def test_landing_context_handles_regular_user_admin_and_superuser_without_profile(self):
+        regular = sync_sso_user(
             CasUser(
                 username='student.ui',
                 nama='Student UI',
-                npm='2406111222',
-                role='mahasiswa',
-                kd_org='01.00.12.01',
-                org=map_org_code('01.00.12.01'),
+                email='student.ui@ui.ac.id',
             )
         )
-        self.client.force_login(student)
+        self.client.force_login(regular)
         student_res = self.client.get(reverse('core:landing'))
         self.assertEqual(student_res.status_code, 200)
-        self.assertEqual(student_res.context['user_profile'], student.profile)
+        self.assertEqual(student_res.context['user_profile'], regular.profile)
         self.assertTrue(student_res.context['is_student_user'])
 
-        dosen = sync_sso_user(
-            CasUser(
-                username='dosen.ui',
-                nama='Dosen UI',
-                nip='198001012005011009',
-                role='dosen',
-            )
-        )
-        self.client.force_login(dosen)
-        dosen_res = self.client.get(reverse('core:landing'))
-        self.assertEqual(dosen_res.status_code, 200)
-        self.assertEqual(dosen_res.context['user_profile'], dosen.profile)
-        self.assertFalse(dosen_res.context['is_student_user'])
-
         User = get_user_model()
+        admin_u = User.objects.create_user(username='admin.landing2', email='adm2@ui.ac.id', password='x', is_staff=True)
+        UserProfile.objects.create(user=admin_u, account_role=AccountRole.ADMIN, display_name='Admin 2')
+        self.client.force_login(admin_u)
+        admin_prof_res = self.client.get(reverse('core:landing'))
+        self.assertEqual(admin_prof_res.status_code, 200)
+        self.assertFalse(admin_prof_res.context['is_student_user'])
+
         superuser = User.objects.create_superuser(username='admin.ui', email='admin@ui.ac.id', password='x')
         self.client.force_login(superuser)
         admin_res = self.client.get(reverse('core:landing'))
@@ -283,56 +298,76 @@ class CampuMatchEndToEndFlowTests(TestCase):
             CasUser(
                 username='e2e.init',
                 nama='Inisiator Fasilkom',
-                npm='2306900001',
-                role='mahasiswa',
-                kd_org='01.00.12.01',
-                org=map_org_code('01.00.12.01'),
+                email='e2e.init@ui.ac.id',
             )
         )
         contributor = sync_sso_user(
             CasUser(
                 username='e2e.feb',
                 nama='Kontributor FEB',
-                npm='2306900002',
-                role='mahasiswa',
-                kd_org='01.00.05.01',
-                org=map_org_code('01.00.05.01'),
+                email='e2e.feb@ui.ac.id',
             )
         )
 
-        # 2. Contributor claims slug, adds canonical skill, and sets 15h/week availability
+        # 1. Both complete mandatory profile (slug, faculty, study_program, hours)
+        self.client.force_login(initiator)
+        self.client.post(
+            reverse('talents:profile_edit'),
+            {
+                'slug': 'e2e.init',
+                'faculty': 'Fakultas Ilmu Komputer',
+                'study_program': 'Ilmu Komputer',
+                'weekly_available_hours': 15,
+                'avatar_style': 'notionists',
+            },
+        )
+
+        # 2. Contributor completes mandatory profile with custom username, adds curated Top Skill & PortfolioProject
         self.client.force_login(contributor)
         self.client.post(
             reverse('talents:profile_edit'),
             {
-                'slug': 'kontributor_feb',
-                'display_name': 'Kontributor FEB',
-                'headline': 'Analisis Bisnis & Strategi',
-                'bio': 'Fokus riset dan produk lintas fakultas.',
+                'slug': 'kontributor.feb',
+                'faculty': 'Fakultas Ekonomi & Bisnis',
+                'study_program': 'Manajemen',
+                'weekly_available_hours': 15,
+                'availability_notes': 'Banyak waktu di Selasa & Jumat',
+                'avatar_style': 'lorelei',
             },
         )
         self.client.post(
-            reverse('talents:availability_update'),
-            {'weekly_available_hours': 15, 'busy_notes': 'Kosong Selasa & Jumat'},
+            reverse('portfolio:identity_update'),
+            {
+                'headline': 'Analisis Bisnis & Strategi',
+                'bio': 'Fokus riset dan produk lintas fakultas.',
+                'linkedin': 'https://linkedin.com/in/kontributor-feb',
+            },
+        )
+        self.client.post(
+            reverse('portfolio:project_add'),
+            {
+                'title': 'Kajian Pasar UMKM Depok',
+                'role_title': 'Lead Analyst',
+                'timeframe': 'Jan - Mar 2026',
+                'description': 'Riset lapangan 40 pelaku UMKM.',
+            },
         )
         skill_res = self.client.post(
             reverse('talents:skill_add'),
             {
                 'skill_name': 'Python',
-                'category': SkillCategory.TECH,
-                'proficiency': 4,
             },
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(skill_res.status_code, 200)
 
-        # 3. Initiator creates charter, adds multi-slot role (6h/week), and publishes
+        # 3. Initiator creates charter with free-text category, adds role (6h/week), and publishes
         self.client.force_login(initiator)
         self.client.post(
             reverse('projects:create'),
             {
                 'title': 'Platform Riset E2E UI',
-                'category': ProjectCategory.PKM_RESEARCH,
+                'category': 'Riset Lintas Disiplin',
                 'problem_statement': 'Integrasi data riset lintas fakultas.',
                 'target_output': 'Laporan & Prototipe Web',
             },
@@ -347,7 +382,7 @@ class CampuMatchEndToEndFlowTests(TestCase):
                 'weight_skill': 50,
                 'weight_availability': 30,
                 'weight_reputation': 20,
-                'target_faculty_codes_input': 'FEB',
+                'target_faculty_codes_input': 'Fakultas Ekonomi & Bisnis',
             },
         )
         role = ProjectRole.objects.get(project=project)
@@ -372,9 +407,8 @@ class CampuMatchEndToEndFlowTests(TestCase):
         self.assertEqual(project.state, ProjectState.CLOSED_RECRUITMENT)
 
         self.client.force_login(contributor)
-        talent_during = self.client.get(reverse('talents:profile_edit'))
-        self.assertEqual(talent_during.context['committed_hours'], 6)
-        self.assertEqual(talent_during.context['remaining_hours'], 9)
+        contributor.profile.refresh_from_db()
+        self.assertEqual(contributor.profile.weekly_available_hours, 15)
 
         # 5. Execution: HTMX milestone create/toggle, open review, 360 double-blind reveal, mark finished
         ws_res = self.client.get(reverse('execution:workspace', args=[project.id]))
@@ -418,20 +452,23 @@ class CampuMatchEndToEndFlowTests(TestCase):
         self.client.post(reverse('execution:mark_finished', args=[project.id]))
 
         self.client.force_login(contributor)
-        talent_after = self.client.get(reverse('talents:profile_edit'))
-        self.assertEqual(talent_after.context['committed_hours'], 0)
-        self.assertEqual(talent_after.context['remaining_hours'], 15)
+        contributor.profile.refresh_from_db()
+        self.assertEqual(contributor.profile.weekly_available_hours, 15)
 
         editor_html = self.client.get(reverse('portfolio:editor')).content.decode('utf-8')
         self.client.logout()
 
-        # 6. Anonymous public /@slug/ renders verified badge, updated S_rep, and respects UI guards
-        pub_res = self.client.get(reverse('public_profile', args=['kontributor_feb']))
+        # 6. Anonymous public /community/ and /@kontributor.feb/ render manual + verified projects & updated S_rep
+        community_res = self.client.get(reverse('community'))
+        self.assertEqual(community_res.status_code, 200)
+        self.assertContains(community_res, '@kontributor.feb')
+
+        pub_res = self.client.get(reverse('public_profile', args=['kontributor.feb']))
         self.assertEqual(pub_res.status_code, 200)
         pub_html = pub_res.content.decode('utf-8')
+        self.assertIn('Kajian Pasar UMKM Depok', pub_html)
         self.assertIn('Platform Riset E2E UI', pub_html)
-        self.assertIn(localize(Decimal('4.67')), pub_html)
-        self.assertIn('1 ulasan', pub_html)
+        self.assertNotIn('Reputasi', pub_html)
 
         bad_hover_pair = re.compile(r'class="[^"]*\bbg-primary\b[^"]*\bhover:bg-secondary\b[^"]*"')
         for html in (ws_html, editor_html, pub_html):
@@ -456,10 +493,7 @@ class LogoIntegrationTests(TestCase):
             CasUser(
                 username='logo.user',
                 nama='Logo User',
-                npm='2406100001',
-                role='mahasiswa',
-                kd_org='01.00.12.01',
-                org=map_org_code('01.00.12.01'),
+                email='logo.user@ui.ac.id',
             )
         )
         user.profile.slug = 'logo_user'
@@ -477,7 +511,7 @@ class LogoIntegrationTests(TestCase):
             self.assertIn(expected_icon_link, res.content.decode('utf-8'))
 
         self.client.force_login(user)
-        profile_res = self.client.get(reverse('accounts:profile'))
+        profile_res = self.client.get(reverse('talents:profile_edit'))
         self.assertEqual(profile_res.status_code, 200)
         self.assertIn(expected_icon_link, profile_res.content.decode('utf-8'))
 
@@ -514,18 +548,22 @@ class LogoIntegrationTests(TestCase):
         css_path = settings.BASE_DIR / 'static' / 'css' / 'tailwind.css'
         self.assertTrue(css_path.is_file())
         css_text = css_path.read_text(encoding='utf-8')
-        for token in ('.cm-brand-trigger', '.cm-logo-stroke', 'cm-trace', 'prefers-reduced-motion'):
+        for token in (
+            '.cm-brand-trigger',
+            '.cm-logo-stroke',
+            'cm-trace',
+            '.cm-soft-gradient-panel',
+            '.cm-landing-dots',
+            'prefers-reduced-motion',
+        ):
             self.assertIn(token, css_text)
 
-    def test_raw_portfolio_csp_and_isolation_unchanged(self):
+    def test_raw_portfolio_route_soft_disabled_and_logo_absent(self):
         user = sync_sso_user(
             CasUser(
                 username='raw.logo',
                 nama='Raw Logo',
-                npm='2406100002',
-                role='mahasiswa',
-                kd_org='01.00.12.01',
-                org=map_org_code('01.00.12.01'),
+                email='raw.logo@ui.ac.id',
             )
         )
         user.profile.slug = 'raw_logo'
@@ -538,11 +576,28 @@ class LogoIntegrationTests(TestCase):
         )
 
         res = self.client.get(reverse('portfolio:raw', args=['raw_logo']))
+        self.assertEqual(res.status_code, 404)
+
+
+class AnnouncementDirectoryTests(TestCase):
+    def test_announcements_sorted_newest_first_and_consistent_header(self):
+        now = timezone.now()
+        Announcement.objects.create(
+            title='Pengumuman Lama',
+            content='Isi pengumuman lama.',
+            is_published=True,
+            published_at=now - timedelta(days=3),
+        )
+        Announcement.objects.create(
+            title='Pengumuman Terbaru',
+            content='Isi pengumuman terbaru.',
+            is_published=True,
+            published_at=now,
+        )
+        res = self.client.get(reverse('core:announcement_list'))
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res['Content-Security-Policy'], PORTFOLIO_CSP)
-        html = res.content.decode('utf-8')
-        self.assertNotIn('cm-nav-path', html)
-        self.assertNotIn('cm-footer-path', html)
-        self.assertNotIn('campumatch-logo.svg', html)
+        ordered_titles = [a.title for a in res.context['announcements']]
+        self.assertEqual(ordered_titles, ['Pengumuman Terbaru', 'Pengumuman Lama'])
+        self.assertIn('max-w-6xl', res.content.decode('utf-8'))
 
 

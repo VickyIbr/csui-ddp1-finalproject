@@ -5,6 +5,25 @@
 {% block content %}
 <section class="py-10 sm:py-14">
   <div class="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
+    {% if project.is_taken_down %}
+    <div role="alert" class="rounded-2xl border border-tertiary/30 bg-tertiary-tint px-5 py-4 text-sm font-medium text-tertiary-press">
+      Proyek ini sedang ditangguhkan oleh pengelola sehingga sementara tidak tampil di direktori publik.
+      {% if project.takedown_reason %}Alasan: {{ project.takedown_reason }}{% endif %}
+    </div>
+    {% endif %}
+
+    {% if is_regular_user and not profile_complete %}
+    <div role="status" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary-tint px-5 py-4 text-sm font-medium text-accent">
+      <span>Lengkapi profil wajibmu (Nama, Fakultas, Program Studi, dan Jam Luang) supaya kamu bisa melamar peran di proyek ini.</span>
+      <a
+        href="{% url 'talents:profile_edit' %}"
+        class="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-primary px-4 text-xs font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+      >
+        Lengkapi Profil
+      </a>
+    </div>
+    {% endif %}
+
     <div class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8">
       <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
         <div class="space-y-3">
@@ -23,7 +42,7 @@
             </span>
             {% endif %}
             <span class="inline-flex rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
-              {{ project.get_category_display }}
+              {{ project.category }}
             </span>
             {% if project.is_work_finished %}
             <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
@@ -48,6 +67,14 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
+          {% if not request.user.is_authenticated and project.state == 'OPEN_RECRUITMENT' %}
+          <a
+            href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}"
+            class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Masuk untuk Melamar
+          </a>
+          {% endif %}
           {% if project.state == 'CLOSED_RECRUITMENT' %}
             {% if is_initiator or is_member %}
             <a
@@ -64,7 +91,7 @@
               href="{% url 'projects:edit' project.id %}"
               class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              Edit Piagam
+              Edit Proyek
             </a>
 
             {% if project.state == 'DRAFT' %}
@@ -205,7 +232,7 @@
                   type="number"
                   min="0"
                   max="40"
-                  value="{{ role_form.min_hours_per_week.value|default:5 }}"
+                  value="{{ role_form.min_hours_per_week.value|default_if_none:5 }}"
                   class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
                 >
               </div>
@@ -292,7 +319,7 @@
                 </p>
                 <p class="text-xs text-muted-foreground">
                   {{ membership.role.title }}
-                  {% if membership.user.profile.short_faculty %}| {{ membership.user.profile.short_faculty }}{% endif %}
+                  {% if membership.user.profile.faculty %}| {{ membership.user.profile.faculty }}{% endif %}
                 </p>
               </div>
               <div class="flex items-center gap-2">
@@ -321,7 +348,7 @@
             {% endfor %}
           </ul>
           {% else %}
-          <p class="text-sm text-muted-foreground">Belum ada anggota mahasiswa yang diterima.</p>
+          <p class="text-sm text-muted-foreground">Belum ada anggota tim yang bergabung.</p>
           {% endif %}
         </section>
 
@@ -338,7 +365,7 @@
               <div>
                 <p class="text-sm font-semibold text-foreground">
                   {{ app.applicant.get_full_name|default:app.applicant.username }}
-                  {% if app.applicant.profile.short_faculty %}({{ app.applicant.profile.short_faculty }}){% endif %}
+                  {% if app.applicant.profile.faculty %}({{ app.applicant.profile.faculty }}){% endif %}
                 </p>
                 <p class="text-xs font-medium text-secondary-text">Melamar untuk {{ app.role.title }}</p>
                 {% if app.pitch %}

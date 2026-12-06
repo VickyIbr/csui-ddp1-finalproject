@@ -1,9 +1,6 @@
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.text import slugify
-
-from apps.talents.validators import validate_http_url
 
 
 class SkillCategory(models.TextChoices):
@@ -35,7 +32,14 @@ class Skill(models.Model):
         self.name = self.name.strip()
         self.normalized_name = self.name.lower()
         if not self.slug:
-            self.slug = slugify(self.name)[:90] or 'skill'
+            base_slug = slugify(self.name)[:90] or 'skill'
+            candidate = base_slug
+            suffix = 2
+            while Skill.objects.filter(slug=candidate).exclude(pk=self.pk).exists():
+                suffix_str = f'-{suffix}'
+                candidate = f'{base_slug[: max(1, 90 - len(suffix_str))]}{suffix_str}'
+                suffix += 1
+            self.slug = candidate
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -66,7 +70,7 @@ class SkillAlias(models.Model):
 
 
 class UserSkill(models.Model):
-    """Self-rated skill proficiency and optional proof link owned by a user."""
+    """Curated Key Skill attached to a user profile (top 3 positions act as Top Skills)."""
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -78,31 +82,23 @@ class UserSkill(models.Model):
         on_delete=models.CASCADE,
         related_name='user_skills',
     )
-    proficiency = models.PositiveSmallIntegerField(
-        default=3,
-        validators=[MinValueValidator(1), MaxValueValidator(5)],
-    )
-    proof_url = models.CharField(
-        max_length=300,
-        blank=True,
-        default='',
-        validators=[validate_http_url],
-    )
+    display_order = models.PositiveSmallIntegerField(default=0, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-proficiency', 'skill__name']
+        ordering = ['display_order', 'id']
         constraints = [
             models.UniqueConstraint(
                 fields=['user', 'skill'],
                 name='unique_user_skill',
             ),
-            models.CheckConstraint(
-                condition=models.Q(proficiency__gte=1, proficiency__lte=5),
-                name='user_skill_proficiency_1_to_5',
-            ),
         ]
 
+    @property
+    def is_top_skill(self) -> bool:
+        """Top 3 ordered skills automatically serve as featured Top Skills."""
+        return self.display_order < 3
+
     def __str__(self) -> str:
-        return f'{self.user.username}: {self.skill.name} ({self.proficiency}/5)'
+        return f'{self.user.username}: {self.skill.name} (#{self.display_order + 1})'

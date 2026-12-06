@@ -7,6 +7,7 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.accounts.decorators import user_role_required
 from apps.projects.matching import rank_candidates_for_role
 from apps.projects.models import (
     ProjectApplication,
@@ -24,6 +25,7 @@ from apps.projects.services import ProjectDomainError, ProjectPermissionError
 
 
 @login_required
+@user_role_required
 @require_POST
 def apply_to_role_view(request, role_id: int):
     """Submit a student application to an open ProjectRole."""
@@ -39,6 +41,7 @@ def apply_to_role_view(request, role_id: int):
 
 
 @login_required
+@user_role_required
 @require_POST
 def withdraw_application_view(request, app_id: int):
     """Withdraw a pending student application."""
@@ -54,6 +57,7 @@ def withdraw_application_view(request, app_id: int):
 
 
 @login_required
+@user_role_required
 @require_POST
 def decide_application_view(request, app_id: int):
     """Accept or decline a pending application as project initiator."""
@@ -77,6 +81,7 @@ def decide_application_view(request, app_id: int):
 
 
 @login_required
+@user_role_required
 @require_GET
 def role_matches_view(request, role_id: int):
     """Return ranked candidate matches for a ProjectRole as initiator."""
@@ -93,6 +98,7 @@ def role_matches_view(request, role_id: int):
 
 
 @login_required
+@user_role_required
 @require_POST
 def invite_to_role_view(request, role_id: int):
     """Send a push invitation from project initiator to an eligible student."""
@@ -115,6 +121,7 @@ def invite_to_role_view(request, role_id: int):
 
 
 @login_required
+@user_role_required
 @require_POST
 def respond_invitation_view(request, inv_id: int):
     """Accept or decline a project role invitation as the invited student."""
@@ -135,6 +142,7 @@ def respond_invitation_view(request, inv_id: int):
 
 
 @login_required
+@user_role_required
 @require_GET
 def my_recruitment_view(request):
     """Render the student's outgoing applications and incoming invitations."""

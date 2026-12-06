@@ -60,3 +60,25 @@ class PortfolioSanitizerTests(SimpleTestCase):
         self.assertIn('color: #1E3A5F;', cleaned)
         self.assertIn('href="https://github.com/tirta"', cleaned)
         self.assertIn('rel="noopener noreferrer nofollow"', cleaned)
+
+    def test_blocks_rawtext_style_entity_and_comment_breakout_and_malformed_urls(self):
+        payloads = (
+            '<style>&lt;/style&gt;&lt;script&gt;alert(1)&lt;/script&gt;</style>',
+            '<style>body{color:red}</st/**/yle><script>alert(1)</script></style>',
+            '<style>body{background:url("https://example.com/a\\"b;color:red")}</style>',
+        )
+        for payload in payloads:
+            cleaned = sanitize_portfolio_html(payload)
+            self.assertNotIn('<script', cleaned.lower())
+            self.assertNotIn('</style><script', cleaned.lower())
+            self.assertNotIn('a\\"b', cleaned)
+
+    def test_inline_style_attr_unescapes_obfuscated_javascript_url_and_keeps_valid_https(self):
+        dirty = (
+            '<div style="background:url(&#x6a;avascript:alert(1));color:#111">'
+            '<span style="background:url(https://cdn.example.com/bg.png)">Ok</span>'
+            '</div>'
+        )
+        cleaned = sanitize_portfolio_html(dirty)
+        self.assertNotIn('javascript:', cleaned.lower())
+        self.assertIn('url(&quot;https://cdn.example.com/bg.png&quot;)', cleaned)
