@@ -29,13 +29,15 @@
 </div>
 {% endif %}
 
+{{ prodi_map|json_script:"prodi-map-data" }}
+
 <form
   method="post"
   action="{% url 'talents:profile_edit' %}"
   class="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8"
   x-data='{
     faculty: "{{ profile_form.faculty.value|default:profile.faculty|escapejs }}",
-    prodiMap: {{ prodi_map_json|safe }},
+    prodiMap: JSON.parse(document.getElementById("prodi-map-data").textContent),
     avatarStyle: "{{ profile_form.avatar_style.value|default:profile.avatar_style|escapejs }}",
     avatarSeed: "{{ profile_form.avatar_seed.value|default:profile.avatar_seed|default:profile.slug|default:request.user.username|escapejs }}",
     avatarUrl() {
@@ -193,7 +195,7 @@
         min="0"
         max="40"
         required
-        value="{{ profile_form.weekly_available_hours.value|default:10 }}"
+        value="{{ profile_form.weekly_available_hours.value|default_if_none:10 }}"
         class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 font-mono text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
       >
       <p class="font-mono text-xs text-muted-foreground">

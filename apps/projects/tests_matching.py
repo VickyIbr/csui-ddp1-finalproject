@@ -165,3 +165,34 @@ class MatchingEngineTests(TestCase):
 
         self.assertEqual(rank_roles_for_candidate(self.dosen_profile), [])
         self.assertEqual(len(rank_roles_for_candidate(self.skilled_profile)), 1)
+
+    def test_taken_down_projects_do_not_deduct_committed_hours_and_inactive_users_excluded(self):
+        taken_down_proj = Project.objects.create(
+            initiator=self.initiator,
+            title='Proyek Takedown',
+            category=ProjectCategory.COMPETITION,
+            problem_statement='Masalah',
+            target_output='Output',
+            state=ProjectState.CLOSED_RECRUITMENT,
+            is_taken_down=True,
+        )
+        td_role = ProjectRole.objects.create(project=taken_down_proj, title='Dev', slots=1, min_hours_per_week=15)
+        ProjectMembership.objects.create(
+            project=taken_down_proj,
+            role=td_role,
+            user=self.avail_user,
+            committed_hours_per_week=15,
+            hours_committed=True,
+            is_active=True,
+        )
+
+        # Deactivate skilled_user so they must not appear in candidate ranking
+        self.skilled_user.is_active = False
+        self.skilled_user.save(update_fields=['is_active'])
+
+        open_role = ProjectRole.objects.create(project=self.project, title='Contributor', slots=1, min_hours_per_week=5)
+        ranked = rank_candidates_for_role(open_role)
+        ranked_map = {p.user_id: bd for p, bd in ranked}
+        self.assertNotIn(self.skilled_user.id, ranked_map)
+        self.assertIn(self.avail_user.id, ranked_map)
+        self.assertEqual(ranked_map[self.avail_user.id].remaining_hours, 20)

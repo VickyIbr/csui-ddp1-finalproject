@@ -155,6 +155,18 @@ class ProjectFSMServicesTests(TestCase):
         with self.assertRaises(ProjectDomainError):
             reopen_recruitment(self.project, self.initiator)
 
+    def test_reopen_recruitment_blocked_when_taken_down(self):
+        role = ProjectRole.objects.create(project=self.project, title='QA', slots=1, min_hours_per_week=4)
+        publish_project(self.project, self.initiator)
+        close_recruitment(self.project, self.initiator)
+
+        self.project.is_taken_down = True
+        self.project.takedown_reason = 'Pelanggaran'
+        self.project.save(update_fields=['is_taken_down', 'takedown_reason'])
+
+        with self.assertRaises(ProjectDomainError):
+            reopen_recruitment(self.project, self.initiator)
+
     def test_delete_project_guards(self):
         # DRAFT project can be deleted by initiator only
         with self.assertRaises(ProjectPermissionError):

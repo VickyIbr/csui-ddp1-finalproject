@@ -35,7 +35,14 @@ class Skill(models.Model):
         self.name = self.name.strip()
         self.normalized_name = self.name.lower()
         if not self.slug:
-            self.slug = slugify(self.name)[:90] or 'skill'
+            base_slug = slugify(self.name)[:90] or 'skill'
+            candidate = base_slug
+            suffix = 2
+            while Skill.objects.filter(slug=candidate).exclude(pk=self.pk).exists():
+                suffix_str = f'-{suffix}'
+                candidate = f'{base_slug[: max(1, 90 - len(suffix_str))]}{suffix_str}'
+                suffix += 1
+            self.slug = candidate
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:

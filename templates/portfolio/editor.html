@@ -340,7 +340,7 @@
     action="{% url 'portfolio:editor' %}"
     enctype="multipart/form-data"
     class="space-y-5"
-    x-data="{ selectedMode: '{{ form.mode.value|default:portfolio.mode }}' }"
+    x-data="{ selectedMode: '{{ form.mode.value|default:portfolio.mode|escapejs }}' }"
   >
     {% csrf_token %}
     {% if form.non_field_errors %}

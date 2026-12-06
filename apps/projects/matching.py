@@ -55,6 +55,7 @@ def _committed_hours_map(user_ids) -> dict[int, int]:
             is_active=True,
             hours_committed=True,
             project__is_work_finished=False,
+            project__is_taken_down=False,
         )
         .values('user_id')
         .annotate(total=Sum('committed_hours_per_week'))
@@ -153,7 +154,7 @@ def rank_candidates_for_role(
     )
     profiles = list(
         UserProfile.objects.select_related('user')
-        .filter(account_role=AccountRole.USER, is_portfolio_taken_down=False)
+        .filter(account_role=AccountRole.USER, is_portfolio_taken_down=False, user__is_active=True)
         .exclude(user_id__in=excluded_user_ids)
     )
     if not profiles:

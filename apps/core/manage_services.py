@@ -155,7 +155,7 @@ def create_admin_account(*, email: str, display_name: str, account_role: str, pa
         password=password,
         first_name=first_name[:150],
         last_name=last_name[:150],
-        is_staff=True,
+        is_staff=(account_role == AccountRole.SUPER_ADMIN),
         is_superuser=(account_role == AccountRole.SUPER_ADMIN),
     )
     UserProfile.objects.create(
@@ -197,7 +197,7 @@ def update_admin_account(target_user, *, display_name: str, account_role: str, i
     target_user.first_name = first_name[:150]
     target_user.last_name = last_name[:150]
     target_user.is_active = bool(is_active)
-    target_user.is_staff = True
+    target_user.is_staff = account_role == AccountRole.SUPER_ADMIN
     target_user.is_superuser = account_role == AccountRole.SUPER_ADMIN
     target_user.save(update_fields=['first_name', 'last_name', 'is_active', 'is_staff', 'is_superuser'])
 

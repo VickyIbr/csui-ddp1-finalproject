@@ -225,8 +225,19 @@ def dev_login_view(request):
             '</cas:authenticationSuccess>'
             '</cas:serviceResponse>'
         )
-        cas_user = parse_cas_response(xml_payload, '2.0')
-        user = sync_sso_user(cas_user)
+        try:
+            cas_user = parse_cas_response(xml_payload, '2.0')
+            user = sync_sso_user(cas_user)
+        except CasError as exc:
+            return render(
+                request,
+                'accounts/auth_error.html',
+                {
+                    'error_title': 'Autentikasi SSO UI Gagal',
+                    'error_message': str(exc),
+                },
+                status=401,
+            )
         if not user.is_active:
             return render(
                 request,

@@ -16,9 +16,10 @@ def _derive_slug_base(email_or_username: str) -> str:
     local_part = (email_or_username or '').strip().lower().split('@', 1)[0]
     cleaned = _INVALID_SLUG_CHARS_RE.sub('-', local_part)
     cleaned = re.sub(r'\.{2,}', '.', cleaned).strip('._-')
+    cleaned = cleaned[:30].strip('._-')
     if len(cleaned) < 3:
         cleaned = f'{cleaned or "user"}'.ljust(3, '0')
-    return cleaned[:30]
+    return cleaned
 
 
 def backfill_roles_and_slugs(apps, schema_editor):
@@ -45,10 +46,14 @@ def backfill_roles_and_slugs(apps, schema_editor):
                 while (
                     candidate in RESERVED_SLUGS
                     or not SLUG_RE.match(candidate)
+                    or candidate.startswith('.')
+                    or candidate.endswith('.')
+                    or '..' in candidate
                     or candidate in used_slugs
                 ):
                     suffix_str = str(suffix)
-                    candidate = f'{base[: 30 - len(suffix_str)]}{suffix_str}'.strip('._-')
+                    prefix = base[: max(0, 30 - len(suffix_str))].rstrip('._-')
+                    candidate = f'{prefix}{suffix_str}'.strip('._-')
                     if len(candidate) < 3:
                         candidate = f'user{suffix_str}'
                     suffix += 1

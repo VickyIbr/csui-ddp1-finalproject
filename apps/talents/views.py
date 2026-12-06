@@ -1,7 +1,5 @@
 """Views for mandatory profile editing, curated skill matrices, and public People directory."""
 
-import json
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -50,7 +48,7 @@ def _build_profile_context(
         'committed_hours': committed_hours,
         'remaining_hours': profile.effective_available_hours(committed_hours),
         'faculty_choices': get_ui_faculty_choices(),
-        'prodi_map_json': json.dumps(get_study_programs_by_faculty()),
+        'prodi_map': get_study_programs_by_faculty(),
         'all_prodi_choices': all_study_programs(),
         'dicebear_styles': DICEBEAR_CC0_STYLES,
     }

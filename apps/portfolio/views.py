@@ -66,6 +66,7 @@ def public_profile_view(request, slug: str):
         UserProfile.objects.select_related('user'),
         slug=slug.strip().lower(),
         account_role=AccountRole.USER,
+        user__is_active=True,
     )
     is_owner = bool(request.user.is_authenticated and request.user.id == profile.user_id)
     is_admin = _viewer_is_admin(request.user)
@@ -116,6 +117,7 @@ def portfolio_sandbox_raw_view(request, slug: str):
         UserProfile,
         slug=slug.strip().lower(),
         account_role=AccountRole.USER,
+        user__is_active=True,
     )
     if profile.is_portfolio_taken_down:
         raise Http404('Portofolio tidak tersedia.')
@@ -150,6 +152,7 @@ def portfolio_editor_view(request):
             request,
             'portfolio/editor.html',
             _editor_context(request.user, form=form, editing_project=editing_project),
+            status=400,
         )
 
     return render(

@@ -239,3 +239,16 @@ class TalentsViewsTests(TestCase):
                 self.assertNotIn(forbidden, html)
             self.assertIn('min-h-11', html)
             self.assertIn('cursor-pointer', html)
+
+    def test_zero_weekly_hours_preserved_and_prodi_map_uses_json_script(self):
+        profile = self.user.profile
+        profile.weekly_available_hours = 0
+        profile.save(update_fields=['weekly_available_hours'])
+        self.client.force_login(self.user)
+        res = self.client.get(reverse('talents:profile_edit'))
+        self.assertEqual(res.status_code, 200)
+        html = res.content.decode('utf-8')
+        self.assertIn('name="weekly_available_hours"', html)
+        self.assertIn('value="0"', html)
+        self.assertIn('id="prodi-map-data"', html)
+        self.assertNotIn('prodiMap: {', html)

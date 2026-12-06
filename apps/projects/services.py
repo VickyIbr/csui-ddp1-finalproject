@@ -107,6 +107,8 @@ def reopen_recruitment(project: Project, actor, note: str = '') -> Project:
     """Reopen a CLOSED_RECRUITMENT project if unfinished and >= 1 role has open slots."""
     project = Project.objects.select_for_update().get(pk=project.pk)
     _require_initiator(project, actor)
+    if project.is_taken_down:
+        raise ProjectDomainError('Proyek yang sedang ditakedown tidak dapat membuka rekrutmen.')
     if project.state != ProjectState.CLOSED_RECRUITMENT:
         raise ProjectDomainError('Rekrutmen hanya dapat dibuka kembali dari status ditutup.')
     if project.is_work_finished:

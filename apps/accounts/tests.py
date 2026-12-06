@@ -295,6 +295,73 @@ class SyncSSOUserTests(TestCase):
             sync_sso_user(CasUser(username='   ', nama='No User'))
         self.assertEqual(ctx.exception.code, 'INVALID_USER')
 
+    def test_sso_cannot_downgrade_admin_or_collide_email_or_mutate_inactive_user(self):
+        User = get_user_model()
+        admin = User.objects.create_user(
+            username='admin.ops',
+            email='admin.ops@ui.ac.id',
+            password='StrongPassword123!',
+            is_staff=True,
+        )
+        UserProfile.objects.create(
+            user=admin,
+            account_role=AccountRole.ADMIN,
+            display_name='Admin Ops',
+        )
+
+        # Matching username of an existing ADMIN must raise CasError without downgrading role
+        with self.assertRaises(CasError) as conflict_ctx:
+            sync_sso_user(CasUser(username='admin.ops', nama='Attacker', email='admin.ops@ui.ac.id'))
+        self.assertEqual(conflict_ctx.exception.code, 'ADMIN_ACCOUNT_CONFLICT')
+        admin.refresh_from_db()
+        admin.profile.refresh_from_db()
+        self.assertEqual(admin.profile.account_role, AccountRole.ADMIN)
+        self.assertTrue(admin.is_staff)
+
+        # Matching email of an existing ADMIN on another SSO username must not steal/collide email
+        other_sso = sync_sso_user(
+            CasUser(username='other.sso', nama='Other SSO', email='admin.ops@ui.ac.id')
+        )
+        self.assertNotEqual(other_sso.email.lower(), 'admin.ops@ui.ac.id')
+
+        # Pre-existing legacy email collision must not lock out internal admin email login
+        legacy_sso = User.objects.create_user(username='legacy.sso', email='admin.ops@ui.ac.id')
+        UserProfile.objects.create(user=legacy_sso, account_role=AccountRole.USER)
+        authed, err = authenticate_internal_admin(None, 'admin.ops@ui.ac.id', 'StrongPassword123!')
+        self.assertEqual(err, '')
+        self.assertEqual(authed.pk, admin.pk)
+
+        # Deactivated USER must not be mutated during CAS login
+        blocked = User.objects.create_user(
+            username='blocked.sso',
+            first_name='Blocked',
+            last_name='Original',
+            email='blocked.orig@ui.ac.id',
+            is_active=False,
+        )
+        blocked_profile = UserProfile.objects.create(
+            user=blocked,
+            account_role=AccountRole.USER,
+            display_name='Blocked Original',
+            slug='blocked.orig',
+        )
+        returned = sync_sso_user(
+            CasUser(username='blocked.sso', nama='New Name', email='new.blocked@ui.ac.id')
+        )
+        self.assertEqual(returned.pk, blocked.pk)
+        blocked.refresh_from_db()
+        blocked_profile.refresh_from_db()
+        self.assertEqual(blocked.first_name, 'Blocked')
+        self.assertEqual(blocked.email, 'blocked.orig@ui.ac.id')
+        self.assertEqual(blocked_profile.display_name, 'Blocked Original')
+
+    def test_generate_default_slug_strips_trailing_dot_on_30_char_boundary(self):
+        from apps.talents.validators import validate_public_slug
+
+        slug = generate_default_slug(('a' * 29) + '.bbb@ui.ac.id')
+        self.assertEqual(validate_public_slug(slug), slug)
+        self.assertFalse(slug.endswith('.'))
+
 
 class MultiAuthAndSSOViewsTests(TestCase):
     def test_login_choice_page_renders_sso_and_admin_form_without_signup(self):
@@ -451,6 +518,24 @@ class MultiAuthAndSSOViewsTests(TestCase):
         self.assertTrue(post_res.wsgi_request.user.is_authenticated)
         self.assertEqual(post_res.wsgi_request.user.profile.slug, 'budi.dev')
         self.assertEqual(post_res.wsgi_request.user.profile.faculty, '')
+
+    @override_settings(DEBUG=True, SSO_UI_DEV_LOGIN=True)
+    def test_dev_login_handles_admin_conflict_gracefully_with_401(self):
+        User = get_user_model()
+        admin = User.objects.create_user(
+            username='admin.dev',
+            email='admin.dev@ui.ac.id',
+            password='StrongPassword123!',
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=admin, account_role=AccountRole.ADMIN, display_name='Admin Dev')
+
+        res = self.client.post(
+            reverse('accounts:dev_login'),
+            {'username': 'admin.dev', 'nama': 'Attacker', 'email': 'admin.dev@ui.ac.id'},
+        )
+        self.assertEqual(res.status_code, 401)
+        self.assertIn('role="alert"', res.content.decode('utf-8'))
 
     @override_settings(DEBUG=True, SSO_UI_DEV_LOGIN=True)
     def test_accounts_templates_respect_anti_slop_guards(self):

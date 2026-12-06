@@ -76,7 +76,7 @@ class PortfolioViewsAndSecurityTests(TestCase):
             reverse('portfolio:editor'),
             {'mode': PortfolioMode.CUSTOM_HTML, 'raw_html': oversized},
         )
-        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.status_code, 400)
         self.assertFalse(res.context['form'].is_valid())
 
     def test_dot_slug_portfolio_identity_projects_crud_and_takedown(self):
@@ -156,3 +156,20 @@ class PortfolioViewsAndSecurityTests(TestCase):
         del_res = self.client.post(reverse('portfolio:project_delete', args=[item.id]))
         self.assertRedirects(del_res, reverse('portfolio:editor'))
         self.assertFalse(PortfolioProject.objects.filter(pk=item.id).exists())
+
+    def test_invalid_portfolio_editor_post_returns_400_and_escapes_selected_mode(self):
+        self.client.force_login(self.user)
+        payload = "' + alert(1) + '"
+        res = self.client.post(
+            reverse('portfolio:editor'),
+            {'mode': payload, 'raw_html': '<p>Ok</p>'},
+        )
+        self.assertEqual(res.status_code, 400)
+        html = res.content.decode('utf-8')
+        self.assertNotIn("selectedMode: '' + alert(1)", html)
+
+    def test_inactive_user_returns_404_on_public_profile_and_raw_view(self):
+        self.user.is_active = False
+        self.user.save(update_fields=['is_active'])
+        self.assertEqual(self.client.get(reverse('public_profile', args=['tirta'])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('portfolio:raw', args=['tirta'])).status_code, 404)

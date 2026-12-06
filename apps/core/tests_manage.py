@@ -25,7 +25,7 @@ class ManageDashboardRBACAndModerationTests(TestCase):
             username='admin.ops',
             email='admin.ops@ui.ac.id',
             password='StrongPassword123!',
-            is_staff=True,
+            is_staff=False,
         )
         UserProfile.objects.create(
             user=self.admin,
@@ -173,7 +173,34 @@ class ManageDashboardRBACAndModerationTests(TestCase):
         User = get_user_model()
         new_adm = User.objects.get(email='new.admin@ui.ac.id')
         self.assertEqual(new_adm.profile.account_role, AccountRole.ADMIN)
+        self.assertFalse(new_adm.is_staff)
+        self.assertFalse(new_adm.is_superuser)
         self.assertIsNone(new_adm.profile.slug)
+
+        # ADMIN must not access Django /admin/, while SUPER_ADMIN has is_staff=True and can access /admin/
+        self.client.force_login(new_adm)
+        self.assertEqual(self.client.get(reverse('manage:dashboard')).status_code, 200)
+        django_admin_res = self.client.get('/admin/')
+        self.assertEqual(django_admin_res.status_code, 302)
+        self.assertIn('/admin/login/', django_admin_res['Location'])
+
+        self.client.force_login(self.superadmin)
+        self.assertTrue(self.superadmin.is_staff)
+        self.assertEqual(self.client.get('/admin/').status_code, 200)
+
+        # Creating skills whose slugify collides ('C++' and 'C#') must succeed with unique slugs
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse('manage:catalog'),
+            {'action': 'add_skill', 'name': 'C++', 'category': SkillCategory.TECH},
+        )
+        self.client.post(
+            reverse('manage:catalog'),
+            {'action': 'add_skill', 'name': 'C#', 'category': SkillCategory.TECH},
+        )
+        self.assertEqual(Skill.objects.get(name='C++').slug, 'c')
+        self.assertEqual(Skill.objects.get(name='C#').slug, 'c-2')
+        self.client.force_login(self.superadmin)
 
         # Deactivating the sole active SUPER_ADMIN must be prevented
         self.client.post(
