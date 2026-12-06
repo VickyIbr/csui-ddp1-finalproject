@@ -1,0 +1,24 @@
+services:
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: campumatch-rustfs
+    restart: unless-stopped
+    # Note: container runs as non-root UID/GID 10001:10001.
+    # Named volume handles permissions automatically; if swapping to a host bind mount,
+    # ensure `chown -R 10001:10001 <host_dir>`.
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      - RUSTFS_ACCESS_KEY=${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      - RUSTFS_SECRET_KEY=${RUSTFS_SECRET_KEY:-rustfsadmin}
+      - RUSTFS_ADDRESS=0.0.0.0:9000
+      - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
+      - RUSTFS_CONSOLE_ENABLE=true
+      - RUSTFS_OBS_LOGGER_LEVEL=info
+    volumes:
+      - rustfs-data:/data
+
+volumes:
+  rustfs-data:
+    driver: local
