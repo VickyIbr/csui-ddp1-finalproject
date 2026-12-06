@@ -344,6 +344,17 @@ class ProjectViewsTests(TestCase):
         list_res = self.client.get(reverse('projects:list'), {'q': 'Ilmu Komputer'})
         self.assertContains(list_res, 'Platform Smart Kampus')
 
+        detail_res = self.client.get(reverse('projects:detail', args=[project.id]))
+        self.assertEqual(detail_res.status_code, 200)
+        for hidden_text in (
+            'Riwayat Status',
+            'DRAFT',
+            'OPEN_RECRUITMENT',
+            'Publikasi proyek ke direktori rekrutmen.',
+            'Kecocokanmu',
+        ):
+            self.assertNotContains(detail_res, hidden_text)
+
         # Non-owner cannot delete
         self.assertEqual(
             self.client.post(reverse('projects:delete', args=[project.id])).status_code,

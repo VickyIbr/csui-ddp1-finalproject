@@ -22,17 +22,6 @@
           </span>
         </div>
       </div>
-
-      {% if user_can_apply and my_match_scores %}
-        {% for rid, score in my_match_scores.items %}
-          {% if rid == role.id %}
-          <div class="rounded-xl border border-primary/40 bg-primary-tint px-3.5 py-2 text-right">
-            <p class="text-xs font-medium text-accent">Kecocokanmu</p>
-            <p class="font-mono text-lg font-bold text-foreground">{{ score.total_score }}%</p>
-          </div>
-          {% endif %}
-        {% endfor %}
-      {% endif %}
     </div>
 
     {% if role.target_faculty_codes %}

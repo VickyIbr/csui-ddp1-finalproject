@@ -13,7 +13,6 @@ from django.views.decorators.http import require_POST
 from apps.accounts.decorators import user_role_required
 from apps.accounts.models import UserProfile
 from apps.projects.forms import ProjectCharterForm, ProjectRoleForm
-from apps.projects.matching import score_candidate_for_role
 from apps.projects.models import (
     ApplicationStatus,
     CategoryRecommendation,
@@ -73,11 +72,6 @@ def _detail_context(project: Project, user, *, role_form=None, role_error: str =
         and not is_member
         and project.state == ProjectState.OPEN_RECRUITMENT
     )
-    my_match_scores = (
-        {role.id: score_candidate_for_role(profile, role) for role in roles}
-        if is_regular and not project.is_taken_down and not is_initiator and not is_member and project.state == ProjectState.OPEN_RECRUITMENT
-        else {}
-    )
     pending_applications = (
         list(
             ProjectApplication.objects.select_related('role', 'applicant', 'applicant__profile')
@@ -91,7 +85,6 @@ def _detail_context(project: Project, user, *, role_form=None, role_error: str =
         'roles': roles,
         'memberships': memberships,
         'pending_applications': pending_applications,
-        'audits': list(project.state_audits.select_related('actor').all()),
         'role_form': role_form or ProjectRoleForm(),
         'role_error': role_error,
         'is_initiator': is_initiator,
@@ -99,7 +92,6 @@ def _detail_context(project: Project, user, *, role_form=None, role_error: str =
         'is_regular_user': is_regular,
         'profile_complete': profile_complete,
         'user_can_apply': user_can_apply,
-        'my_match_scores': my_match_scores,
     }
 
 
