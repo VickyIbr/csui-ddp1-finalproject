@@ -2,6 +2,7 @@ import os
 import re
 import tempfile
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,13 +11,14 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.cas import CasUser
 from apps.accounts.models import AccountRole, UserProfile
-from apps.accounts.services import sync_sso_user
+from apps.accounts.services import authenticate_internal_admin, sync_sso_user
 from apps.core.models import Announcement, SiteConfig
 from apps.execution.models import Milestone
 from apps.portfolio.models import PortfolioMode, PortfolioPage
@@ -600,4 +602,51 @@ class AnnouncementDirectoryTests(TestCase):
         self.assertEqual(ordered_titles, ['Pengumuman Terbaru', 'Pengumuman Lama'])
         self.assertIn('max-w-6xl', res.content.decode('utf-8'))
 
+
+class SeedProductionCommandTests(TestCase):
+    def test_seed_production_is_idempotent_and_provisions_superadmin(self):
+        out_first = StringIO()
+        call_command(
+            'seed_production',
+            superadmin_email='super@example.com',
+            superadmin_password='ChangeMe123!',
+            stdout=out_first,
+        )
+        out_second = StringIO()
+        call_command(
+            'seed_production',
+            superadmin_email='super@example.com',
+            superadmin_password='ChangeMe123!',
+            stdout=out_second,
+        )
+
+        self.assertEqual(Skill.objects.count(), 32)
+        self.assertEqual(SiteConfig.objects.count(), 1)
+        self.assertTrue(SiteConfig.get_solo().announcements_enabled)
+        self.assertEqual(Announcement.objects.filter(slug='selamat-datang-di-campumatch').count(), 1)
+        self.assertNotIn('ChangeMe123!', out_first.getvalue())
+        self.assertNotIn('ChangeMe123!', out_second.getvalue())
+
+        User = get_user_model()
+        admin_user = User.objects.get(email='super@example.com')
+        self.assertTrue(admin_user.is_staff)
+        self.assertTrue(admin_user.is_superuser)
+        self.assertEqual(admin_user.profile.account_role, AccountRole.SUPER_ADMIN)
+        self.assertIsNone(admin_user.profile.slug)
+
+        authed_user, err = authenticate_internal_admin(None, 'super@example.com', 'ChangeMe123!')
+        self.assertEqual(err, '')
+        self.assertEqual(authed_user.pk, admin_user.pk)
+
+        self.client.force_login(admin_user)
+        manage_res = self.client.get(reverse('manage:dashboard'))
+        self.assertEqual(manage_res.status_code, 200)
+
+    def test_seed_production_rejects_partial_superadmin_credentials(self):
+        with self.assertRaises(CommandError):
+            call_command(
+                'seed_production',
+                superadmin_email='super@example.com',
+                stdout=StringIO(),
+            )
 
