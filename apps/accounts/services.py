@@ -96,6 +96,8 @@ def sync_sso_user(cas_user: CasUser):
     )
     profile.account_role = AccountRole.USER
     profile.display_name = full_name[:150]
+    if not profile.contact_email:
+        profile.contact_email = (resolved_email or user.email or fallback_email)[:254]
     if not profile.slug:
         slug_source = resolved_email or user.email or username
         profile.slug = generate_default_slug(slug_source, exclude_profile_id=profile.pk)

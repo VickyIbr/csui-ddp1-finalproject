@@ -36,8 +36,7 @@ class ProjectRoleAdmin(admin.ModelAdmin):
 
 @admin.register(ProjectRoleSkill)
 class ProjectRoleSkillAdmin(admin.ModelAdmin):
-    list_display = ('role', 'skill', 'requirement_type', 'min_proficiency')
-    list_filter = ('requirement_type',)
+    list_display = ('role', 'skill')
     raw_id_fields = ('role', 'skill')
 
 

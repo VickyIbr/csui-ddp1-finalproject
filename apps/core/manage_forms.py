@@ -60,11 +60,11 @@ class SkillCatalogForm(forms.ModelForm):
         value = ' '.join((self.cleaned_data.get('name') or '').strip().split())
         if not value:
             raise ValidationError('Nama keahlian tidak boleh kosong.')
-        qs = Skill.objects.filter(normalized_name=value.lower())
+        qs = Skill.objects.filter(normalized_name=value.lower(), is_verified=True)
         if self.instance and self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise ValidationError('Keahlian ini sudah terdaftar di katalog.')
+            raise ValidationError('Keahlian ini sudah terdaftar di katalog resmi.')
         return value[:80]
 
 

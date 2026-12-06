@@ -28,8 +28,17 @@ class MilestoneForm(forms.ModelForm):
 
 
 class PeerReviewForm(forms.Form):
-    """Score reliability, communication, and contribution from 1 to 5."""
+    """Subjective text peer evaluation (10 to 1000 chars)."""
 
-    reliability = forms.IntegerField(min_value=1, max_value=5, initial=5, label='Ketepatan Waktu')
-    communication = forms.IntegerField(min_value=1, max_value=5, initial=5, label='Komunikasi')
-    contribution = forms.IntegerField(min_value=1, max_value=5, initial=5, label='Kontribusi')
+    comment = forms.CharField(
+        min_length=10,
+        max_length=1000,
+        label='Ulasan Rekan Tim',
+        widget=forms.Textarea(attrs={'rows': 3}),
+    )
+
+    def clean_comment(self):
+        value = (self.cleaned_data.get('comment') or '').strip()
+        if len(value) < 10:
+            raise forms.ValidationError('Ulasan rekan minimal 10 karakter agar spesifik dan bermanfaat.')
+        return value[:1000]

@@ -15,7 +15,14 @@
         </h1>
       </div>
 
-      <div class="mt-6 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5" role="tablist" aria-label="Pilih metode masuk">
+      <div
+        role="note"
+        class="mt-4 rounded-2xl border border-primary/40 bg-primary-tint px-4 py-3 text-xs leading-relaxed font-medium text-accent sm:text-sm"
+      >
+        CampuMatch hanya dapat digunakan oleh Mahasiswa Universitas Indonesia yang memiliki akun SSO UI.
+      </div>
+
+      <div class="mt-5 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5" role="tablist" aria-label="Pilih metode masuk">
         <button
           type="button"
           role="tab"
@@ -34,7 +41,7 @@
           :class="tab === 'admin' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
           class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Email
+          Email (Organisasi)
         </button>
       </div>
 

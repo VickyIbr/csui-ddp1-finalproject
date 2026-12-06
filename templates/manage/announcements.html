@@ -1,32 +1,22 @@
 {% extends "manage/base_manage.html" %}
 
-{% block title %}Kelola Pengumuman | CampuMatch{% endblock %}
+{% block title %}Broadcast Notifikasi | CampuMatch{% endblock %}
 
 {% block manage_content %}
 <header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
   <div class="space-y-1">
     <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-      Kelola Pengumuman
+      Broadcast Notifikasi
     </h1>
     <p class="text-sm text-muted-foreground">
-      Buat pengumuman baru atau atur apakah menu Pengumuman tampil untuk mahasiswa.
+      Kirim pengumuman resmi yang masuk ke ikon lonceng notifikasi seluruh mahasiswa aktif.
     </p>
   </div>
-
-  <form method="post" action="{% url 'manage:announcements_toggle' %}">
-    {% csrf_token %}
-    <button
-      type="submit"
-      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-subtle transition-colors {% if site_config.announcements_enabled %}border border-border bg-card text-foreground hover:bg-surface{% else %}bg-primary text-on-primary hover:bg-primary-press{% endif %}"
-    >
-      {% if site_config.announcements_enabled %}Sembunyikan dari Navigasi{% else %}Tampilkan ke Publik{% endif %}
-    </button>
-  </form>
 </header>
 
 <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
   <h2 class="font-heading text-lg font-semibold text-card-foreground">
-    {% if editing_announcement %}Edit Pengumuman{% else %}Buat Pengumuman Baru{% endif %}
+    {% if editing_announcement %}Edit Broadcast{% else %}Buat Broadcast Notifikasi Baru{% endif %}
   </h2>
 
   <form method="post" action="{% url 'manage:announcements' %}" class="space-y-4">

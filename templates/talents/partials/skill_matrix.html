@@ -45,31 +45,56 @@
     {% csrf_token %}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <label for="{{ skill_form.skill_name.id_for_label }}" class="block cursor-pointer text-xs font-medium text-foreground">
-        Pilih Keahlian dari Katalog Resmi
+        Tambah Keahlian (Pilih Rekomendasi atau Ketik Sendiri)
       </label>
       <span class="rounded-full border border-border bg-card px-2.5 py-0.5 font-mono text-xs font-semibold text-secondary-text">
         {{ user_skills|length }}/{{ max_skills|default:10 }} Key Skills
       </span>
     </div>
 
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div class="flex-1">
+    <div
+      class="flex flex-col gap-3 sm:flex-row sm:items-center"
+      x-data="{
+        openRecs: false,
+        query: '{{ skill_form.skill_name.value|default:''|escapejs }}',
+        recommendations: [{% for skill in curated_skills %}'{{ skill.name|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
+        filteredRecs() {
+          const q = this.query.trim().toLowerCase();
+          if (!q) return this.recommendations.slice(0, 12);
+          return this.recommendations.filter((s) => s.toLowerCase().includes(q)).slice(0, 12);
+        }
+      }"
+      @click.outside="openRecs = false"
+    >
+      <div class="relative flex-1">
         <input
           id="{{ skill_form.skill_name.id_for_label }}"
           name="{{ skill_form.skill_name.html_name }}"
           type="text"
-          list="curated-skill-catalog"
-          value="{{ skill_form.skill_name.value|default:'' }}"
+          x-model="query"
+          @focus="openRecs = true"
+          @input="openRecs = true"
+          @keydown.escape="openRecs = false"
+          autocomplete="off"
           required
           {% if user_skills|length >= max_skills|default:10 %}disabled{% endif %}
-          placeholder="Cari keahlian resmi (mis. Python, Figma)"
+          placeholder="Cari rekomendasi atau ketik keahlianmu (mis. Python, Figma)"
           class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
         >
-        <datalist id="curated-skill-catalog">
-          {% for skill in curated_skills %}
-          <option value="{{ skill.name }}"></option>
-          {% endfor %}
-        </datalist>
+        <div
+          x-show="openRecs && filteredRecs().length > 0"
+          x-cloak
+          class="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-medium"
+        >
+          <template x-for="rec in filteredRecs()" :key="rec">
+            <button
+              type="button"
+              @click="query = rec; openRecs = false"
+              class="flex min-h-11 w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-surface"
+              x-text="rec"
+            ></button>
+          </template>
+        </div>
       </div>
 
       <button
@@ -96,11 +121,11 @@
     <li
       data-skill-id="{{ user_skill.id }}"
       draggable="true"
-      @dragstart="dragId = {{ user_skill.id }}"
+      @dragstart="dragId = '{{ user_skill.id }}'"
       @dragend="dragId = null; overId = null"
-      @dragover.prevent="overId = {{ user_skill.id }}"
-      @drop.prevent="reorderOnDrop({{ user_skill.id }})"
-      :class="overId === {{ user_skill.id }} ? 'ring-2 ring-secondary' : ''"
+      @dragover.prevent="overId = '{{ user_skill.id }}'"
+      @drop.prevent="reorderOnDrop('{{ user_skill.id }}')"
+      :class="overId === '{{ user_skill.id }}' ? 'ring-2 ring-secondary' : ''"
       class="flex cursor-grab flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 shadow-subtle transition-all active:cursor-grabbing {% if forloop.counter <= 3 %}border-primary/50 bg-primary-tint{% else %}border-border bg-card{% endif %}"
     >
       <div class="flex min-w-0 flex-1 items-center gap-3">
@@ -129,7 +154,7 @@
           type="button"
           {% if forloop.first %}disabled{% endif %}
           hx-post="{% url 'talents:skill_reorder' %}"
-          hx-vals='{"move_id": {{ user_skill.id }}, "direction": "up"}'
+          hx-vals='{"move_id": "{{ user_skill.id }}", "direction": "up"}'
           hx-target="#skill-matrix"
           hx-swap="outerHTML"
           aria-label="Naikkan urutan {{ user_skill.skill.name }}"
@@ -145,7 +170,7 @@
           type="button"
           {% if forloop.last %}disabled{% endif %}
           hx-post="{% url 'talents:skill_reorder' %}"
-          hx-vals='{"move_id": {{ user_skill.id }}, "direction": "down"}'
+          hx-vals='{"move_id": "{{ user_skill.id }}", "direction": "down"}'
           hx-target="#skill-matrix"
           hx-swap="outerHTML"
           aria-label="Turunkan urutan {{ user_skill.skill.name }}"
@@ -168,9 +193,16 @@
           <button
             type="submit"
             aria-label="Hapus keahlian {{ user_skill.skill.name }}"
-            class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-tertiary-press transition-colors hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            title="Hapus keahlian"
+            class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-tertiary-press transition-colors hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            Hapus
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h18" />
+              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <line x1="10" y1="11" x2="10" y2="17" />
+              <line x1="14" y1="11" x2="14" y2="17" />
+            </svg>
           </button>
         </form>
       </div>

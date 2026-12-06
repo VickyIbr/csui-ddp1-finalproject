@@ -1,10 +1,13 @@
 """Core CRUD, role management, public discovery, and FSM transition views for projects."""
 
+import uuid
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
@@ -20,8 +23,10 @@ from apps.projects.models import (
     ProjectApplication,
     ProjectMembership,
     ProjectRole,
+    ProjectRoleSkill,
     ProjectState,
 )
+from apps.talents.models import Skill
 from apps.projects.services import (
     ProjectDomainError,
     ProjectPermissionError,
@@ -87,7 +92,9 @@ def _detail_context(project: Project, user, *, role_form=None, role_error: str =
         'pending_applications': pending_applications,
         'role_form': role_form or ProjectRoleForm(),
         'role_error': role_error,
+        'curated_skills': list(Skill.objects.filter(is_verified=True)),
         'is_initiator': is_initiator,
+        'show_member_emails': is_initiator,
         'is_member': is_member,
         'is_regular_user': is_regular,
         'profile_complete': profile_complete,
@@ -109,8 +116,12 @@ def project_list_view(request):
             Q(initiator=request.user)
             | (~Q(state=ProjectState.DRAFT) & Q(is_taken_down=False))
         )
+        my_created_projects = list(
+            base_qs.filter(initiator=request.user).order_by('-created_at')
+        )
     else:
         projects = base_qs.filter(is_taken_down=False).exclude(state=ProjectState.DRAFT)
+        my_created_projects = []
 
     if search_query:
         projects = projects.filter(
@@ -132,6 +143,7 @@ def project_list_view(request):
 
     context = {
         'projects': page_obj.object_list,
+        'my_created_projects': my_created_projects,
         'page_obj': page_obj,
         'search_query': search_query,
         'states': [(val, label) for val, label in ProjectState.choices if val != ProjectState.DRAFT],
@@ -151,7 +163,7 @@ def project_create_view(request):
     if not profile.is_profile_complete:
         messages.warning(
             request,
-            'Lengkapi profil wajibmu (Nama, Fakultas, Program Studi, Jam Luang) supaya kamu bisa membuka rekrutmen.',
+            'Lengkapi profil wajibmu (Nama, Email Kontak, Fakultas, Program Studi, Jam Luang) supaya kamu bisa membuka rekrutmen.',
         )
         return redirect('talents:profile_edit')
 
@@ -176,7 +188,7 @@ def project_create_view(request):
     )
 
 
-def project_detail_view(request, pk: int):
+def project_detail_view(request, pk: uuid.UUID):
     """Display public project details, roles, team memberships, and initiator controls."""
     project = get_object_or_404(Project.objects.select_related('initiator', 'initiator__profile'), pk=pk)
     viewer_profile = _get_profile(request.user)
@@ -203,7 +215,7 @@ def project_detail_view(request, pk: int):
 
 @login_required
 @user_role_required
-def project_edit_view(request, pk: int):
+def project_edit_view(request, pk: uuid.UUID):
     """Edit project charter fields as project initiator."""
     project = get_object_or_404(Project, pk=pk)
     if project.initiator_id != request.user.id:
@@ -232,8 +244,8 @@ def project_edit_view(request, pk: int):
 @login_required
 @user_role_required
 @require_POST
-def role_add_view(request, pk: int):
-    """Add an open multi-slot role to a project as initiator."""
+def role_add_view(request, pk: uuid.UUID):
+    """Add an open multi-slot role with up to 3 Key Skills to a project as initiator."""
     project = get_object_or_404(Project, pk=pk)
     if project.initiator_id != request.user.id:
         return HttpResponseForbidden('Hanya inisiator yang dapat menambah peran.')
@@ -241,9 +253,12 @@ def role_add_view(request, pk: int):
     form = ProjectRoleForm(request.POST)
     role_error = ''
     if form.is_valid():
-        role = form.save(commit=False)
-        role.project = project
-        role.save()
+        with transaction.atomic():
+            role = form.save(commit=False)
+            role.project = project
+            role.save()
+            for skill in form.cleaned_data.get('skills_input', []):
+                ProjectRoleSkill.objects.get_or_create(role=role, skill=skill)
         if request.headers.get('HX-Request') != 'true':
             messages.success(request, 'Peran berhasil ditambahkan.')
             return redirect('projects:detail', pk=project.id)
@@ -251,7 +266,12 @@ def role_add_view(request, pk: int):
         role_error = '; '.join(msg for errors in form.errors.values() for msg in errors)
 
     if request.headers.get('HX-Request') == 'true':
-        ctx = _detail_context(project, request.user, role_form=form, role_error=role_error)
+        ctx = _detail_context(
+            project,
+            request.user,
+            role_form=ProjectRoleForm() if not role_error else form,
+            role_error=role_error,
+        )
         return render(request, 'projects/partials/role_list.html', ctx)
 
     messages.error(request, role_error or 'Data peran tidak valid.')
@@ -261,7 +281,7 @@ def role_add_view(request, pk: int):
 @login_required
 @user_role_required
 @require_POST
-def role_delete_view(request, pk: int, role_id: int):
+def role_delete_view(request, pk: uuid.UUID, role_id: uuid.UUID):
     """Remove a role that has no active memberships as initiator."""
     project = get_object_or_404(Project, pk=pk)
     if project.initiator_id != request.user.id:
@@ -288,7 +308,7 @@ def role_delete_view(request, pk: int, role_id: int):
 @login_required
 @user_role_required
 @require_POST
-def project_transition_view(request, pk: int):
+def project_transition_view(request, pk: uuid.UUID):
     """Execute guarded 3-state FSM transitions (publish, close, reopen)."""
     project = get_object_or_404(Project, pk=pk)
     if project.initiator_id != request.user.id:
@@ -319,7 +339,7 @@ def project_transition_view(request, pk: int):
 @login_required
 @user_role_required
 @require_POST
-def project_delete_view(request, pk: int):
+def project_delete_view(request, pk: uuid.UUID):
     """Delete a DRAFT project or an empty OPEN_RECRUITMENT project."""
     project = get_object_or_404(Project, pk=pk)
     try:
@@ -336,13 +356,17 @@ def project_delete_view(request, pk: int):
 @login_required
 @user_role_required
 @require_POST
-def leave_project_view(request, pk: int):
+def leave_project_view(request, pk: uuid.UUID):
     """Leave a project as active member, or remove a member as initiator."""
     project = get_object_or_404(Project, pk=pk)
     member_id = request.POST.get('member_id')
     if member_id:
+        try:
+            parsed_member_id = int(member_id)
+        except (TypeError, ValueError) as exc:
+            raise Http404('Anggota tidak ditemukan.') from exc
         User = get_user_model()
-        target_user = get_object_or_404(User, pk=member_id)
+        target_user = get_object_or_404(User, pk=parsed_member_id)
     else:
         target_user = request.user
 

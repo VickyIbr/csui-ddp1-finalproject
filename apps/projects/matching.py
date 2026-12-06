@@ -1,7 +1,6 @@
-"""Weighted skill, bandwidth, reputation, and cross-faculty diversity matching."""
+"""Key Skill overlap matching between student profiles and ProjectRoles (max 3 skills)."""
 
 from dataclasses import dataclass
-from decimal import Decimal
 
 from django.db.models import Count, Q
 
@@ -10,115 +9,52 @@ from apps.projects.models import (
     ProjectMembership,
     ProjectRole,
     ProjectState,
-    RoleRequirementType,
 )
 from apps.talents.models import UserSkill
-
-COLD_START_REP = Decimal('3.50')
 
 
 @dataclass(frozen=True)
 class MatchBreakdown:
-    """Deterministic compatibility breakdown between a student profile and a role."""
+    """Deterministic Key Skill compatibility breakdown between a student profile and a role."""
 
-    total_score: float
-    skill_score: float
-    availability_score: float
-    reputation_score: float
-    diversity_bonus: float
-    missing_must_have_skills: tuple[str, ...]
+    matched_skills: tuple[str, ...]
+    missing_skills: tuple[str, ...]
+    matched_count: int
+    total_required_skills: int
+    match_ratio: float
     available_hours: int
-    meets_all_must_haves: bool
-
-
-def _normalize_faculty(profile: UserProfile) -> str:
-    return (profile.faculty or '').strip().lower()
-
-
-def _team_faculties_for_project(project) -> set[str]:
-    team_user_ids = {project.initiator_id} | set(
-        ProjectMembership.objects.filter(project=project, is_active=True).values_list('user_id', flat=True)
-    )
-    faculties = set()
-    for profile in UserProfile.objects.filter(user_id__in=team_user_ids):
-        fac = _normalize_faculty(profile)
-        if fac:
-            faculties.add(fac)
-    return faculties
 
 
 def score_candidate_for_role(
     profile: UserProfile,
     role: ProjectRole,
     *,
-    user_skill_map: dict[int, int] | None = None,
-    team_faculties: set[str] | None = None,
+    user_skill_ids: set | None = None,
 ) -> MatchBreakdown:
-    """Compute weighted compatibility and missing must-haves for (profile, role)."""
-    if user_skill_map is None:
-        user_skill_map = dict(
-            UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', 'display_order')
+    """Compute Key Skill overlap between a student profile and a role (no weights/s_rep)."""
+    if user_skill_ids is None:
+        user_skill_ids = set(
+            UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', flat=True)
         )
-    if team_faculties is None:
-        team_faculties = _team_faculties_for_project(role.project)
 
     reqs = list(role.role_skills.select_related('skill').all())
-    missing_must_haves: list[str] = []
-    if not reqs:
-        skill_score = 100.0
-    else:
-        weighted_sum = 0.0
-        total_weight = 0.0
-        for req in reqs:
-            weight = 2.0 if req.requirement_type == RoleRequirementType.MUST_HAVE else 1.0
-            total_weight += weight
-            skill_rank = user_skill_map.get(req.skill_id)
-            if skill_rank is None:
-                fit = 0.0
-                if req.requirement_type == RoleRequirementType.MUST_HAVE:
-                    missing_must_haves.append(req.skill.name)
-            else:
-                fit = 1.0 if skill_rank < 3 else 0.70
-            weighted_sum += weight * fit
-        skill_score = (weighted_sum / total_weight) * 100.0 if total_weight else 100.0
-        if missing_must_haves:
-            skill_score *= 0.7
+    matched: list[str] = []
+    missing: list[str] = []
+    for req in reqs:
+        if req.skill_id in user_skill_ids:
+            matched.append(req.skill.name)
+        else:
+            missing.append(req.skill.name)
 
-    available_hours = profile.weekly_available_hours
-    if role.min_hours_per_week <= 0:
-        availability_score = 100.0
-    else:
-        availability_score = min(1.0, available_hours / role.min_hours_per_week) * 100.0
-
-    rep_value = COLD_START_REP if profile.review_count == 0 else profile.s_rep
-    reputation_score = (float(rep_value) / 5.0) * 100.0
-
-    candidate_fac = _normalize_faculty(profile)
-    target_codes = {str(code).strip().lower() for code in (role.target_faculty_codes or []) if str(code).strip()}
-
-    diversity_bonus = 0.0
-    if target_codes and candidate_fac in target_codes:
-        diversity_bonus += 3.0
-    if candidate_fac and candidate_fac not in team_faculties:
-        diversity_bonus += 2.0 if target_codes else 5.0
-    diversity_bonus = min(5.0, diversity_bonus)
-
-    weighted_base = (
-        skill_score * role.weight_skill
-        + availability_score * role.weight_availability
-        + reputation_score * role.weight_reputation
-    ) / 100.0
-    total_score = round(min(100.0, weighted_base + diversity_bonus), 1)
-
+    total = len(reqs)
+    ratio = round((len(matched) / total) * 100.0, 1) if total > 0 else 100.0
     return MatchBreakdown(
-        total_score=total_score,
-        skill_score=round(skill_score, 1),
-        availability_score=round(availability_score, 1),
-        reputation_score=round(reputation_score, 1),
-        diversity_bonus=round(diversity_bonus, 1),
-        missing_must_have_skills=tuple(missing_must_haves),
-        available_hours=available_hours,
-        meets_all_must_haves=len(missing_must_haves) == 0,
+        matched_skills=tuple(matched),
+        missing_skills=tuple(missing),
+        matched_count=len(matched),
+        total_required_skills=total,
+        match_ratio=ratio,
+        available_hours=profile.weekly_available_hours,
     )
 
 
@@ -126,7 +62,7 @@ def rank_candidates_for_role(
     role: ProjectRole,
     limit: int = 20,
 ) -> list[tuple[UserProfile, MatchBreakdown]]:
-    """Rank eligible campus USER candidates for an open ProjectRole."""
+    """Rank eligible campus USER candidates for an open ProjectRole by Key Skill overlap."""
     if role.project.is_taken_down:
         return []
     excluded_user_ids = {role.project.initiator_id} | set(
@@ -141,13 +77,9 @@ def rank_candidates_for_role(
         return []
 
     user_ids = [p.user_id for p in profiles]
-    skills_by_user: dict[int, dict[int, int]] = {}
-    for uid, sid, rank in UserSkill.objects.filter(user_id__in=user_ids).values_list(
-        'user_id', 'skill_id', 'display_order'
-    ):
-        skills_by_user.setdefault(uid, {})[sid] = rank
-
-    team_faculties = _team_faculties_for_project(role.project)
+    skills_by_user: dict[int, set] = {}
+    for uid, sid in UserSkill.objects.filter(user_id__in=user_ids).values_list('user_id', 'skill_id'):
+        skills_by_user.setdefault(uid, set()).add(sid)
 
     scored = [
         (
@@ -155,14 +87,13 @@ def rank_candidates_for_role(
             score_candidate_for_role(
                 profile,
                 role,
-                user_skill_map=skills_by_user.get(profile.user_id, {}),
-                team_faculties=team_faculties,
+                user_skill_ids=skills_by_user.get(profile.user_id, set()),
             ),
         )
         for profile in profiles
     ]
     scored.sort(
-        key=lambda item: (item[1].meets_all_must_haves, item[1].total_score, item[1].available_hours),
+        key=lambda item: (item[1].matched_count, item[1].match_ratio, item[1].available_hours),
         reverse=True,
     )
     return scored[:limit]
@@ -190,8 +121,8 @@ def rank_roles_for_candidate(
         .annotate(filled_count=Count('memberships', filter=Q(memberships__is_active=True)))
     )
 
-    user_skill_map = dict(
-        UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', 'display_order')
+    user_skill_ids = set(
+        UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', flat=True)
     )
 
     scored = []
@@ -201,9 +132,9 @@ def rank_roles_for_candidate(
         breakdown = score_candidate_for_role(
             profile,
             role,
-            user_skill_map=user_skill_map,
+            user_skill_ids=user_skill_ids,
         )
         scored.append((role, breakdown))
 
-    scored.sort(key=lambda item: (item[1].meets_all_must_haves, item[1].total_score), reverse=True)
+    scored.sort(key=lambda item: (item[1].matched_count, item[1].match_ratio), reverse=True)
     return scored[:limit]

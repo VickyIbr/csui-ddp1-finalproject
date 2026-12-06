@@ -12,10 +12,10 @@ class UserProfileAdmin(admin.ModelAdmin):
         'slug',
         'faculty',
         'study_program',
+        'contact_email',
+        'avatar_mode',
         'weekly_available_hours',
         'is_portfolio_taken_down',
-        's_rep',
-        'review_count',
         'updated_at',
     )
     search_fields = (

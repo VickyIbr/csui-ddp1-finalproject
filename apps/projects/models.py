@@ -1,9 +1,13 @@
+import uuid
+
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.utils.text import slugify
 
 from apps.talents.models import Skill
+
+MAX_ROLE_SKILLS = 3
 
 
 class ProjectState(models.TextChoices):
@@ -22,6 +26,7 @@ class ProjectCategory(models.TextChoices):
 class CategoryRecommendation(models.Model):
     """Admin-managed project category suggestions for recruitment autofill."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=60)
     normalized_name = models.CharField(max_length=60, unique=True)
     slug = models.SlugField(max_length=70, unique=True)
@@ -55,6 +60,7 @@ class CategoryRecommendation(models.Model):
 class Project(models.Model):
     """Cross-faculty collaboration project governed by a 3-state FSM."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     initiator = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -99,8 +105,9 @@ class Project(models.Model):
 
 
 class ProjectRole(models.Model):
-    """Multi-slot open role inside a Project with custom matching weights."""
+    """Multi-slot open role inside a Project matched by up to 3 Key Skills."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
         Project,
         on_delete=models.CASCADE,
@@ -115,48 +122,25 @@ class ProjectRole(models.Model):
         default=5,
         validators=[MaxValueValidator(40)],
     )
-    target_faculty_codes = models.JSONField(default=list, blank=True)
-    weight_skill = models.PositiveSmallIntegerField(
-        default=50,
-        validators=[MaxValueValidator(100)],
-    )
-    weight_availability = models.PositiveSmallIntegerField(
-        default=30,
-        validators=[MaxValueValidator(100)],
-    )
-    weight_reputation = models.PositiveSmallIntegerField(
-        default=20,
-        validators=[MaxValueValidator(100)],
-    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['id']
+        ordering = ['created_at']
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(slots__gte=1),
                 name='project_role_slots_gte_1',
             ),
-            models.CheckConstraint(
-                condition=models.Q(
-                    weight_skill=100 - models.F('weight_availability') - models.F('weight_reputation')
-                ),
-                name='project_role_weights_sum_100',
-            ),
         ]
 
     def __str__(self) -> str:
-        return f'{self.project.title} — {self.title} ({self.slots} slot)'
-
-
-class RoleRequirementType(models.TextChoices):
-    MUST_HAVE = 'MUST_HAVE', 'Wajib'
-    NICE_TO_HAVE = 'NICE_TO_HAVE', 'Nilai Tambah'
+        return f'{self.project.title} - {self.title} ({self.slots} slot)'
 
 
 class ProjectRoleSkill(models.Model):
-    """Canonical skill requirement attached to a ProjectRole."""
+    """Key Skill attached to a ProjectRole (up to MAX_ROLE_SKILLS per role)."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     role = models.ForeignKey(
         ProjectRole,
         on_delete=models.CASCADE,
@@ -167,15 +151,6 @@ class ProjectRoleSkill(models.Model):
         on_delete=models.PROTECT,
         related_name='project_role_skills',
     )
-    requirement_type = models.CharField(
-        max_length=16,
-        choices=RoleRequirementType.choices,
-        default=RoleRequirementType.MUST_HAVE,
-    )
-    min_proficiency = models.PositiveSmallIntegerField(
-        default=3,
-        validators=[MinValueValidator(1), MaxValueValidator(5)],
-    )
 
     class Meta:
         constraints = [
@@ -183,14 +158,10 @@ class ProjectRoleSkill(models.Model):
                 fields=['role', 'skill'],
                 name='unique_role_skill',
             ),
-            models.CheckConstraint(
-                condition=models.Q(min_proficiency__gte=1, min_proficiency__lte=5),
-                name='role_skill_min_proficiency_1_to_5',
-            ),
         ]
 
     def __str__(self) -> str:
-        return f'{self.role.title}: {self.skill.name} ({self.requirement_type})'
+        return f'{self.role.title}: {self.skill.name}'
 
 
 class ApplicationStatus(models.TextChoices):
@@ -203,6 +174,7 @@ class ApplicationStatus(models.TextChoices):
 class ProjectApplication(models.Model):
     """Pull recruitment application from a student talent to an open role."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     role = models.ForeignKey(
         ProjectRole,
         on_delete=models.CASCADE,
@@ -247,6 +219,7 @@ class InvitationStatus(models.TextChoices):
 class ProjectInvitation(models.Model):
     """Push recruitment invitation from a project initiator to a student talent."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     role = models.ForeignKey(
         ProjectRole,
         on_delete=models.CASCADE,
@@ -289,6 +262,7 @@ class ProjectInvitation(models.Model):
 class ProjectMembership(models.Model):
     """Accepted student team member assigned to a ProjectRole."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
         Project,
         on_delete=models.CASCADE,
@@ -325,6 +299,7 @@ class ProjectMembership(models.Model):
 class ProjectStateAudit(models.Model):
     """Append-only audit trail for every project FSM transition."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
         Project,
         on_delete=models.CASCADE,

@@ -15,7 +15,7 @@
             {{ profile.faculty|default:"UI" }}
           </span>
           <span class="rounded-full border border-secondary/20 bg-secondary-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-secondary-text">
-            Skor {{ breakdown.total_score }}%
+            {{ breakdown.matched_count }}/{{ breakdown.total_required_skills }} Key Skills cocok
           </span>
           {% if profile.slug %}
           <a
@@ -28,12 +28,12 @@
         </div>
 
         <p class="font-mono text-xs text-muted-foreground">
-          Skill {{ breakdown.skill_score }}% | Jam {{ breakdown.availability_score }}% ({{ breakdown.available_hours }}j/mgg) | Reputasi {{ breakdown.reputation_score }}%{% if breakdown.diversity_bonus %} | Bonus Lintas Fakultas +{{ breakdown.diversity_bonus }}{% endif %}
+          Info jam luang: {{ breakdown.available_hours }} jam/mgg{% if breakdown.matched_skills %} | Cocok: {{ breakdown.matched_skills|join:", " }}{% endif %}
         </p>
 
-        {% if breakdown.missing_must_have_skills %}
-        <p class="text-xs font-medium text-accent">
-          Skill wajib belum terpenuhi: {{ breakdown.missing_must_have_skills|join:", " }}
+        {% if breakdown.missing_skills %}
+        <p class="text-xs font-medium text-muted-foreground">
+          Belum dimiliki: {{ breakdown.missing_skills|join:", " }}
         </p>
         {% endif %}
       </div>

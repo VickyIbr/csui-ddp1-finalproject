@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import urllib.parse
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -162,10 +163,49 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-STORAGES = {
-    'default': {
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+S3_STORAGE_ENABLED = _env_bool('S3_STORAGE_ENABLED', default=False)
+S3_ENDPOINT_URL = os.getenv('S3_ENDPOINT_URL', 'http://127.0.0.1:9000').strip()
+S3_PUBLIC_URL = os.getenv('S3_PUBLIC_URL', '').strip().rstrip('/')
+S3_BUCKET_NAME = os.getenv('S3_BUCKET_NAME', 'campumatch-media').strip()
+S3_ACCESS_KEY_ID = os.getenv('S3_ACCESS_KEY_ID', '').strip()
+S3_SECRET_ACCESS_KEY = os.getenv('S3_SECRET_ACCESS_KEY', '').strip()
+S3_REGION_NAME = os.getenv('S3_REGION_NAME', 'us-east-1').strip()
+
+if S3_STORAGE_ENABLED:
+    _s3_options = {
+        'access_key': S3_ACCESS_KEY_ID,
+        'secret_key': S3_SECRET_ACCESS_KEY,
+        'bucket_name': S3_BUCKET_NAME,
+        'endpoint_url': S3_ENDPOINT_URL,
+        'region_name': S3_REGION_NAME,
+        'addressing_style': 'path',
+        'signature_version': 's3v4',
+        'default_acl': None,
+        'querystring_auth': False,
+        'file_overwrite': False,
+    }
+    if S3_PUBLIC_URL:
+        _parsed_pub = urllib.parse.urlsplit(S3_PUBLIC_URL)
+        _pub_path = _parsed_pub.path.strip('/')
+        if _parsed_pub.scheme and _parsed_pub.netloc:
+            _s3_options['url_protocol'] = f'{_parsed_pub.scheme}:'
+            _s3_options['custom_domain'] = (
+                f'{_parsed_pub.netloc}/{_pub_path}' if _pub_path else _parsed_pub.netloc
+            )
+    _default_storage = {
+        'BACKEND': 'storages.backends.s3.S3Storage',
+        'OPTIONS': _s3_options,
+    }
+else:
+    _default_storage = {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
-    },
+    }
+
+STORAGES = {
+    'default': _default_storage,
     'staticfiles': {
         'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
     },

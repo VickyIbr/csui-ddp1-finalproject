@@ -2,8 +2,11 @@
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.models import NotificationType
+from apps.core.notifications import notify_user
 from apps.projects.models import (
     ApplicationStatus,
     InvitationStatus,
@@ -25,7 +28,7 @@ def _require_eligible_user(user) -> None:
     if not profile.is_regular_user:
         raise ProjectPermissionError('Akun pengelola tidak dapat mengisi slot kontributor.')
     if not profile.is_profile_complete:
-        raise ProjectDomainError('Lengkapi profil wajib (Nama, Fakultas, Program Studi, Jam Luang) sebelum melamar atau menerima undangan.')
+        raise ProjectDomainError('Lengkapi profil wajib (Nama, Email Kontak, Fakultas, Program Studi, Jam Luang) sebelum melamar atau menerima undangan.')
 
 
 def _ensure_eligible_for_project(project: Project, user) -> None:
@@ -87,12 +90,21 @@ def apply_to_role(role: ProjectRole, applicant, pitch: str = '') -> ProjectAppli
     if has_pending:
         raise ProjectDomainError('Kamu masih memiliki lamaran aktif yang menunggu keputusan pada proyek ini.')
 
-    return ProjectApplication.objects.create(
+    application = ProjectApplication.objects.create(
         role=role,
         applicant=applicant,
         pitch=(pitch or '').strip()[:500],
         status=ApplicationStatus.PENDING,
     )
+    applicant_name = getattr(getattr(applicant, 'profile', None), 'full_name', '') or applicant.username
+    notify_user(
+        role.project.initiator,
+        NotificationType.APPLICATION_NEW,
+        f'Lamaran baru untuk {role.title}',
+        body=f'{applicant_name} melamar pada proyek "{role.project.title}".',
+        target_url=reverse('projects:detail', kwargs={'pk': role.project_id}),
+    )
+    return application
 
 
 @transaction.atomic
@@ -129,12 +141,26 @@ def decide_application(application: ProjectApplication, actor, accept: bool) -> 
         application.status = ApplicationStatus.DECLINED
         application.decided_at = now
         application.save(update_fields=['status', 'decided_at'])
+        notify_user(
+            application.applicant,
+            NotificationType.APPLICATION_DECIDED,
+            f'Lamaran pada "{project.title}" ditolak',
+            body=f'Lamaranmu untuk peran {application.role.title} belum dapat diterima.',
+            target_url=reverse('projects:detail', kwargs={'pk': project.id}),
+        )
         return None
 
     membership = _admit_member(application.role, application.applicant)
     application.status = ApplicationStatus.ACCEPTED
     application.decided_at = now
     application.save(update_fields=['status', 'decided_at'])
+    notify_user(
+        application.applicant,
+        NotificationType.APPLICATION_DECIDED,
+        f'Lamaran pada "{project.title}" diterima',
+        body=f'Selamat, kamu resmi bergabung sebagai {application.role.title}.',
+        target_url=reverse('projects:detail', kwargs={'pk': project.id}),
+    )
     return membership
 
 
@@ -156,20 +182,28 @@ def invite_to_role(role: ProjectRole, invitee, invited_by, message: str = '') ->
     if has_pending:
         raise ProjectDomainError('Kandidat ini masih memiliki undangan menunggu pada proyek ini.')
 
-    return ProjectInvitation.objects.create(
+    invitation = ProjectInvitation.objects.create(
         role=role,
         invitee=invitee,
         invited_by=invited_by,
         message=(message or '').strip()[:500],
         status=InvitationStatus.PENDING,
     )
+    notify_user(
+        invitee,
+        NotificationType.INVITATION_NEW,
+        f'Undangan bergabung ke "{role.project.title}"',
+        body=f'Kamu diundang mengisi peran {role.title}.',
+        target_url=reverse('projects:my_recruitment'),
+    )
+    return invitation
 
 
 @transaction.atomic
 def respond_to_invitation(invitation: ProjectInvitation, actor, accept: bool) -> ProjectMembership | None:
     """Accept or decline a pending role invitation as the invited student."""
     invitation = (
-        ProjectInvitation.objects.select_related('role__project', 'invitee')
+        ProjectInvitation.objects.select_related('role__project', 'invitee', 'invited_by')
         .select_for_update()
         .get(pk=invitation.pk)
     )
@@ -178,15 +212,30 @@ def respond_to_invitation(invitation: ProjectInvitation, actor, accept: bool) ->
     if invitation.status != InvitationStatus.PENDING:
         raise ProjectDomainError('Undangan ini sudah direspons sebelumnya.')
 
+    invitee_name = getattr(getattr(invitation.invitee, 'profile', None), 'full_name', '') or invitation.invitee.username
     now = timezone.now()
     if not accept:
         invitation.status = InvitationStatus.DECLINED
         invitation.responded_at = now
         invitation.save(update_fields=['status', 'responded_at'])
+        notify_user(
+            invitation.invited_by,
+            NotificationType.INVITATION_RESPONDED,
+            f'Undangan untuk {invitation.role.title} ditolak',
+            body=f'{invitee_name} menolak undangan pada "{invitation.role.project.title}".',
+            target_url=reverse('projects:detail', kwargs={'pk': invitation.role.project_id}),
+        )
         return None
 
     membership = _admit_member(invitation.role, invitation.invitee)
     invitation.status = InvitationStatus.ACCEPTED
     invitation.responded_at = now
     invitation.save(update_fields=['status', 'responded_at'])
+    notify_user(
+        invitation.invited_by,
+        NotificationType.INVITATION_RESPONDED,
+        f'Undangan untuk {invitation.role.title} diterima',
+        body=f'{invitee_name} menerima undangan dan bergabung di "{invitation.role.project.title}".',
+        target_url=reverse('projects:detail', kwargs={'pk': invitation.role.project_id}),
+    )
     return membership

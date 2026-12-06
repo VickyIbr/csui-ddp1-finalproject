@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
@@ -12,8 +14,9 @@ class SkillCategory(models.TextChoices):
 
 
 class Skill(models.Model):
-    """Canonical skill entry used for profile matrices and weighted project matching."""
+    """Canonical skill entry used for profile matrices and project role matching."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=80)
     normalized_name = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=90, unique=True)
@@ -49,6 +52,7 @@ class Skill(models.Model):
 class SkillAlias(models.Model):
     """Alternate spelling or synonym mapped to a canonical Skill."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     alias_name = models.CharField(max_length=80)
     normalized_key = models.CharField(max_length=80, unique=True)
     skill = models.ForeignKey(
@@ -72,6 +76,7 @@ class SkillAlias(models.Model):
 class UserSkill(models.Model):
     """Curated Key Skill attached to a user profile (top 3 positions act as Top Skills)."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -87,7 +92,7 @@ class UserSkill(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['display_order', 'id']
+        ordering = ['display_order', 'created_at']
         constraints = [
             models.UniqueConstraint(
                 fields=['user', 'skill'],

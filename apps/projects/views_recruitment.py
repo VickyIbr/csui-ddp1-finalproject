@@ -1,9 +1,11 @@
 """Views for pull/push recruitment and ranked candidate matching."""
 
+import uuid
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
@@ -27,7 +29,7 @@ from apps.projects.services import ProjectDomainError, ProjectPermissionError
 @login_required
 @user_role_required
 @require_POST
-def apply_to_role_view(request, role_id: int):
+def apply_to_role_view(request, role_id: uuid.UUID):
     """Submit a student application to an open ProjectRole."""
     role = get_object_or_404(ProjectRole.objects.select_related('project'), pk=role_id)
     try:
@@ -43,7 +45,7 @@ def apply_to_role_view(request, role_id: int):
 @login_required
 @user_role_required
 @require_POST
-def withdraw_application_view(request, app_id: int):
+def withdraw_application_view(request, app_id: uuid.UUID):
     """Withdraw a pending student application."""
     application = get_object_or_404(ProjectApplication, pk=app_id)
     try:
@@ -59,7 +61,7 @@ def withdraw_application_view(request, app_id: int):
 @login_required
 @user_role_required
 @require_POST
-def decide_application_view(request, app_id: int):
+def decide_application_view(request, app_id: uuid.UUID):
     """Accept or decline a pending application as project initiator."""
     application = get_object_or_404(
         ProjectApplication.objects.select_related('role__project'),
@@ -83,7 +85,7 @@ def decide_application_view(request, app_id: int):
 @login_required
 @user_role_required
 @require_GET
-def role_matches_view(request, role_id: int):
+def role_matches_view(request, role_id: uuid.UUID):
     """Return ranked candidate matches for a ProjectRole as initiator."""
     role = get_object_or_404(ProjectRole.objects.select_related('project'), pk=role_id)
     if role.project.initiator_id != request.user.id:
@@ -100,11 +102,15 @@ def role_matches_view(request, role_id: int):
 @login_required
 @user_role_required
 @require_POST
-def invite_to_role_view(request, role_id: int):
+def invite_to_role_view(request, role_id: uuid.UUID):
     """Send a push invitation from project initiator to an eligible student."""
     role = get_object_or_404(ProjectRole.objects.select_related('project'), pk=role_id)
+    try:
+        invitee_id = int(request.POST.get('invitee_id') or '')
+    except (TypeError, ValueError) as exc:
+        raise Http404('Pengguna tidak ditemukan.') from exc
     User = get_user_model()
-    invitee = get_object_or_404(User, pk=request.POST.get('invitee_id'))
+    invitee = get_object_or_404(User, pk=invitee_id)
     try:
         invite_to_role(
             role,
@@ -123,7 +129,7 @@ def invite_to_role_view(request, role_id: int):
 @login_required
 @user_role_required
 @require_POST
-def respond_invitation_view(request, inv_id: int):
+def respond_invitation_view(request, inv_id: uuid.UUID):
     """Accept or decline a project role invitation as the invited student."""
     invitation = get_object_or_404(ProjectInvitation, pk=inv_id)
     decision = request.POST.get('decision', '').strip().lower()

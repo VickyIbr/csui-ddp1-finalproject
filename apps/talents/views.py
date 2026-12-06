@@ -3,6 +3,7 @@
 import random
 import secrets
 import urllib.parse
+import uuid
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -15,12 +16,13 @@ from django.utils.html import format_html_join
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.decorators import user_role_required
-from apps.accounts.models import AccountRole, UserProfile
+from apps.accounts.models import AccountRole, AvatarMode, UserProfile
 from apps.accounts.org_mapper import (
     all_study_programs,
     get_study_programs_by_faculty,
     get_ui_faculty_choices,
 )
+from apps.core.storage import delete_storage_file_safely
 from apps.talents.forms import AvailabilityForm, MandatoryProfileForm, UserSkillForm
 from apps.talents.models import Skill, UserSkill
 from apps.talents.services import (
@@ -34,6 +36,7 @@ from apps.talents.validators import (
     AVATAR_PICKER_STYLES,
     DICEBEAR_CC0_STYLES,
     build_avatar_presets,
+    build_grouped_avatar_presets,
     validate_public_slug,
 )
 
@@ -53,12 +56,13 @@ def _build_profile_context(
         'availability_form': availability_form or AvailabilityForm(instance=profile),
         'skill_form': skill_form or UserSkillForm(),
         'user_skills': UserSkill.objects.select_related('skill').filter(user=user),
-        'curated_skills': list(Skill.objects.all()),
+        'curated_skills': list(Skill.objects.filter(is_verified=True)),
         'faculty_choices': get_ui_faculty_choices(),
         'prodi_map': get_study_programs_by_faculty(),
         'all_prodi_choices': all_study_programs(),
         'dicebear_styles': DICEBEAR_CC0_STYLES,
         'avatar_presets': build_avatar_presets(seed_basis),
+        'avatar_groups': build_grouped_avatar_presets(seed_basis),
         'avatar_picker_styles': list(AVATAR_PICKER_STYLES),
     }
 
@@ -69,9 +73,18 @@ def profile_edit_view(request):
     """Render and save the authenticated user's mandatory profile and avatar."""
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
     if request.method == 'POST':
-        form = MandatoryProfileForm(request.POST, instance=profile)
+        old_avatar_field = profile.avatar_image if profile.avatar_image else None
+        old_avatar_name = profile.avatar_image.name if profile.avatar_image else ''
+        form = MandatoryProfileForm(request.POST, request.FILES, instance=profile)
         if form.is_valid():
-            form.save()
+            saved = form.save(commit=False)
+            new_upload = 'avatar_image' in request.FILES
+            if saved.avatar_mode == AvatarMode.ILLUSTRATION:
+                saved.avatar_image = None
+            saved.save()
+            if old_avatar_name and (saved.avatar_mode == AvatarMode.ILLUSTRATION or new_upload):
+                if old_avatar_field and old_avatar_name != (saved.avatar_image.name if saved.avatar_image else ''):
+                    delete_storage_file_safely(old_avatar_field)
             messages.success(request, 'Profil wajib berhasil disimpan.')
             return redirect('talents:profile_edit')
         return render(
@@ -178,9 +191,9 @@ def skill_autocomplete_view(request):
 def _skill_matrix_context(user, *, skill_form=None, skill_error: str = ''):
     return {
         'user_skills': list(
-            UserSkill.objects.select_related('skill').filter(user=user).order_by('display_order', 'id')
+            UserSkill.objects.select_related('skill').filter(user=user).order_by('display_order', 'created_at')
         ),
-        'curated_skills': list(Skill.objects.all()),
+        'curated_skills': list(Skill.objects.filter(is_verified=True)),
         'skill_form': skill_form or UserSkillForm(),
         'skill_error': skill_error,
         'max_skills': MAX_USER_SKILLS,
@@ -191,7 +204,7 @@ def _skill_matrix_context(user, *, skill_form=None, skill_error: str = ''):
 @user_role_required
 @require_POST
 def skill_add_view(request):
-    """Add an admin-curated Key Skill to the current user's sortable skills list."""
+    """Add a Key Skill (recommended or custom) to the current user's sortable skills list."""
     form = UserSkillForm(request.POST)
     skill_error = ''
     if form.is_valid():
@@ -224,7 +237,7 @@ def skill_add_view(request):
 @user_role_required
 @require_POST
 def skill_reorder_view(request):
-    """Persist Key Skills order via drag-and-drop ID list or Naik/Turun direction."""
+    """Persist Key Skills order via drag-and-drop UUID list or Naik/Turun direction."""
     skill_error = ''
     raw_list = request.POST.getlist('skill_ids')
     if not raw_list and request.POST.get('ordered_ids'):
@@ -232,15 +245,15 @@ def skill_reorder_view(request):
 
     try:
         if raw_list:
-            ordered_ids = [int(item) for item in raw_list]
+            ordered_ids = [uuid.UUID(str(item).strip()) for item in raw_list]
         else:
-            move_id = int(request.POST.get('move_id', ''))
+            move_id = uuid.UUID(str(request.POST.get('move_id', '')).strip())
             direction = request.POST.get('direction', '').strip().lower()
             if direction not in {'up', 'down'}:
                 raise ValueError('Arah urutan tidak valid.')
             ordered_ids = list(
                 UserSkill.objects.filter(user=request.user)
-                .order_by('display_order', 'id')
+                .order_by('display_order', 'created_at')
                 .values_list('id', flat=True)
             )
             if move_id not in ordered_ids:
@@ -272,7 +285,7 @@ def skill_reorder_view(request):
 @login_required
 @user_role_required
 @require_POST
-def skill_delete_view(request, pk: int):
+def skill_delete_view(request, pk: uuid.UUID):
     """Delete an owned UserSkill or raise Http404."""
     if not remove_user_skill(request.user, pk):
         raise Http404('Keahlian tidak ditemukan.')
@@ -330,7 +343,7 @@ def community_directory_view(request):
         .prefetch_related(
             Prefetch(
                 'user__skills',
-                queryset=UserSkill.objects.select_related('skill').order_by('display_order', 'id'),
+                queryset=UserSkill.objects.select_related('skill').order_by('display_order', 'created_at'),
                 to_attr='prefetched_skills',
             )
         )

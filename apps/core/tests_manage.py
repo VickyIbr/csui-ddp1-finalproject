@@ -3,7 +3,14 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import AccountRole, UserProfile
-from apps.core.models import Announcement, ModerationAudit, ModerationTargetType, SiteConfig
+from apps.core.models import (
+    Announcement,
+    ModerationAudit,
+    ModerationTargetType,
+    Notification,
+    NotificationType,
+    SiteConfig,
+)
 from apps.projects.models import CategoryRecommendation, Project, ProjectState
 from apps.talents.models import Skill, SkillCategory
 
@@ -88,6 +95,13 @@ class ManageDashboardRBACAndModerationTests(TestCase):
         )
         self.assertRedirects(create_res, reverse('manage:announcements'))
         ann = Announcement.objects.get(title='Pendaftaran Gemastik Dibuka')
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.user,
+                notification_type=NotificationType.BROADCAST,
+                title='Pendaftaran Gemastik Dibuka',
+            ).exists()
+        )
 
         # Public sees announcement when enabled
         self.client.logout()
@@ -135,6 +149,13 @@ class ManageDashboardRBACAndModerationTests(TestCase):
 
         self.assertEqual(ModerationAudit.objects.filter(target_type=ModerationTargetType.PROJECT).count(), 1)
         self.assertEqual(ModerationAudit.objects.filter(target_type=ModerationTargetType.PORTFOLIO).count(), 1)
+        self.assertGreaterEqual(
+            Notification.objects.filter(
+                recipient=self.user,
+                notification_type=NotificationType.MODERATION,
+            ).count(),
+            2,
+        )
 
         # Restore both
         self.client.post(reverse('manage:project_restore', args=[self.project.id]), {'reason': 'Sudah diperbaiki'})
@@ -151,6 +172,23 @@ class ManageDashboardRBACAndModerationTests(TestCase):
             {'action': 'add_skill', 'name': 'Rust', 'category': SkillCategory.TECH, 'is_verified': 'on'},
         )
         self.assertTrue(Skill.objects.filter(name='Rust').exists())
+
+        # Unverified student-created skill can be verified via toggle AND promoted via add_skill
+        unverified_one = Skill.objects.create(name='Custom Unverified A', category=SkillCategory.TECH, is_verified=False)
+        toggle_res = self.client.post(reverse('manage:skill_toggle_verified', args=[unverified_one.id]))
+        self.assertRedirects(toggle_res, reverse('manage:catalog'))
+        unverified_one.refresh_from_db()
+        self.assertTrue(unverified_one.is_verified)
+
+        unverified_two = Skill.objects.create(name='Custom Unverified B', category=SkillCategory.DESIGN, is_verified=False)
+        promote_res = self.client.post(
+            reverse('manage:catalog'),
+            {'action': 'add_skill', 'name': 'Custom Unverified B', 'category': SkillCategory.TECH, 'is_verified': 'on'},
+        )
+        self.assertRedirects(promote_res, reverse('manage:catalog'))
+        unverified_two.refresh_from_db()
+        self.assertTrue(unverified_two.is_verified)
+        self.assertEqual(unverified_two.category, SkillCategory.TECH)
 
         self.client.post(
             reverse('manage:catalog'),

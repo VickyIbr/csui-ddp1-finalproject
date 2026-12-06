@@ -2,10 +2,18 @@
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import AccountRole, UserProfile
-from apps.core.models import ModerationAction, ModerationAudit, ModerationTargetType, SiteConfig
+from apps.core.models import (
+    ModerationAction,
+    ModerationAudit,
+    ModerationTargetType,
+    NotificationType,
+    SiteConfig,
+)
+from apps.core.notifications import notify_user
 from apps.projects.models import Project
 
 
@@ -44,6 +52,13 @@ def takedown_project(project: Project, actor, reason: str) -> Project:
         action=ModerationAction.TAKEDOWN,
         reason=cleaned_reason[:255],
     )
+    notify_user(
+        project.initiator,
+        NotificationType.MODERATION,
+        f'Proyek "{project.title}" ditangguhkan',
+        body=f'Alasan: {cleaned_reason[:255]}',
+        target_url=reverse('projects:detail', kwargs={'pk': project.pk}),
+    )
     return project
 
 
@@ -63,6 +78,13 @@ def restore_project(project: Project, actor, reason: str = '') -> Project:
         target_id=project.pk,
         action=ModerationAction.RESTORE,
         reason=(reason or 'Dipulihkan oleh pengelola')[:255],
+    )
+    notify_user(
+        project.initiator,
+        NotificationType.MODERATION,
+        f'Proyek "{project.title}" dipulihkan',
+        body=(reason or 'Proyekmu kembali tampil di direktori Rekrutmen.')[:255],
+        target_url=reverse('projects:detail', kwargs={'pk': project.pk}),
     )
     return project
 
@@ -99,6 +121,13 @@ def takedown_portfolio(profile: UserProfile, actor, reason: str) -> UserProfile:
         action=ModerationAction.TAKEDOWN,
         reason=cleaned_reason[:255],
     )
+    notify_user(
+        profile.user,
+        NotificationType.MODERATION,
+        'Portofolio publikmu ditangguhkan',
+        body=f'Alasan: {cleaned_reason[:255]}',
+        target_url=reverse('portfolio:editor'),
+    )
     return profile
 
 
@@ -126,6 +155,13 @@ def restore_portfolio(profile: UserProfile, actor, reason: str = '') -> UserProf
         target_id=profile.pk,
         action=ModerationAction.RESTORE,
         reason=(reason or 'Dipulihkan oleh pengelola')[:255],
+    )
+    notify_user(
+        profile.user,
+        NotificationType.MODERATION,
+        'Portofolio publikmu dipulihkan',
+        body=(reason or 'Portofoliomu kembali tampil untuk publik.')[:255],
+        target_url=reverse('portfolio:editor'),
     )
     return profile
 

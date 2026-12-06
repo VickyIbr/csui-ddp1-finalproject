@@ -15,29 +15,17 @@
             {{ role.filled_slots|default:0 }}/{{ role.slots }} slot terisi
           </span>
           <span class="inline-flex rounded-full border border-border bg-muted px-2.5 py-1 font-mono font-medium text-foreground">
-            {{ role.min_hours_per_week }} jam/minggu
-          </span>
-          <span class="inline-flex rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-muted-foreground">
-            Bobot {{ role.weight_skill }}/{{ role.weight_availability }}/{{ role.weight_reputation }}
+            Info: {{ role.min_hours_per_week }} jam/minggu
           </span>
         </div>
       </div>
     </div>
 
-    {% if role.target_faculty_codes %}
-    <div class="flex flex-wrap items-center gap-1.5 text-xs">
-      <span class="font-medium text-muted-foreground">Target fakultas:</span>
-      {% for code in role.target_faculty_codes %}
-      <span class="rounded-full border border-border bg-surface px-2.5 py-0.5 font-medium text-foreground">{{ code }}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-
     {% if role.role_skills.all %}
     <div class="flex flex-wrap gap-2">
       {% for rs in role.role_skills.all %}
       <span class="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground">
-        {{ rs.skill.name }} (Min {{ rs.min_proficiency }}/5, {{ rs.get_requirement_type_display }})
+        {{ rs.skill.name }}
       </span>
       {% endfor %}
     </div>

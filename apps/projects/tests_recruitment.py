@@ -3,6 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import AccountRole, UserProfile
+from apps.core.models import Notification, NotificationType
 from apps.projects.models import (
     ApplicationStatus,
     InvitationStatus,
@@ -42,6 +43,7 @@ class RecruitmentServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Inisiator UI',
+            contact_email='initiator@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
             weekly_available_hours=15,
@@ -49,6 +51,7 @@ class RecruitmentServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.student1,
             display_name='Student 1',
+            contact_email='stud1@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
             weekly_available_hours=20,
@@ -56,6 +59,7 @@ class RecruitmentServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.student2,
             display_name='Student 2',
+            contact_email='stud2@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Manajemen',
             weekly_available_hours=20,
@@ -63,6 +67,7 @@ class RecruitmentServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.student3,
             display_name='Student 3',
+            contact_email='stud3@ui.ac.id',
             faculty='Fakultas Teknik',
             study_program='Teknik Industri',
             weekly_available_hours=20,
@@ -175,12 +180,16 @@ class RecruitmentViewsTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Inisiator R',
+            slug='init.r',
+            contact_email='init.r@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
         )
         UserProfile.objects.create(
             user=self.student1,
             display_name='Stud R1',
+            slug='stud.r1',
+            contact_email='stud.r1@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Akuntansi',
             weekly_available_hours=15,
@@ -188,6 +197,8 @@ class RecruitmentViewsTests(TestCase):
         UserProfile.objects.create(
             user=self.student2,
             display_name='Stud R2',
+            slug='stud.r2',
+            contact_email='stud.r2@ui.ac.id',
             faculty='Fakultas Teknik',
             study_program='Teknik Elektro',
             weekly_available_hours=15,
@@ -233,8 +244,17 @@ class RecruitmentViewsTests(TestCase):
             403,
         )
 
-        # Initiator views candidate matches (excludes dosen), accepts student1, rejects overflow for student2
+        # Initiator views candidate matches (excludes dosen), sees applicant portfolio link, accepts student1
         self.client.force_login(self.initiator)
+        detail_res = self.client.get(reverse('projects:detail', args=[self.project.id]))
+        self.assertContains(detail_res, '/@stud.r1/')
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.initiator,
+                notification_type=NotificationType.APPLICATION_NEW,
+            ).exists()
+        )
+
         matches_res = self.client.get(reverse('projects:role_matches', args=[self.role.id]))
         self.assertEqual(matches_res.status_code, 200)
         self.assertNotContains(matches_res, 'dosen_r.ui')
@@ -246,6 +266,12 @@ class RecruitmentViewsTests(TestCase):
         self.assertRedirects(accept_res, reverse('projects:detail', args=[self.project.id]))
         app1.refresh_from_db()
         self.assertEqual(app1.status, ApplicationStatus.ACCEPTED)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.student1,
+                notification_type=NotificationType.APPLICATION_DECIDED,
+            ).exists()
+        )
 
         overflow_res = self.client.post(
             reverse('projects:decide_application', args=[app2.id]),
@@ -280,4 +306,29 @@ class RecruitmentViewsTests(TestCase):
         self.assertTrue(
             ProjectMembership.objects.filter(project=self.project, role=role2, user=self.student2, is_active=True).exists()
         )
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.student2,
+                notification_type=NotificationType.INVITATION_NEW,
+            ).exists()
+        )
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.initiator,
+                notification_type=NotificationType.INVITATION_RESPONDED,
+            ).exists()
+        )
+
+        # Malformed non-integer invitee_id / member_id return 404 (not 500)
+        self.client.force_login(self.initiator)
+        bad_inv = self.client.post(
+            reverse('projects:invite', args=[role2.id]),
+            {'invitee_id': 'invalid-uuid-string'},
+        )
+        self.assertEqual(bad_inv.status_code, 404)
+        bad_leave = self.client.post(
+            reverse('projects:leave', args=[self.project.id]),
+            {'member_id': 'invalid-uuid-string'},
+        )
+        self.assertEqual(bad_leave.status_code, 404)
 

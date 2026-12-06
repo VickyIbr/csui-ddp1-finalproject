@@ -1,16 +1,21 @@
+import io
+import tempfile
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
-from apps.accounts.models import AccountRole, UserProfile
+from apps.accounts.models import AccountRole, AvatarMode, UserProfile
 from apps.talents.models import Skill, SkillAlias, SkillCategory, UserSkill
 from apps.talents.services import (
     MAX_USER_SKILLS,
     remove_user_skill,
     reorder_user_skills,
-    resolve_curated_skill,
+    resolve_or_create_skill,
     search_skills,
     upsert_user_skill,
 )
@@ -29,15 +34,20 @@ class TalentsServicesTests(TestCase):
         SkillAlias.objects.create(alias_name='Py', skill=self.python_skill)
         SkillAlias.objects.create(alias_name='Python3', skill=self.python_skill)
 
-    def test_resolve_curated_skill_accepts_catalog_and_rejects_unlisted(self):
-        resolved_alias = resolve_curated_skill('  py  ')
+    def test_resolve_or_create_skill_handles_aliases_and_custom_unverified_skills(self):
+        resolved_alias = resolve_or_create_skill('  py  ')
         self.assertEqual(resolved_alias.id, self.python_skill.id)
 
-        resolved_name = resolve_curated_skill('PYTHON')
+        resolved_name = resolve_or_create_skill('PYTHON')
         self.assertEqual(resolved_name.id, self.python_skill.id)
 
+        custom = resolve_or_create_skill('  Rust Async  ')
+        self.assertFalse(custom.is_verified)
+        self.assertEqual(custom.name, 'Rust Async')
+        self.assertEqual(resolve_or_create_skill('rust async').id, custom.id)
+
         with self.assertRaises(ValidationError):
-            resolve_curated_skill('Unlisted Magic Skill')
+            resolve_or_create_skill('   ')
 
         results = list(search_skills('py'))
         self.assertIn(self.python_skill, results)
@@ -139,7 +149,7 @@ class TalentsViewsTests(TestCase):
         self.assertContains(community_res, '@budi.ui')
         self.assertNotContains(community_res, 'Terapkan Filter')
 
-    def test_mandatory_profile_edit_locks_display_name_saves_username_notes_and_avatar(self):
+    def test_mandatory_profile_edit_locks_display_name_saves_contact_email_and_avatar(self):
         self.client.force_login(self.user)
         response = self.client.post(
             reverse('talents:profile_edit'),
@@ -148,8 +158,10 @@ class TalentsViewsTests(TestCase):
                 'display_name': 'Nama Palsu',
                 'faculty': 'Fakultas Ilmu Komputer',
                 'study_program': 'Ilmu Komputer',
+                'contact_email': 'tirta.kontak@ui.ac.id',
                 'weekly_available_hours': 18,
                 'availability_notes': 'Banyak waktu di hari Selasa dan Kamis sore',
+                'avatar_mode': AvatarMode.ILLUSTRATION,
                 'avatar_style': 'lorelei',
                 'avatar_seed': 'tirta-seed',
             },
@@ -159,12 +171,65 @@ class TalentsViewsTests(TestCase):
         self.assertTrue(profile.is_profile_complete)
         self.assertEqual(profile.display_name, 'Tirta UI')
         self.assertEqual(profile.slug, 'tirta.custom')
+        self.assertEqual(profile.contact_email, 'tirta.kontak@ui.ac.id')
         self.assertEqual(profile.faculty, 'Fakultas Ilmu Komputer')
         self.assertEqual(profile.study_program, 'Ilmu Komputer')
         self.assertEqual(profile.weekly_available_hours, 18)
         self.assertEqual(profile.availability_notes, 'Banyak waktu di hari Selasa dan Kamis sore')
         self.assertEqual(profile.avatar_style, 'lorelei')
         self.assertIn('lorelei/svg?seed=tirta-seed', profile.avatar_url)
+
+        # contact_email must NEVER leak on public /community/
+        comm_html = self.client.get(reverse('community')).content.decode('utf-8')
+        self.assertNotIn('tirta.kontak@ui.ac.id', comm_html)
+
+    def test_avatar_upload_compresses_1_to_1_webp_and_cleans_up_on_switch(self):
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                self.client.force_login(self.user)
+                buf = io.BytesIO()
+                Image.new('RGB', (800, 500), color=(250, 204, 21)).save(buf, format='JPEG')
+                upload = SimpleUploadedFile('me.jpg', buf.getvalue(), content_type='image/jpeg')
+
+                res = self.client.post(
+                    reverse('talents:profile_edit'),
+                    {
+                        'slug': 'tirta.ui',
+                        'faculty': 'Fakultas Ilmu Komputer',
+                        'study_program': 'Ilmu Komputer',
+                        'contact_email': 'tirta@ui.ac.id',
+                        'weekly_available_hours': 12,
+                        'avatar_mode': AvatarMode.UPLOAD,
+                        'avatar_image': upload,
+                    },
+                )
+                self.assertRedirects(res, reverse('talents:profile_edit'))
+                profile = UserProfile.objects.get(user=self.user)
+                self.assertEqual(profile.avatar_mode, AvatarMode.UPLOAD)
+                self.assertTrue(profile.avatar_image.name.startswith('avatars/'))
+                self.assertTrue(profile.avatar_image.name.endswith('.webp'))
+                stored_name = profile.avatar_image.name
+                self.assertTrue(profile.avatar_image.storage.exists(stored_name))
+
+                # Switch back to illustration -> deletes old uploaded object
+                res2 = self.client.post(
+                    reverse('talents:profile_edit'),
+                    {
+                        'slug': 'tirta.ui',
+                        'faculty': 'Fakultas Ilmu Komputer',
+                        'study_program': 'Ilmu Komputer',
+                        'contact_email': 'tirta@ui.ac.id',
+                        'weekly_available_hours': 12,
+                        'avatar_mode': AvatarMode.ILLUSTRATION,
+                        'avatar_style': 'notionists',
+                        'avatar_seed': 'tirta',
+                    },
+                )
+                self.assertRedirects(res2, reverse('talents:profile_edit'))
+                profile.refresh_from_db()
+                self.assertEqual(profile.avatar_mode, AvatarMode.ILLUSTRATION)
+                self.assertFalse(profile.avatar_image)
+                self.assertFalse(profile.avatar_image.storage.exists(stored_name))
 
     def test_mandatory_profile_rejects_non_cc0_avatar_and_invalid_or_duplicate_username(self):
         self.client.force_login(self.user)
@@ -174,6 +239,7 @@ class TalentsViewsTests(TestCase):
                 'slug': 'tirta.ui',
                 'faculty': 'Fakultas Ilmu Komputer',
                 'study_program': 'Ilmu Komputer',
+                'contact_email': 'tirta@ui.ac.id',
                 'weekly_available_hours': 12,
                 'avatar_style': 'avataaars',
             },
@@ -188,6 +254,7 @@ class TalentsViewsTests(TestCase):
                     'slug': bad_slug,
                     'faculty': 'Fakultas Ilmu Komputer',
                     'study_program': 'Ilmu Komputer',
+                    'contact_email': 'tirta@ui.ac.id',
                     'weekly_available_hours': 12,
                     'avatar_style': 'notionists',
                 },
@@ -216,14 +283,17 @@ class TalentsViewsTests(TestCase):
         self.assertEqual(autocomplete.status_code, 200)
         self.assertContains(autocomplete, 'Django')
 
-        # Unlisted skill must be rejected
-        bad_res = self.client.post(
+        # Custom skill auto-creates unverified Skill and attaches to user
+        custom_res = self.client.post(
             reverse('talents:skill_add'),
-            {'skill_name': 'Unknown Skill X'},
+            {'skill_name': 'SvelteKit Custom'},
             HTTP_HX_REQUEST='true',
         )
-        self.assertEqual(bad_res.status_code, 200)
-        self.assertContains(bad_res, 'katalog resmi')
+        self.assertEqual(custom_res.status_code, 200)
+        self.assertContains(custom_res, 'SvelteKit Custom')
+        custom_skill = Skill.objects.get(name='SvelteKit Custom')
+        self.assertFalse(custom_skill.is_verified)
+        UserSkill.objects.filter(user=self.user, skill=custom_skill).delete()
 
         add_res = self.client.post(
             reverse('talents:skill_add'),

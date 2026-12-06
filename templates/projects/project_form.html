@@ -40,39 +40,68 @@
         {% endif %}
       </div>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" x-data="{ cat: '{{ form.category.value|default:''|escapejs }}' }">
-        <div class="space-y-1.5">
+      <div
+        class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        x-data="{
+          cat: '{{ form.category.value|default:''|escapejs }}',
+          openCats: false,
+          recs: [{% for rec in category_recommendations %}'{{ rec.name|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
+          filteredCats() {
+            const q = this.cat.trim().toLowerCase();
+            if (!q) return this.recs;
+            const matches = this.recs.filter((r) => r.toLowerCase().includes(q));
+            return matches.length ? matches : this.recs;
+          }
+        }"
+      >
+        <div class="relative space-y-1.5" @click.outside="openCats = false">
           <label for="{{ form.category.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
             Kategori Proyek
           </label>
-          <input
-            id="{{ form.category.id_for_label }}"
-            name="{{ form.category.html_name }}"
-            type="text"
-            list="category-recommendations"
-            x-model="cat"
-            required
-            placeholder="Ketik atau pilih rekomendasi kategori"
-            class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground transition-colors hover:border-border-hover focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-          >
-          <datalist id="category-recommendations">
-            {% for rec in category_recommendations %}
-            <option value="{{ rec.name }}"></option>
-            {% endfor %}
-          </datalist>
-          {% if category_recommendations %}
-          <div class="flex flex-wrap gap-1.5 pt-1">
-            {% for rec in category_recommendations %}
+          <div class="relative">
+            <input
+              id="{{ form.category.id_for_label }}"
+              name="{{ form.category.html_name }}"
+              type="text"
+              x-model="cat"
+              @focus="openCats = true"
+              @input="openCats = true"
+              @keydown.escape="openCats = false"
+              autocomplete="off"
+              required
+              placeholder="Pilih rekomendasi atau ketik kategori sendiri"
+              class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 pr-10 text-sm text-foreground transition-colors hover:border-border-hover focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+            >
+            {% if category_recommendations %}
             <button
               type="button"
-              @click="cat = '{{ rec.name|escapejs }}'"
-              class="min-h-11 cursor-pointer rounded-full border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:border-secondary/40 hover:bg-secondary-tint"
+              @click="openCats = !openCats"
+              aria-label="Tampilkan daftar rekomendasi kategori"
+              class="absolute inset-y-0 right-0 flex min-w-11 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
             >
-              {{ rec.name }}
+              <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+              </svg>
             </button>
-            {% endfor %}
+            {% endif %}
+          </div>
+          {% if category_recommendations %}
+          <div
+            x-show="openCats"
+            x-cloak
+            class="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-medium"
+          >
+            <template x-for="item in filteredCats()" :key="item">
+              <button
+                type="button"
+                @click="cat = item; openCats = false"
+                class="flex min-h-11 w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-surface"
+                x-text="item"
+              ></button>
+            </template>
           </div>
           {% endif %}
+          <p class="text-xs text-muted-foreground">Pilih dari rekomendasi atau tulis kategori kustommu sendiri.</p>
           {% if form.category.errors %}
           <p role="alert" class="text-xs font-medium text-tertiary-press">{{ form.category.errors|join:", " }}</p>
           {% endif %}
