@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q
 
 from apps.accounts.models import AccountRole, UserProfile
 from apps.projects.models import (
@@ -12,7 +12,6 @@ from apps.projects.models import (
     ProjectState,
     RoleRequirementType,
 )
-from apps.projects.services import get_user_committed_hours
 from apps.talents.models import UserSkill
 
 COLD_START_REP = Decimal('3.50')
@@ -28,12 +27,12 @@ class MatchBreakdown:
     reputation_score: float
     diversity_bonus: float
     missing_must_have_skills: tuple[str, ...]
-    remaining_hours: int
+    available_hours: int
     meets_all_must_haves: bool
 
 
 def _normalize_faculty(profile: UserProfile) -> str:
-    return (profile.short_faculty or profile.faculty or '').strip().lower()
+    return (profile.faculty or '').strip().lower()
 
 
 def _team_faculties_for_project(project) -> set[str]:
@@ -48,27 +47,11 @@ def _team_faculties_for_project(project) -> set[str]:
     return faculties
 
 
-def _committed_hours_map(user_ids) -> dict[int, int]:
-    rows = (
-        ProjectMembership.objects.filter(
-            user_id__in=user_ids,
-            is_active=True,
-            hours_committed=True,
-            project__is_work_finished=False,
-            project__is_taken_down=False,
-        )
-        .values('user_id')
-        .annotate(total=Sum('committed_hours_per_week'))
-    )
-    return {row['user_id']: int(row['total'] or 0) for row in rows}
-
-
 def score_candidate_for_role(
     profile: UserProfile,
     role: ProjectRole,
     *,
     user_skill_map: dict[int, int] | None = None,
-    committed_hours: int | None = None,
     team_faculties: set[str] | None = None,
 ) -> MatchBreakdown:
     """Compute weighted compatibility and missing must-haves for (profile, role)."""
@@ -76,8 +59,6 @@ def score_candidate_for_role(
         user_skill_map = dict(
             UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', 'proficiency')
         )
-    if committed_hours is None:
-        committed_hours = get_user_committed_hours(profile.user)
     if team_faculties is None:
         team_faculties = _team_faculties_for_project(role.project)
 
@@ -103,21 +84,20 @@ def score_candidate_for_role(
         if missing_must_haves:
             skill_score *= 0.7
 
-    remaining = profile.effective_available_hours(committed_hours)
+    available_hours = profile.weekly_available_hours
     if role.min_hours_per_week <= 0:
         availability_score = 100.0
     else:
-        availability_score = min(1.0, remaining / role.min_hours_per_week) * 100.0
+        availability_score = min(1.0, available_hours / role.min_hours_per_week) * 100.0
 
     rep_value = COLD_START_REP if profile.review_count == 0 else profile.s_rep
     reputation_score = (float(rep_value) / 5.0) * 100.0
 
     candidate_fac = _normalize_faculty(profile)
-    candidate_kd = (profile.kd_org or '').strip().lower()
     target_codes = {str(code).strip().lower() for code in (role.target_faculty_codes or []) if str(code).strip()}
 
     diversity_bonus = 0.0
-    if target_codes and (candidate_fac in target_codes or candidate_kd in target_codes):
+    if target_codes and candidate_fac in target_codes:
         diversity_bonus += 3.0
     if candidate_fac and candidate_fac not in team_faculties:
         diversity_bonus += 2.0 if target_codes else 5.0
@@ -137,7 +117,7 @@ def score_candidate_for_role(
         reputation_score=round(reputation_score, 1),
         diversity_bonus=round(diversity_bonus, 1),
         missing_must_have_skills=tuple(missing_must_haves),
-        remaining_hours=remaining,
+        available_hours=available_hours,
         meets_all_must_haves=len(missing_must_haves) == 0,
     )
 
@@ -167,7 +147,6 @@ def rank_candidates_for_role(
     ):
         skills_by_user.setdefault(uid, {})[sid] = prof
 
-    committed_by_user = _committed_hours_map(user_ids)
     team_faculties = _team_faculties_for_project(role.project)
 
     scored = [
@@ -177,14 +156,13 @@ def rank_candidates_for_role(
                 profile,
                 role,
                 user_skill_map=skills_by_user.get(profile.user_id, {}),
-                committed_hours=committed_by_user.get(profile.user_id, 0),
                 team_faculties=team_faculties,
             ),
         )
         for profile in profiles
     ]
     scored.sort(
-        key=lambda item: (item[1].meets_all_must_haves, item[1].total_score, item[1].remaining_hours),
+        key=lambda item: (item[1].meets_all_must_haves, item[1].total_score, item[1].available_hours),
         reverse=True,
     )
     return scored[:limit]
@@ -215,7 +193,6 @@ def rank_roles_for_candidate(
     user_skill_map = dict(
         UserSkill.objects.filter(user_id=profile.user_id).values_list('skill_id', 'proficiency')
     )
-    committed_hours = get_user_committed_hours(profile.user)
 
     scored = []
     for role in roles:
@@ -225,7 +202,6 @@ def rank_roles_for_candidate(
             profile,
             role,
             user_skill_map=user_skill_map,
-            committed_hours=committed_hours,
         )
         scored.append((role, breakdown))
 

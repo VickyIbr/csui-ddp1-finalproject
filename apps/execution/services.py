@@ -207,7 +207,7 @@ def submit_peer_review(
 
 @transaction.atomic
 def mark_work_finished(project: Project, actor) -> Project:
-    """Mark project finished as initiator and release active members' committed hours."""
+    """Mark project finished as initiator while preserving active memberships."""
     project = Project.objects.select_for_update().get(pk=project.pk)
     if not actor or actor.id != project.initiator_id:
         raise ExecutionPermissionError('Hanya inisiator yang dapat menandai proyek selesai.')
@@ -219,10 +219,4 @@ def mark_work_finished(project: Project, actor) -> Project:
     project.is_work_finished = True
     project.work_finished_at = timezone.now()
     project.save(update_fields=['is_work_finished', 'work_finished_at', 'updated_at'])
-
-    # Release committed weekly bandwidth while keeping is_active=True for verified project badges.
-    project.memberships.filter(hours_committed=True).update(
-        committed_hours_per_week=0,
-        hours_committed=False,
-    )
     return project

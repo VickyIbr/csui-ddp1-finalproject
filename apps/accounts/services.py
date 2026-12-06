@@ -95,8 +95,7 @@ def sync_sso_user(cas_user: CasUser):
         defaults={'account_role': AccountRole.USER},
     )
     profile.account_role = AccountRole.USER
-    if not profile.display_name.strip():
-        profile.display_name = full_name[:150]
+    profile.display_name = full_name[:150]
     if not profile.slug:
         slug_source = resolved_email or user.email or username
         profile.slug = generate_default_slug(slug_source, exclude_profile_id=profile.pk)

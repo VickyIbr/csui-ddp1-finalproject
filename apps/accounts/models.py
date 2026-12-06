@@ -33,14 +33,8 @@ class UserProfile(models.Model):
         default=AccountRole.USER,
         db_index=True,
     )
-    npm = models.CharField(max_length=32, blank=True, db_index=True)
-    nip = models.CharField(max_length=32, blank=True, db_index=True)
-    role = models.CharField(max_length=64, blank=True)
-    kd_org = models.CharField(max_length=32, blank=True)
     faculty = models.CharField(max_length=150, blank=True)
-    short_faculty = models.CharField(max_length=64, blank=True)
     study_program = models.CharField(max_length=150, blank=True)
-    program_type = models.CharField(max_length=64, blank=True)
     display_name = models.CharField(max_length=150, blank=True)
     slug = models.CharField(
         max_length=30,
@@ -67,7 +61,7 @@ class UserProfile(models.Model):
         default=10,
         validators=[MaxValueValidator(40)],
     )
-    busy_notes = models.CharField(max_length=200, blank=True, default='')
+    availability_notes = models.CharField(max_length=200, blank=True, default='')
     s_rep = models.DecimalField(
         max_digits=3,
         decimal_places=2,
@@ -138,15 +132,10 @@ class UserProfile(models.Model):
         """Backward-compatible alias: all regular SSO UI users are eligible."""
         return self.is_regular_user
 
-    def effective_available_hours(self, committed_hours: int = 0) -> int:
-        """Return remaining weekly capacity after subtracting active project commitments."""
-        return max(0, self.weekly_available_hours - max(0, committed_hours))
-
     @property
     def full_name(self) -> str:
         """Return preferred display name, falling back to User full name or username."""
         return self.display_name or self.user.get_full_name() or self.user.username
 
     def __str__(self) -> str:
-        identifier = self.npm or self.nip or 'SSO'
-        return f'{self.user.username} ({identifier})'
+        return f'{self.user.username} ({self.get_account_role_display()})'

@@ -57,8 +57,8 @@ class ProjectInvitationAdmin(admin.ModelAdmin):
 
 @admin.register(ProjectMembership)
 class ProjectMembershipAdmin(admin.ModelAdmin):
-    list_display = ('user', 'project', 'role', 'committed_hours_per_week', 'hours_committed', 'is_active')
-    list_filter = ('is_active', 'hours_committed')
+    list_display = ('user', 'project', 'role', 'is_active')
+    list_filter = ('is_active',)
     raw_id_fields = ('project', 'role', 'user')
 
 

@@ -15,11 +15,13 @@ RESERVED_SLUGS: frozenset[str] = frozenset({
     'dev-login',
     'sso',
     'projects',
+    'recruitments',
     'talents',
     'execution',
     'portfolio',
     'manage',
     'people',
+    'community',
     'announcements',
     'dashboard',
     'static',
@@ -52,12 +54,19 @@ DICEBEAR_CC0_STYLES: tuple[tuple[str, str], ...] = (
 )
 DICEBEAR_CC0_STYLE_KEYS: frozenset[str] = frozenset(style for style, _ in DICEBEAR_CC0_STYLES)
 ALLOWED_SOCIAL_LINK_KEYS: frozenset[str] = frozenset({
-    'github',
     'linkedin',
-    'behance',
-    'dribbble',
     'website',
 })
+AVATAR_PICKER_STYLES: tuple[str, ...] = (
+    'notionists',
+    'lorelei',
+    'open-peeps',
+    'pixel-art',
+    'thumbs',
+    'fun-emoji',
+    'notionists-neutral',
+    'lorelei-neutral',
+)
 
 
 def validate_public_slug(value: str) -> str:
@@ -90,6 +99,25 @@ def build_dicebear_url(style: str, seed: str) -> str:
     safe_style = style if style in DICEBEAR_CC0_STYLE_KEYS else 'notionists'
     safe_seed = urllib.parse.quote((seed or 'campumatch').strip() or 'campumatch', safe='')
     return f'https://api.dicebear.com/9.x/{safe_style}/svg?seed={safe_seed}'
+
+
+def build_avatar_presets(batch_seed: str = 'campumatch', count: int = 24) -> list[dict[str, str]]:
+    """Build curated CC0 1.0 DiceBear v9 avatar options across allowlisted visual styles."""
+    base = (batch_seed or 'campumatch').strip() or 'campumatch'
+    style_labels = dict(DICEBEAR_CC0_STYLES)
+    presets: list[dict[str, str]] = []
+    for idx in range(count):
+        style = AVATAR_PICKER_STYLES[idx % len(AVATAR_PICKER_STYLES)]
+        seed = f'{base}-{idx + 1}'
+        presets.append(
+            {
+                'style': style,
+                'seed': seed,
+                'label': f'{style_labels.get(style, style)} #{idx + 1}',
+                'url': build_dicebear_url(style, seed),
+            }
+        )
+    return presets
 
 
 def validate_http_url(value: str) -> str:

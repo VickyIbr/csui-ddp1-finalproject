@@ -13,7 +13,6 @@ from apps.projects.models import (
     ProjectMembership,
     ProjectRole,
     ProjectState,
-    ProjectStateAudit,
 )
 from apps.projects.services import ProjectDomainError, ProjectPermissionError
 
@@ -51,17 +50,10 @@ def _admit_member(role: ProjectRole, talent) -> ProjectMembership:
     _ensure_eligible_for_project(role.project, talent)
     _ensure_role_has_open_slot(role)
 
-    already_closed_before = ProjectStateAudit.objects.filter(
-        project=role.project,
-        to_state=ProjectState.CLOSED_RECRUITMENT,
-    ).exists()
-
     membership = ProjectMembership.objects.create(
         project=role.project,
         role=role,
         user=talent,
-        committed_hours_per_week=role.min_hours_per_week if already_closed_before else 0,
-        hours_committed=already_closed_before,
         is_active=True,
     )
 

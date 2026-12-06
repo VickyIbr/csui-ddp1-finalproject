@@ -133,10 +133,7 @@ def project_list_view(request):
     if selected_state:
         projects = projects.filter(state=selected_state)
     if selected_faculty:
-        projects = projects.filter(
-            Q(initiator__profile__short_faculty__icontains=selected_faculty)
-            | Q(initiator__profile__faculty__icontains=selected_faculty)
-        )
+        projects = projects.filter(initiator__profile__faculty__icontains=selected_faculty)
     if selected_skill:
         projects = projects.filter(
             Q(roles__role_skills__skill__slug=selected_skill)
@@ -381,7 +378,7 @@ def leave_project_view(request, pk: int):
 
     try:
         remove_or_leave_member(project, target_user, request.user)
-        messages.success(request, 'Keanggotaan proyek diperbarui dan komitmen jam dilepas.')
+        messages.success(request, 'Keanggotaan proyek diperbarui.')
     except ProjectPermissionError as exc:
         return HttpResponseForbidden(str(exc))
     except ProjectDomainError as exc:

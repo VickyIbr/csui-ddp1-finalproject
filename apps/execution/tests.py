@@ -26,7 +26,6 @@ from apps.projects.models import (
 )
 from apps.projects.services import (
     close_recruitment,
-    get_user_committed_hours,
     get_user_verified_projects,
     publish_project,
 )
@@ -157,18 +156,18 @@ class ExecutionServicesTests(TestCase):
         with self.assertRaises(ExecutionPermissionError):
             submit_peer_review(self.project, self.outsider, self.member, 5, 5, 5)
 
-    def test_mark_work_finished_releases_hours_and_keeps_verified_badge(self):
+    def test_mark_work_finished_preserves_static_hours_and_verified_badge(self):
         close_recruitment(self.project, self.initiator)
         self.project.refresh_from_db()
-        self.assertEqual(get_user_committed_hours(self.member), 6)
 
         with self.assertRaises(ExecutionPermissionError):
             mark_work_finished(self.project, self.member)
 
         mark_work_finished(self.project, self.initiator)
         self.project.refresh_from_db()
+        self.member.profile.refresh_from_db()
         self.assertTrue(self.project.is_work_finished)
-        self.assertEqual(get_user_committed_hours(self.member), 0)
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
         self.assertIn(self.project, list(get_user_verified_projects(self.member)))
         self.assertIn(self.project, list(get_user_verified_projects(self.initiator)))
 
@@ -240,12 +239,12 @@ class ExecutionViewsTests(TestCase):
         ms.refresh_from_db()
         self.assertTrue(ms.is_done)
 
-    def test_lazy_reveal_on_workspace_get_and_mark_finished_releases_talents_bandwidth(self):
-        # Verify committed hours visible on member's /talents/edit/
+    def test_lazy_reveal_on_workspace_get_and_mark_finished_preserves_static_hours(self):
         self.client.force_login(self.member)
         talent_res = self.client.get(reverse('talents:profile_edit'))
-        self.assertEqual(talent_res.context['committed_hours'], 6)
-        self.assertEqual(talent_res.context['remaining_hours'], 9)
+        self.assertEqual(talent_res.status_code, 200)
+        self.assertNotIn('committed_hours', talent_res.context)
+        self.assertNotIn('remaining_hours', talent_res.context)
 
         # Initiator opens review and submits one partial rating
         self.client.force_login(self.initiator)
@@ -268,7 +267,7 @@ class ExecutionViewsTests(TestCase):
         self.assertEqual(member_profile.s_rep, Decimal('4.67'))
         self.assertEqual(member_profile.review_count, 1)
 
-        # Non-initiator cannot mark finished (403); initiator marks finished & releases bandwidth
+        # Non-initiator cannot mark finished (403); initiator marks finished
         self.assertEqual(
             self.client.post(reverse('execution:mark_finished', args=[self.project.id])).status_code,
             403,
@@ -278,7 +277,6 @@ class ExecutionViewsTests(TestCase):
         self.assertRedirects(fin_res, reverse('execution:workspace', args=[self.project.id]))
 
         self.client.force_login(self.member)
-        after_res = self.client.get(reverse('talents:profile_edit'))
-        self.assertEqual(after_res.context['committed_hours'], 0)
-        self.assertEqual(after_res.context['remaining_hours'], 15)
+        self.member.profile.refresh_from_db()
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
 

@@ -27,9 +27,6 @@ class MatchingEngineTests(TestCase):
         self.initiator = User.objects.create_user(username='initiator.ui')
         self.initiator_profile = UserProfile.objects.create(
             user=self.initiator,
-            npm='2306000001',
-            role='mahasiswa',
-            short_faculty='Fasilkom',
             faculty='Fakultas Ilmu Komputer',
             weekly_available_hours=15,
         )
@@ -50,9 +47,7 @@ class MatchingEngineTests(TestCase):
         self.skilled_user = User.objects.create_user(username='skilled.ui')
         self.skilled_profile = UserProfile.objects.create(
             user=self.skilled_user,
-            npm='2306000002',
-            role='mahasiswa',
-            short_faculty='Fasilkom',
+            faculty='Fakultas Ilmu Komputer',
             weekly_available_hours=2,
         )
         UserSkill.objects.create(user=self.skilled_user, skill=self.skill_py, proficiency=5)
@@ -61,9 +56,7 @@ class MatchingEngineTests(TestCase):
         self.avail_user = User.objects.create_user(username='avail.ui')
         self.avail_profile = UserProfile.objects.create(
             user=self.avail_user,
-            npm='2306000003',
-            role='mahasiswa',
-            short_faculty='FEB',
+            faculty='Fakultas Ekonomi & Bisnis',
             weekly_available_hours=20,
         )
         UserSkill.objects.create(user=self.avail_user, skill=self.skill_py, proficiency=3)
@@ -74,7 +67,7 @@ class MatchingEngineTests(TestCase):
             user=self.dosen_user,
             account_role=AccountRole.ADMIN,
             display_name='Admin UI',
-            short_faculty='FEB',
+            faculty='Fakultas Ekonomi & Bisnis',
             weekly_available_hours=20,
         )
         UserSkill.objects.create(user=self.dosen_user, skill=self.skill_py, proficiency=5)
@@ -142,9 +135,9 @@ class MatchingEngineTests(TestCase):
             title='Business Lead',
             slots=1,
             min_hours_per_week=5,
-            target_faculty_codes=['FEB'],
+            target_faculty_codes=['Fakultas Ekonomi & Bisnis'],
         )
-        # Same faculty as initiator (Fasilkom) vs target/diverse faculty (FEB)
+        # Same faculty as initiator vs target/diverse faculty
         fasilkom_bd = score_candidate_for_role(self.skilled_profile, role)
         feb_bd = score_candidate_for_role(self.avail_profile, role)
 
@@ -166,7 +159,7 @@ class MatchingEngineTests(TestCase):
         self.assertEqual(rank_roles_for_candidate(self.dosen_profile), [])
         self.assertEqual(len(rank_roles_for_candidate(self.skilled_profile)), 1)
 
-    def test_taken_down_projects_do_not_deduct_committed_hours_and_inactive_users_excluded(self):
+    def test_static_available_hours_unchanged_by_active_projects_and_inactive_excluded(self):
         taken_down_proj = Project.objects.create(
             initiator=self.initiator,
             title='Proyek Takedown',
@@ -181,8 +174,6 @@ class MatchingEngineTests(TestCase):
             project=taken_down_proj,
             role=td_role,
             user=self.avail_user,
-            committed_hours_per_week=15,
-            hours_committed=True,
             is_active=True,
         )
 
@@ -195,4 +186,4 @@ class MatchingEngineTests(TestCase):
         ranked_map = {p.user_id: bd for p, bd in ranked}
         self.assertNotIn(self.skilled_user.id, ranked_map)
         self.assertIn(self.avail_user.id, ranked_map)
-        self.assertEqual(ranked_map[self.avail_user.id].remaining_hours, 20)
+        self.assertEqual(ranked_map[self.avail_user.id].available_hours, 20)

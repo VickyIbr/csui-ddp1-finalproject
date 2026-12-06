@@ -24,7 +24,6 @@ from apps.projects.services import (
     ProjectPermissionError,
     close_recruitment,
     delete_project,
-    get_user_committed_hours,
     get_user_verified_projects,
     publish_project,
     remove_or_leave_member,
@@ -85,16 +84,14 @@ class ProjectFSMServicesTests(TestCase):
         with self.assertRaises(ProjectDomainError):
             publish_project(self.project, self.initiator)
 
-    def test_close_recruitment_auto_declines_pending_and_commits_hours_idempotently(self):
+    def test_close_recruitment_auto_declines_pending_requests(self):
         role = ProjectRole.objects.create(project=self.project, title='Analyst', slots=2, min_hours_per_week=6)
         publish_project(self.project, self.initiator)
 
-        membership = ProjectMembership.objects.create(
+        ProjectMembership.objects.create(
             project=self.project,
             role=role,
             user=self.member,
-            committed_hours_per_week=role.min_hours_per_week,
-            hours_committed=False,
         )
         pending_app = ProjectApplication.objects.create(role=role, applicant=self.outsider, pitch='Siap bantu')
         pending_inv = ProjectInvitation.objects.create(
@@ -106,30 +103,27 @@ class ProjectFSMServicesTests(TestCase):
 
         close_recruitment(self.project, self.initiator)
         self.project.refresh_from_db()
-        membership.refresh_from_db()
         pending_app.refresh_from_db()
         pending_inv.refresh_from_db()
+        self.member.profile.refresh_from_db()
 
         self.assertEqual(self.project.state, ProjectState.CLOSED_RECRUITMENT)
-        self.assertTrue(membership.hours_committed)
-        self.assertEqual(membership.committed_hours_per_week, 6)
-        self.assertEqual(get_user_committed_hours(self.member), 6)
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
         self.assertEqual(pending_app.status, ApplicationStatus.DECLINED)
         self.assertEqual(pending_inv.status, InvitationStatus.DECLINED)
 
-        # Reopen and re-close must not double-deduct hours
         reopen_recruitment(self.project, self.initiator)
         close_recruitment(self.project, self.initiator)
-        self.assertEqual(get_user_committed_hours(self.member), 6)
+        self.member.profile.refresh_from_db()
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
 
     def test_reopen_recruitment_requires_unfinished_and_open_slot(self):
         role = ProjectRole.objects.create(project=self.project, title='Designer', slots=1, min_hours_per_week=5)
         publish_project(self.project, self.initiator)
-        membership = ProjectMembership.objects.create(
+        ProjectMembership.objects.create(
             project=self.project,
             role=role,
             user=self.member,
-            committed_hours_per_week=5,
         )
         close_recruitment(self.project, self.initiator)
 
@@ -191,36 +185,22 @@ class ProjectFSMServicesTests(TestCase):
         delete_project(self.project, self.initiator)
         self.assertFalse(Project.objects.filter(id=project_id).exists())
 
-    def test_member_departure_releases_hours_and_verified_projects(self):
+    def test_member_departure_preserves_static_hours_and_verified_projects(self):
         role = ProjectRole.objects.create(project=self.project, title='Researcher', slots=2, min_hours_per_week=7)
         publish_project(self.project, self.initiator)
         ProjectMembership.objects.create(project=self.project, role=role, user=self.member)
         close_recruitment(self.project, self.initiator)
-        self.assertEqual(get_user_committed_hours(self.member), 7)
+        self.member.profile.refresh_from_db()
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
 
         # Outsider cannot remove member
         with self.assertRaises(ProjectPermissionError):
             remove_or_leave_member(self.project, self.member, self.outsider)
 
-        remove_or_leave_member(self.project, self.member, self.member)
-        self.assertEqual(get_user_committed_hours(self.member), 0)
-
-        # Takedown on active project must release committed hours immediately
-        ProjectMembership.objects.create(
-            project=self.project,
-            role=role,
-            user=self.member,
-            committed_hours_per_week=7,
-            hours_committed=True,
-            is_active=True,
-        )
-        self.assertEqual(get_user_committed_hours(self.member), 7)
-        self.project.is_taken_down = True
-        self.project.save(update_fields=['is_taken_down'])
-        self.assertEqual(get_user_committed_hours(self.member), 0)
-        self.project.is_taken_down = False
-        self.project.save(update_fields=['is_taken_down'])
-        remove_or_leave_member(self.project, self.member, self.member)
+        membership = remove_or_leave_member(self.project, self.member, self.member)
+        self.assertFalse(membership.is_active)
+        self.member.profile.refresh_from_db()
+        self.assertEqual(self.member.profile.weekly_available_hours, 15)
 
         # Completed projects show up for active members and initiator
         ProjectMembership.objects.create(project=self.project, role=role, user=self.outsider, is_active=True)
@@ -241,14 +221,12 @@ class ProjectViewsTests(TestCase):
             user=self.initiator,
             display_name='Inisiator V',
             faculty='Fakultas Ilmu Komputer',
-            short_faculty='Fasilkom',
             study_program='Ilmu Komputer',
         )
         UserProfile.objects.create(
             user=self.other,
             display_name='Other V',
             faculty='Fakultas Ekonomi & Bisnis',
-            short_faculty='FEB',
             study_program='Akuntansi',
         )
 
@@ -361,7 +339,7 @@ class ProjectViewsTests(TestCase):
 
         # Directory listing visible to other user once published
         self.client.force_login(self.other)
-        list_res = self.client.get(reverse('projects:list'), {'faculty': 'Fasilkom'})
+        list_res = self.client.get(reverse('projects:list'), {'faculty': 'Ilmu Komputer'})
         self.assertContains(list_res, 'Platform Smart Kampus')
 
         # Non-owner cannot delete

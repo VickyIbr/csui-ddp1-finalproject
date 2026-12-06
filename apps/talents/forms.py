@@ -12,7 +12,7 @@ from apps.talents.validators import (
     validate_social_links,
 )
 
-SOCIAL_FIELDS = ('github', 'linkedin', 'behance', 'dribbble', 'website')
+SOCIAL_FIELDS = ('linkedin', 'website')
 
 
 class MandatoryProfileForm(forms.ModelForm):
@@ -31,7 +31,7 @@ class MandatoryProfileForm(forms.ModelForm):
             'faculty',
             'study_program',
             'weekly_available_hours',
-            'busy_notes',
+            'availability_notes',
             'avatar_style',
             'avatar_seed',
         ]
@@ -65,12 +65,9 @@ class MandatoryProfileForm(forms.ModelForm):
 
 
 class PortfolioIdentityForm(forms.ModelForm):
-    """Portfolio handle (@slug), headline, description, and external social links."""
+    """Portfolio headline, description, and external social links."""
 
-    github = forms.CharField(required=False, max_length=300, label='GitHub')
     linkedin = forms.CharField(required=False, max_length=300, label='LinkedIn')
-    behance = forms.CharField(required=False, max_length=300, label='Behance')
-    dribbble = forms.CharField(required=False, max_length=300, label='Dribbble')
     website = forms.CharField(required=False, max_length=300, label='Website')
 
     class Meta:
@@ -117,11 +114,11 @@ class PortfolioIdentityForm(forms.ModelForm):
 
 
 class AvailabilityForm(forms.ModelForm):
-    """Weekly hour capacity and busy notes editor."""
+    """Weekly hour capacity and availability notes editor."""
 
     class Meta:
         model = UserProfile
-        fields = ['weekly_available_hours', 'busy_notes']
+        fields = ['weekly_available_hours', 'availability_notes']
         widgets = {
             'weekly_available_hours': forms.NumberInput(attrs={'min': 0, 'max': 40}),
         }

@@ -32,6 +32,7 @@ from apps.accounts.services import (
     generate_default_slug,
     sync_sso_user,
 )
+from apps.talents.validators import validate_social_links
 
 
 class _FakeHTTPResponse:
@@ -245,9 +246,9 @@ class SyncSSOUserTests(TestCase):
         self.assertEqual(user.profile.account_role, AccountRole.USER)
         self.assertEqual(user.profile.display_name, 'John Doe')
         self.assertEqual(user.profile.slug, 'john.doe')
-        # Slim SSO sync must not populate npm/nip/faculty/study_program
-        self.assertEqual(user.profile.npm, '')
-        self.assertEqual(user.profile.nip, '')
+        # Slim SSO sync must not populate faculty/study_program and dropped legacy fields must stay absent
+        self.assertFalse(hasattr(user.profile, 'npm'))
+        self.assertFalse(hasattr(user.profile, 'nip'))
         self.assertEqual(user.profile.faculty, '')
         self.assertEqual(user.profile.study_program, '')
 
@@ -262,12 +263,12 @@ class SyncSSOUserTests(TestCase):
         self.assertEqual(second.profile.slug, 'john.doe2')
         self.assertEqual(generate_default_slug('admin@ui.ac.id'), 'admin2')
 
-    def test_relogin_preserves_custom_display_name_slug_and_manual_faculty(self):
+    def test_relogin_overwrites_display_name_while_preserving_slug_and_manual_faculty(self):
         User = get_user_model()
         user = User.objects.create_user(username='budi.santoso', password='!')
         UserProfile.objects.create(
             user=user,
-            display_name='Budi S.',
+            display_name='Budi Lama',
             slug='budi.custom',
             faculty='Fakultas Ilmu Komputer',
             study_program='Sistem Informasi',
@@ -285,7 +286,7 @@ class SyncSSOUserTests(TestCase):
         synced = sync_sso_user(updated_cas)
         synced.profile.refresh_from_db()
 
-        self.assertEqual(synced.profile.display_name, 'Budi S.')
+        self.assertEqual(synced.profile.display_name, 'Budi Santoso')
         self.assertEqual(synced.profile.slug, 'budi.custom')
         self.assertEqual(synced.profile.faculty, 'Fakultas Ilmu Komputer')
         self.assertEqual(synced.profile.study_program, 'Sistem Informasi')
@@ -574,15 +575,14 @@ class UserProfileTalentFieldsTests(TestCase):
         self.assertTrue(admin_profile.is_admin_role)
         self.assertIsNone(admin_profile.slug)
 
-    def test_cold_start_reputation_and_effective_hours_floor(self):
+    def test_cold_start_reputation_and_static_available_hours(self):
         user = sync_sso_user(CasUser(username='tirta.ui', nama='Tirta', email='tirta.ui@ui.ac.id'))
         profile = user.profile
 
         self.assertEqual(profile.s_rep, Decimal('3.50'))
         self.assertEqual(profile.review_count, 0)
         self.assertEqual(profile.weekly_available_hours, 10)
-        self.assertEqual(profile.effective_available_hours(4), 6)
-        self.assertEqual(profile.effective_available_hours(15), 0)
+        self.assertFalse(hasattr(profile, 'effective_available_hours'))
 
     def test_slug_validation_and_blank_slug_uniqueness(self):
         u1 = sync_sso_user(CasUser(username='user.one', nama='User One', email='user.one@ui.ac.id'))
@@ -601,7 +601,29 @@ class UserProfileTalentFieldsTests(TestCase):
         u1.profile.save()
         self.assertEqual(u1.profile.slug, 'tirta.01')
 
-        for bad_slug in ('admin', 'manage', 'people', 'ab', 'bad slug', '.bad', 'bad.', 'bad..slug'):
+        for bad_slug in (
+            'admin',
+            'manage',
+            'people',
+            'community',
+            'recruitments',
+            'ab',
+            'bad slug',
+            '.bad',
+            'bad.',
+            'bad..slug',
+        ):
             u2.profile.slug = bad_slug
             with self.assertRaises(ValidationError):
                 u2.profile.full_clean()
+
+        cleaned_links = validate_social_links(
+            {'linkedin': 'https://linkedin.com/in/tirta', 'website': 'https://tirta.dev'}
+        )
+        self.assertEqual(
+            cleaned_links,
+            {'linkedin': 'https://linkedin.com/in/tirta', 'website': 'https://tirta.dev'},
+        )
+        for deprecated_key in ('github', 'behance', 'dribbble'):
+            with self.assertRaises(ValidationError):
+                validate_social_links({deprecated_key: 'https://example.com/u'})

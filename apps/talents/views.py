@@ -16,8 +16,6 @@ from apps.accounts.org_mapper import (
     get_study_programs_by_faculty,
     get_ui_faculty_choices,
 )
-from apps.projects.matching import _committed_hours_map
-from apps.projects.services import get_user_committed_hours
 from apps.talents.forms import AvailabilityForm, MandatoryProfileForm, UserSkillForm
 from apps.talents.models import Skill, UserSkill
 from apps.talents.services import (
@@ -37,7 +35,6 @@ def _build_profile_context(
     skill_form=None,
 ):
     profile, _ = UserProfile.objects.get_or_create(user=user)
-    committed_hours = get_user_committed_hours(user)
     return {
         'profile': profile,
         'profile_form': profile_form or MandatoryProfileForm(instance=profile),
@@ -45,8 +42,6 @@ def _build_profile_context(
         'skill_form': skill_form or UserSkillForm(),
         'user_skills': UserSkill.objects.select_related('skill').filter(user=user),
         'curated_skills': list(Skill.objects.all()),
-        'committed_hours': committed_hours,
-        'remaining_hours': profile.effective_available_hours(committed_hours),
         'faculty_choices': get_ui_faculty_choices(),
         'prodi_map': get_study_programs_by_faculty(),
         'all_prodi_choices': all_study_programs(),
@@ -234,9 +229,7 @@ def people_directory_view(request):
             | Q(user__skills__skill__name__icontains=search_query)
         )
     if selected_faculty:
-        profiles_qs = profiles_qs.filter(
-            Q(faculty__icontains=selected_faculty) | Q(short_faculty__icontains=selected_faculty)
-        )
+        profiles_qs = profiles_qs.filter(faculty__icontains=selected_faculty)
     if selected_prodi:
         profiles_qs = profiles_qs.filter(study_program__icontains=selected_prodi)
     if selected_skill:
@@ -246,7 +239,6 @@ def people_directory_view(request):
         )
 
     profiles = list(profiles_qs.distinct().order_by('-review_count', '-s_rep', 'display_name'))
-    committed_map = _committed_hours_map([p.user_id for p in profiles])
 
     min_hours = None
     if min_hours_raw.isdigit():
@@ -254,7 +246,7 @@ def people_directory_view(request):
 
     people_cards = []
     for profile in profiles:
-        remaining = profile.effective_available_hours(committed_map.get(profile.user_id, 0))
+        remaining = profile.weekly_available_hours
         if min_hours is not None and remaining < min_hours:
             continue
         skills_list = getattr(profile.user, 'prefetched_skills', [])

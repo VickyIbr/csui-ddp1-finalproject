@@ -17,7 +17,6 @@ from apps.portfolio.services import (
     get_verified_projects_for_user,
     save_portfolio_page,
 )
-from apps.projects.services import get_user_committed_hours
 from apps.talents.forms import PortfolioIdentityForm, UserSkillForm
 from apps.talents.models import Skill, UserSkill
 
@@ -91,7 +90,6 @@ def public_profile_view(request, slug: str):
     top_skills = [us for us in user_skills if us.is_top_skill] or user_skills[:5]
     portfolio_projects = list(PortfolioProject.objects.filter(user=profile.user))
     verified_projects = get_verified_projects_for_user(profile.user)
-    committed_hours = get_user_committed_hours(profile.user)
 
     return render(
         request,
@@ -103,7 +101,7 @@ def public_profile_view(request, slug: str):
             'top_skills': top_skills,
             'portfolio_projects': portfolio_projects,
             'verified_projects': verified_projects,
-            'remaining_hours': profile.effective_available_hours(committed_hours),
+            'available_hours': profile.weekly_available_hours,
             'is_owner': is_owner,
             'portfolio_taken_down_public': False,
         },

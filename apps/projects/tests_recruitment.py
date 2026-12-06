@@ -24,7 +24,6 @@ from apps.projects.services import (
     ProjectDomainError,
     ProjectPermissionError,
     close_recruitment,
-    get_user_committed_hours,
     publish_project,
     remove_or_leave_member,
     reopen_recruitment,
@@ -137,11 +136,12 @@ class RecruitmentServicesTests(TestCase):
 
         self.assertEqual(ProjectMembership.objects.filter(role=self.role, is_active=True).count(), 2)
 
-    def test_reopened_join_commits_hours_idempotently(self):
+    def test_reopened_join_preserves_static_weekly_hours(self):
         app1 = apply_to_role(self.role, self.student1, '1')
         decide_application(app1, self.initiator, accept=True)
         close_recruitment(self.project, self.initiator)
-        self.assertEqual(get_user_committed_hours(self.student1), 6)
+        self.student1.profile.refresh_from_db()
+        self.assertEqual(self.student1.profile.weekly_available_hours, 20)
 
         # Open a second slot is available (role.slots == 2, filled == 1)
         self.project.refresh_from_db()
@@ -149,16 +149,19 @@ class RecruitmentServicesTests(TestCase):
 
         inv2 = invite_to_role(self.role, self.student2, self.initiator, 'Pengganti / Tambahan')
         membership2 = respond_to_invitation(inv2, self.student2, accept=True)
-        self.assertTrue(membership2.hours_committed)
-        self.assertEqual(get_user_committed_hours(self.student2), 6)
+        self.assertTrue(membership2.is_active)
+        self.student2.profile.refresh_from_db()
+        self.assertEqual(self.student2.profile.weekly_available_hours, 20)
 
-        # Re-closing recruitment must keep committed hours at 6 (never double deducted)
         close_recruitment(self.project, self.initiator)
-        self.assertEqual(get_user_committed_hours(self.student1), 6)
-        self.assertEqual(get_user_committed_hours(self.student2), 6)
+        self.student1.profile.refresh_from_db()
+        self.student2.profile.refresh_from_db()
+        self.assertEqual(self.student1.profile.weekly_available_hours, 20)
+        self.assertEqual(self.student2.profile.weekly_available_hours, 20)
 
         remove_or_leave_member(self.project, self.student2, self.student2)
-        self.assertEqual(get_user_committed_hours(self.student2), 0)
+        membership2.refresh_from_db()
+        self.assertFalse(membership2.is_active)
 
 
 class RecruitmentViewsTests(TestCase):
@@ -173,14 +176,12 @@ class RecruitmentViewsTests(TestCase):
             user=self.initiator,
             display_name='Inisiator R',
             faculty='Fakultas Ilmu Komputer',
-            short_faculty='Fasilkom',
             study_program='Ilmu Komputer',
         )
         UserProfile.objects.create(
             user=self.student1,
             display_name='Stud R1',
             faculty='Fakultas Ekonomi & Bisnis',
-            short_faculty='FEB',
             study_program='Akuntansi',
             weekly_available_hours=15,
         )
@@ -188,7 +189,6 @@ class RecruitmentViewsTests(TestCase):
             user=self.student2,
             display_name='Stud R2',
             faculty='Fakultas Teknik',
-            short_faculty='FT',
             study_program='Teknik Elektro',
             weekly_available_hours=15,
         )
@@ -196,7 +196,7 @@ class RecruitmentViewsTests(TestCase):
             user=self.dosen,
             account_role=AccountRole.ADMIN,
             display_name='Admin R',
-            short_faculty='FISIP',
+            faculty='FISIP',
             weekly_available_hours=15,
         )
 

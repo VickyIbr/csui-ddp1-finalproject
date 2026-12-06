@@ -304,8 +304,6 @@ class ProjectMembership(models.Model):
         on_delete=models.CASCADE,
         related_name='project_memberships',
     )
-    committed_hours_per_week = models.PositiveSmallIntegerField(default=0)
-    hours_committed = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True, db_index=True)
     joined_at = models.DateTimeField(auto_now_add=True)
     left_at = models.DateTimeField(null=True, blank=True)

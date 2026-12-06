@@ -2,7 +2,7 @@
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.projects.models import (
@@ -64,7 +64,7 @@ def publish_project(project: Project, actor, note: str = '') -> Project:
 
 @transaction.atomic
 def close_recruitment(project: Project, actor, note: str = '') -> Project:
-    """Close recruitment, auto-decline pending requests, and commit member hours idempotently."""
+    """Close recruitment and auto-decline pending requests."""
     project = Project.objects.select_for_update().get(pk=project.pk)
     _require_initiator(project, actor)
     if project.state != ProjectState.OPEN_RECRUITMENT:
@@ -81,15 +81,6 @@ def close_recruitment(project: Project, actor, note: str = '') -> Project:
         status=InvitationStatus.PENDING,
     ).update(status=InvitationStatus.DECLINED, responded_at=now)
 
-    uncommitted = (
-        ProjectMembership.objects.select_related('role')
-        .filter(project=project, is_active=True, hours_committed=False)
-    )
-    for membership in uncommitted:
-        membership.committed_hours_per_week = membership.role.min_hours_per_week
-        membership.hours_committed = True
-        membership.save(update_fields=['committed_hours_per_week', 'hours_committed'])
-
     project.state = ProjectState.CLOSED_RECRUITMENT
     project.save(update_fields=['state', 'updated_at'])
     ProjectStateAudit.objects.create(
@@ -97,7 +88,7 @@ def close_recruitment(project: Project, actor, note: str = '') -> Project:
         actor=actor,
         from_state=ProjectState.OPEN_RECRUITMENT,
         to_state=ProjectState.CLOSED_RECRUITMENT,
-        note=note or 'Rekrutmen ditutup dan komitmen jam tim dikunci.',
+        note=note or 'Rekrutmen ditutup.',
     )
     return project
 
@@ -154,7 +145,7 @@ def delete_project(project: Project, actor) -> None:
 
 @transaction.atomic
 def remove_or_leave_member(project: Project, member_user, actor) -> ProjectMembership:
-    """Deactivate an active membership and release its committed weekly hours immediately."""
+    """Deactivate an active membership immediately."""
     if not actor or (actor.id != project.initiator_id and actor.id != member_user.id):
         raise ProjectPermissionError('Kamu tidak memiliki izin untuk mengeluarkan anggota ini.')
 
@@ -167,31 +158,9 @@ def remove_or_leave_member(project: Project, member_user, actor) -> ProjectMembe
         raise ProjectDomainError('Keanggotaan aktif tidak ditemukan.')
 
     membership.is_active = False
-    membership.committed_hours_per_week = 0
-    membership.hours_committed = False
     membership.left_at = timezone.now()
-    membership.save(
-        update_fields=['is_active', 'committed_hours_per_week', 'hours_committed', 'left_at']
-    )
+    membership.save(update_fields=['is_active', 'left_at'])
     return membership
-
-
-def get_user_committed_hours(user) -> int:
-    """Return sum of weekly hours committed to active, unfinished, non-taken-down projects."""
-    if not user or not getattr(user, 'is_authenticated', False):
-        return 0
-    total = (
-        ProjectMembership.objects.filter(
-            user=user,
-            is_active=True,
-            hours_committed=True,
-            project__is_work_finished=False,
-            project__is_taken_down=False,
-        )
-        .aggregate(total=Sum('committed_hours_per_week'))
-        .get('total')
-    )
-    return int(total or 0)
 
 
 def get_user_verified_projects(user):
