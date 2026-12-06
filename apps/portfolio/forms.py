@@ -1,5 +1,7 @@
 """Form for selecting portfolio mode and uploading/pasting sanitized HTML."""
 
+import datetime
+
 from django import forms
 from django.core.exceptions import ValidationError
 
@@ -10,6 +12,19 @@ from apps.portfolio.sanitizer import (
     sanitize_portfolio_html,
 )
 from apps.talents.validators import validate_http_url
+
+
+def _parse_month_str(raw: str, label: str) -> datetime.date | None:
+    cleaned = (raw or '').strip()
+    if not cleaned:
+        return None
+    parts = cleaned.split('-')
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
+        raise ValidationError(f'{label} harus menggunakan format Bulan dan Tahun yang valid.')
+    year, month = int(parts[0]), int(parts[1])
+    if not (1950 <= year <= 2100 and 1 <= month <= 12):
+        raise ValidationError(f'{label} berada di luar rentang tahun atau bulan yang valid.')
+    return datetime.date(year, month, 1)
 
 
 class PortfolioEditorForm(forms.ModelForm):
@@ -53,23 +68,18 @@ class PortfolioEditorForm(forms.ModelForm):
 
 
 class PortfolioProjectForm(forms.ModelForm):
-    """Add or edit a manual portfolio showcase project item."""
+    """Add or edit a portfolio showcase project item with month-only period."""
 
-    display_order = forms.IntegerField(
-        required=False,
-        min_value=0,
-        max_value=999,
-        initial=0,
-        label='Urutan Tampil',
-    )
+    start_month = forms.CharField(required=False, max_length=7, label='Periode Mulai')
+    end_month = forms.CharField(required=False, max_length=7, label='Periode Selesai')
+    is_ongoing = forms.BooleanField(required=False, label='Masih berlangsung (Present)')
 
     class Meta:
         model = PortfolioProject
-        fields = ['title', 'role_title', 'timeframe', 'description', 'project_url', 'display_order']
+        fields = ['title', 'role_title', 'description', 'project_url', 'is_ongoing']
         labels = {
             'title': 'Nama Proyek / Karya',
             'role_title': 'Peranmu',
-            'timeframe': 'Periode / Waktu',
             'description': 'Deskripsi Singkat',
             'project_url': 'Tautan Proyek (Opsional)',
         }
@@ -77,15 +87,43 @@ class PortfolioProjectForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'rows': 3}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk:
+            if self.instance.start_date:
+                self.fields['start_month'].initial = self.instance.start_date.strftime('%Y-%m')
+            if self.instance.end_date:
+                self.fields['end_month'].initial = self.instance.end_date.strftime('%Y-%m')
+
     def clean_title(self):
         value = ' '.join((self.cleaned_data.get('title') or '').strip().split())
         if not value:
             raise ValidationError('Nama proyek wajib diisi.')
         return value[:120]
 
-    def clean_display_order(self):
-        value = self.cleaned_data.get('display_order')
-        return 0 if value is None else value
-
     def clean_project_url(self):
         return validate_http_url(self.cleaned_data.get('project_url', ''))
+
+    def clean(self):
+        cleaned = super().clean()
+        start_date = _parse_month_str(cleaned.get('start_month', ''), 'Periode mulai')
+        is_ongoing = bool(cleaned.get('is_ongoing'))
+        end_date = None if is_ongoing else _parse_month_str(cleaned.get('end_month', ''), 'Periode selesai')
+
+        if end_date and not start_date:
+            raise ValidationError('Isi periode mulai jika menentukan periode selesai.')
+        if start_date and end_date and end_date < start_date:
+            raise ValidationError('Periode selesai tidak boleh lebih awal dari periode mulai.')
+
+        cleaned['start_date'] = start_date
+        cleaned['end_date'] = end_date
+        return cleaned
+
+    def save(self, commit=True):
+        item = super().save(commit=False)
+        item.start_date = self.cleaned_data.get('start_date')
+        item.end_date = self.cleaned_data.get('end_date')
+        item.is_ongoing = bool(self.cleaned_data.get('is_ongoing'))
+        if commit:
+            item.save()
+        return item

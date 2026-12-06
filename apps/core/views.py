@@ -1,10 +1,17 @@
+import uuid
+
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist
+from django.core.paginator import Paginator
 from django.db.models.functions import Coalesce
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_GET, require_POST
 from django.views.generic import TemplateView
 
-from apps.core.models import Announcement, SiteConfig
+from apps.core.models import Announcement, Notification, SiteConfig
+from apps.core.notifications import mark_all_notifications_read, mark_notification_read
 from apps.projects.models import Project, ProjectState
 from apps.talents.models import Skill
 
@@ -92,3 +99,48 @@ def announcement_detail_view(request, slug: str):
             'announcements_enabled': config.announcements_enabled,
         },
     )
+
+
+@login_required
+@require_GET
+def notification_list_view(request):
+    """Render authenticated user's notification feed."""
+    qs = Notification.objects.filter(recipient=request.user).order_by('-created_at')
+    paginator = Paginator(qs, 20)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    unread_count = qs.filter(is_read=False).count()
+    return render(
+        request,
+        'core/notification_list.html',
+        {
+            'notifications': page_obj.object_list,
+            'page_obj': page_obj,
+            'unread_count': unread_count,
+        },
+    )
+
+
+@login_required
+@require_POST
+def notification_read_view(request, pk: uuid.UUID):
+    """Mark one owned notification as read and redirect to its target detail URL."""
+    notif = mark_notification_read(request.user, pk)
+    if notif is None:
+        raise Http404('Notifikasi tidak ditemukan.')
+
+    target = notif.target_url.strip()
+    if target and url_has_allowed_host_and_scheme(
+        url=target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(target)
+    return redirect('core:notification_list')
+
+
+@login_required
+@require_POST
+def notification_read_all_view(request):
+    """Mark all unread notifications for the current user as read."""
+    mark_all_notifications_read(request.user)
+    return redirect('core:notification_list')

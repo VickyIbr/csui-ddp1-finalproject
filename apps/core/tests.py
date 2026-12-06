@@ -19,7 +19,8 @@ from django.utils import timezone
 from apps.accounts.cas import CasUser
 from apps.accounts.models import AccountRole, UserProfile
 from apps.accounts.services import authenticate_internal_admin, sync_sso_user
-from apps.core.models import Announcement, SiteConfig
+from apps.core.models import Announcement, Notification, NotificationType, SiteConfig
+from apps.core.notifications import notify_user
 from apps.execution.models import Milestone
 from apps.portfolio.models import PortfolioMode, PortfolioPage
 from apps.projects.models import (
@@ -649,4 +650,61 @@ class SeedProductionCommandTests(TestCase):
                 superadmin_email='super@example.com',
                 stdout=StringIO(),
             )
+
+
+class NotificationFlowTests(TestCase):
+    def setUp(self):
+        self.user_a = sync_sso_user(
+            CasUser(username='notif.a', nama='Notif A', email='notif.a@ui.ac.id')
+        )
+        self.user_b = sync_sso_user(
+            CasUser(username='notif.b', nama='Notif B', email='notif.b@ui.ac.id')
+        )
+
+    def test_notifications_require_login_and_enforce_owner_isolation(self):
+        anon_res = self.client.get(reverse('core:notification_list'))
+        self.assertEqual(anon_res.status_code, 302)
+        self.assertIn('/accounts/login/', anon_res['Location'])
+
+        notif_a = notify_user(
+            self.user_a,
+            NotificationType.APPLICATION_NEW,
+            'Lamaran Baru Masuk',
+            body='Ada kandidat baru.',
+            target_url='/recruitments/',
+        )
+        notif_b = notify_user(
+            self.user_b,
+            NotificationType.INVITATION_NEW,
+            'Undangan Baru',
+            body='Kamu diundang.',
+            target_url='/recruitments/my-recruitment/',
+        )
+
+        # User B cannot mark User A's notification read (IDOR -> 404)
+        self.client.force_login(self.user_b)
+        idor_res = self.client.post(reverse('core:notification_read', args=[notif_a.id]))
+        self.assertEqual(idor_res.status_code, 404)
+        notif_a.refresh_from_db()
+        self.assertFalse(notif_a.is_read)
+
+        # User A reads list, marks single read -> redirects to target_url, then marks all read
+        self.client.force_login(self.user_a)
+        list_res = self.client.get(reverse('core:notification_list'))
+        self.assertEqual(list_res.status_code, 200)
+        self.assertContains(list_res, 'Lamaran Baru Masuk')
+        self.assertNotContains(list_res, 'Undangan Baru')
+
+        read_res = self.client.post(reverse('core:notification_read', args=[notif_a.id]))
+        self.assertRedirects(read_res, '/recruitments/', fetch_redirect_response=False)
+        notif_a.refresh_from_db()
+        self.assertTrue(notif_a.is_read)
+
+        notif_a2 = notify_user(self.user_a, NotificationType.BROADCAST, 'Info Kampus')
+        read_all_res = self.client.post(reverse('core:notification_read_all'))
+        self.assertRedirects(read_all_res, reverse('core:notification_list'))
+        notif_a2.refresh_from_db()
+        self.assertTrue(notif_a2.is_read)
+        notif_b.refresh_from_db()
+        self.assertFalse(notif_b.is_read)
 

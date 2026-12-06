@@ -1,5 +1,7 @@
 """In-app Admin & Superadmin Dashboard views (/manage/)."""
 
+import uuid
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.db.models import Q
@@ -30,8 +32,18 @@ from apps.core.manage_services import (
     update_admin_account,
 )
 from apps.core.models import Announcement, ModerationAudit, SiteConfig
+from apps.core.notifications import broadcast_announcement_notification
 from apps.projects.models import CategoryRecommendation, Project
 from apps.talents.models import Skill
+
+
+def _parse_uuid(raw: str | None) -> uuid.UUID | None:
+    if not raw:
+        return None
+    try:
+        return uuid.UUID(str(raw).strip())
+    except (ValueError, TypeError):
+        return None
 
 
 @admin_required
@@ -63,16 +75,17 @@ def manage_dashboard_view(request):
 
 @admin_required
 def manage_announcements_view(request):
-    """Create, edit, publish, and toggle visibility of campus announcements."""
+    """Create, edit, publish, and broadcast campus notifications."""
     config = SiteConfig.get_solo()
     editing = None
-    edit_id = request.GET.get('edit')
-    if edit_id and edit_id.isdigit():
-        editing = Announcement.objects.filter(pk=int(edit_id)).first()
+    edit_uuid = _parse_uuid(request.GET.get('edit'))
+    if edit_uuid is not None:
+        editing = Announcement.objects.filter(pk=edit_uuid).first()
 
     if request.method == 'POST':
-        target_id = request.POST.get('announcement_id')
-        instance = Announcement.objects.filter(pk=int(target_id)).first() if target_id and target_id.isdigit() else None
+        target_uuid = _parse_uuid(request.POST.get('announcement_id'))
+        instance = Announcement.objects.filter(pk=target_uuid).first() if target_uuid is not None else None
+        was_published = bool(instance and instance.is_published)
         form = AnnouncementForm(request.POST, instance=instance)
         if form.is_valid():
             item = form.save(commit=False)
@@ -81,7 +94,9 @@ def manage_announcements_view(request):
             if item.is_published and item.published_at is None:
                 item.published_at = timezone.now()
             item.save()
-            messages.success(request, 'Pengumuman berhasil disimpan.')
+            if item.is_published and not was_published:
+                broadcast_announcement_notification(item)
+            messages.success(request, 'Broadcast notifikasi berhasil disimpan.')
             return redirect('manage:announcements')
         editing = instance
     else:
@@ -102,11 +117,11 @@ def manage_announcements_view(request):
 
 @admin_required
 @require_POST
-def manage_announcement_delete_view(request, pk: int):
+def manage_announcement_delete_view(request, pk: uuid.UUID):
     """Delete an announcement."""
     item = get_object_or_404(Announcement, pk=pk)
     item.delete()
-    messages.success(request, 'Pengumuman berhasil dihapus.')
+    messages.success(request, 'Broadcast berhasil dihapus.')
     return redirect('manage:announcements')
 
 
@@ -161,7 +176,7 @@ def manage_moderation_view(request):
 
 @admin_required
 @require_POST
-def manage_project_takedown_view(request, pk: int):
+def manage_project_takedown_view(request, pk: uuid.UUID):
     """Soft-takedown a project with reason."""
     project = get_object_or_404(Project, pk=pk)
     try:
@@ -174,7 +189,7 @@ def manage_project_takedown_view(request, pk: int):
 
 @admin_required
 @require_POST
-def manage_project_restore_view(request, pk: int):
+def manage_project_restore_view(request, pk: uuid.UUID):
     """Restore a previously taken-down project."""
     project = get_object_or_404(Project, pk=pk)
     restore_project(project, request.user, request.POST.get('reason', ''))
@@ -184,7 +199,7 @@ def manage_project_restore_view(request, pk: int):
 
 @admin_required
 @require_POST
-def manage_portfolio_takedown_view(request, pk: int):
+def manage_portfolio_takedown_view(request, pk: uuid.UUID):
     """Soft-takedown a user's public portfolio with reason."""
     profile = get_object_or_404(UserProfile, pk=pk)
     try:
@@ -197,7 +212,7 @@ def manage_portfolio_takedown_view(request, pk: int):
 
 @admin_required
 @require_POST
-def manage_portfolio_restore_view(request, pk: int):
+def manage_portfolio_restore_view(request, pk: uuid.UUID):
     """Restore a previously taken-down user portfolio."""
     profile = get_object_or_404(UserProfile, pk=pk)
     restore_portfolio(profile, request.user, request.POST.get('reason', ''))
@@ -240,7 +255,7 @@ def manage_catalog_view(request):
 
 @admin_required
 @require_POST
-def manage_skill_delete_view(request, pk: int):
+def manage_skill_delete_view(request, pk: uuid.UUID):
     """Delete an unused skill from the curated catalog."""
     skill = get_object_or_404(Skill, pk=pk)
     try:
@@ -253,7 +268,7 @@ def manage_skill_delete_view(request, pk: int):
 
 @admin_required
 @require_POST
-def manage_category_delete_view(request, pk: int):
+def manage_category_delete_view(request, pk: uuid.UUID):
     """Delete a category recommendation."""
     cat = get_object_or_404(CategoryRecommendation, pk=pk)
     cat.delete()

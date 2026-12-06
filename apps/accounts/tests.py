@@ -580,14 +580,23 @@ class UserProfileTalentFieldsTests(TestCase):
         self.assertTrue(admin_profile.is_admin_role)
         self.assertIsNone(admin_profile.slug)
 
-    def test_cold_start_reputation_and_static_available_hours(self):
+    def test_static_available_hours_and_removed_numeric_reputation(self):
         user = sync_sso_user(CasUser(username='tirta.ui', nama='Tirta', email='tirta.ui@ui.ac.id'))
         profile = user.profile
 
-        self.assertEqual(profile.s_rep, Decimal('3.50'))
-        self.assertEqual(profile.review_count, 0)
+        self.assertFalse(hasattr(profile, 's_rep'))
+        self.assertFalse(hasattr(profile, 'review_count'))
         self.assertEqual(profile.weekly_available_hours, 10)
         self.assertFalse(hasattr(profile, 'effective_available_hours'))
+
+    def test_login_page_displays_sso_disclaimer_and_organization_email_tab(self):
+        response = self.client.get(reverse('accounts:login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            'CampuMatch hanya dapat digunakan oleh Mahasiswa Universitas Indonesia yang memiliki akun SSO UI.',
+        )
+        self.assertContains(response, 'Email (Organisasi)')
 
     def test_slug_validation_and_blank_slug_uniqueness(self):
         u1 = sync_sso_user(CasUser(username='user.one', nama='User One', email='user.one@ui.ac.id'))

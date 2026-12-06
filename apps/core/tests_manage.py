@@ -3,7 +3,14 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import AccountRole, UserProfile
-from apps.core.models import Announcement, ModerationAudit, ModerationTargetType, SiteConfig
+from apps.core.models import (
+    Announcement,
+    ModerationAudit,
+    ModerationTargetType,
+    Notification,
+    NotificationType,
+    SiteConfig,
+)
 from apps.projects.models import CategoryRecommendation, Project, ProjectState
 from apps.talents.models import Skill, SkillCategory
 
@@ -88,6 +95,13 @@ class ManageDashboardRBACAndModerationTests(TestCase):
         )
         self.assertRedirects(create_res, reverse('manage:announcements'))
         ann = Announcement.objects.get(title='Pendaftaran Gemastik Dibuka')
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.user,
+                notification_type=NotificationType.BROADCAST,
+                title='Pendaftaran Gemastik Dibuka',
+            ).exists()
+        )
 
         # Public sees announcement when enabled
         self.client.logout()
@@ -135,6 +149,13 @@ class ManageDashboardRBACAndModerationTests(TestCase):
 
         self.assertEqual(ModerationAudit.objects.filter(target_type=ModerationTargetType.PROJECT).count(), 1)
         self.assertEqual(ModerationAudit.objects.filter(target_type=ModerationTargetType.PORTFOLIO).count(), 1)
+        self.assertGreaterEqual(
+            Notification.objects.filter(
+                recipient=self.user,
+                notification_type=NotificationType.MODERATION,
+            ).count(),
+            2,
+        )
 
         # Restore both
         self.client.post(reverse('manage:project_restore', args=[self.project.id]), {'reason': 'Sudah diperbaiki'})
