@@ -114,26 +114,32 @@ class TalentsViewsTests(TestCase):
         self.skill = Skill.objects.create(name='Django', category=SkillCategory.TECH, is_verified=True)
         SkillAlias.objects.create(alias_name='DRF-Alt', skill=self.skill)
 
-    def test_anonymous_redirects_to_login_on_edit_but_allows_people_directory(self):
+    def test_anonymous_redirects_to_login_on_edit_and_serves_community_with_people_404(self):
         response = self.client.get(reverse('talents:profile_edit'))
         self.assertEqual(response.status_code, 302)
         self.assertIn('/accounts/login/', response['Location'])
 
-        people_res = self.client.get(reverse('people'))
-        self.assertEqual(people_res.status_code, 200)
-        self.assertContains(people_res, 'Budi UI')
-        self.assertContains(people_res, '@budi.ui')
+        self.assertEqual(self.client.get('/people/').status_code, 404)
+        self.assertEqual(reverse('community'), '/community/')
 
-    def test_mandatory_profile_edit_saves_faculty_prodi_hours_and_cc0_avatar(self):
+        community_res = self.client.get(reverse('community'))
+        self.assertEqual(community_res.status_code, 200)
+        self.assertContains(community_res, 'Komunitas')
+        self.assertContains(community_res, 'Budi UI')
+        self.assertContains(community_res, '@budi.ui')
+        self.assertNotContains(community_res, 'Terapkan Filter')
+
+    def test_mandatory_profile_edit_locks_display_name_saves_username_notes_and_avatar(self):
         self.client.force_login(self.user)
         response = self.client.post(
             reverse('talents:profile_edit'),
             {
-                'display_name': 'Tirta Pratama',
+                'slug': 'tirta.custom',
+                'display_name': 'Nama Palsu',
                 'faculty': 'Fakultas Ilmu Komputer',
                 'study_program': 'Ilmu Komputer',
                 'weekly_available_hours': 18,
-                'busy_notes': 'Kosong sore hari',
+                'availability_notes': 'Banyak waktu di hari Selasa dan Kamis sore',
                 'avatar_style': 'lorelei',
                 'avatar_seed': 'tirta-seed',
             },
@@ -141,26 +147,57 @@ class TalentsViewsTests(TestCase):
         self.assertRedirects(response, reverse('talents:profile_edit'))
         profile = UserProfile.objects.get(user=self.user)
         self.assertTrue(profile.is_profile_complete)
+        self.assertEqual(profile.display_name, 'Tirta UI')
+        self.assertEqual(profile.slug, 'tirta.custom')
         self.assertEqual(profile.faculty, 'Fakultas Ilmu Komputer')
         self.assertEqual(profile.study_program, 'Ilmu Komputer')
         self.assertEqual(profile.weekly_available_hours, 18)
+        self.assertEqual(profile.availability_notes, 'Banyak waktu di hari Selasa dan Kamis sore')
         self.assertEqual(profile.avatar_style, 'lorelei')
         self.assertIn('lorelei/svg?seed=tirta-seed', profile.avatar_url)
 
-    def test_mandatory_profile_edit_rejects_non_cc0_avatar_style(self):
+    def test_mandatory_profile_rejects_non_cc0_avatar_and_invalid_or_duplicate_username(self):
         self.client.force_login(self.user)
-        response = self.client.post(
+        bad_avatar = self.client.post(
             reverse('talents:profile_edit'),
             {
-                'display_name': 'Tirta Pratama',
+                'slug': 'tirta.ui',
                 'faculty': 'Fakultas Ilmu Komputer',
                 'study_program': 'Ilmu Komputer',
                 'weekly_available_hours': 12,
                 'avatar_style': 'avataaars',
             },
         )
-        self.assertEqual(response.status_code, 400)
-        self.assertTrue(response.context['profile_form'].errors.get('avatar_style'))
+        self.assertEqual(bad_avatar.status_code, 400)
+        self.assertTrue(bad_avatar.context['profile_form'].errors.get('avatar_style'))
+
+        for bad_slug in ('', 'budi.ui', 'BUDI.UI', 'community', 'recruitments'):
+            res = self.client.post(
+                reverse('talents:profile_edit'),
+                {
+                    'slug': bad_slug,
+                    'faculty': 'Fakultas Ilmu Komputer',
+                    'study_program': 'Ilmu Komputer',
+                    'weekly_available_hours': 12,
+                    'avatar_style': 'notionists',
+                },
+            )
+            self.assertEqual(res.status_code, 400)
+            self.assertTrue(res.context['profile_form'].errors.get('slug'))
+
+    def test_username_check_htmx_endpoint_returns_live_status(self):
+        self.client.force_login(self.user)
+        current = self.client.get(reverse('talents:username_check'), {'slug': 'tirta.ui'})
+        self.assertContains(current, 'Username aktifmu saat ini')
+
+        taken = self.client.get(reverse('talents:username_check'), {'slug': 'budi.ui'})
+        self.assertContains(taken, 'sudah digunakan')
+
+        reserved = self.client.get(reverse('talents:username_check'), {'slug': 'community'})
+        self.assertContains(reserved, 'dicadangkan')
+
+        available = self.client.get(reverse('talents:username_check'), {'slug': 'tirta.baru'})
+        self.assertContains(available, 'Username tersedia')
 
     def test_htmx_curated_skill_add_toggle_and_owner_scoped_delete(self):
         self.client.force_login(self.user)
@@ -213,7 +250,7 @@ class TalentsViewsTests(TestCase):
         self.assertEqual(del_res.status_code, 200)
         self.assertFalse(UserSkill.objects.filter(id=user_skill.id).exists())
 
-    def test_people_directory_excludes_admins_and_taken_down_portfolios(self):
+    def test_community_directory_excludes_admins_taken_down_and_supports_seeded_pagination(self):
         User = get_user_model()
         admin_user = User.objects.create_user(username='admin.dir', email='admindir@ui.ac.id', password='x', is_staff=True)
         UserProfile.objects.create(
@@ -223,18 +260,65 @@ class TalentsViewsTests(TestCase):
         )
         UserProfile.objects.filter(user=self.other_user).update(is_portfolio_taken_down=True)
 
-        people_res = self.client.get(reverse('people'))
-        self.assertEqual(people_res.status_code, 200)
-        self.assertContains(people_res, 'Tirta UI')
-        self.assertNotContains(people_res, 'Admin Hidden')
-        self.assertNotContains(people_res, 'Budi UI')
+        comm_res = self.client.get(reverse('community'))
+        self.assertEqual(comm_res.status_code, 200)
+        self.assertContains(comm_res, 'Tirta UI')
+        self.assertNotContains(comm_res, 'Admin Hidden')
+        self.assertNotContains(comm_res, 'Budi UI')
 
-    def test_talents_and_people_templates_respect_ui_guards(self):
-        people_html = self.client.get(reverse('people')).content.decode('utf-8')
+        # Re-enable Budi + create 10 extra members (12 total) to verify seeded pagination
+        UserProfile.objects.filter(user=self.other_user).update(is_portfolio_taken_down=False)
+        upsert_user_skill(self.other_user, 'Django', proficiency=5, is_top_skill=True)
+        for idx in range(1, 11):
+            extra = User.objects.create_user(username=f'member{idx}.ui')
+            UserProfile.objects.create(
+                user=extra,
+                account_role=AccountRole.USER,
+                display_name=f'Member {idx:02d}',
+                slug=f'member.{idx:02d}',
+                faculty='Fakultas Teknik',
+            )
+
+        page1 = self.client.get(reverse('community'), {'seed': 'seed2026', 'page': 1})
+        page2 = self.client.get(reverse('community'), {'seed': 'seed2026', 'page': 2})
+        p1_slugs = [c['profile'].slug for c in page1.context['community_cards']]
+        p2_slugs = [c['profile'].slug for c in page2.context['community_cards']]
+        self.assertEqual(len(p1_slugs), 10)
+        self.assertEqual(len(p2_slugs), 2)
+        self.assertEqual(len(set(p1_slugs) | set(p2_slugs)), 12)
+
+        # HTMX search + refresh shuffle
+        htmx_search = self.client.get(
+            reverse('community'),
+            {'q': 'Django', 'seed': 'seed2026'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertTemplateUsed(htmx_search, 'talents/partials/community_results.html')
+        self.assertContains(htmx_search, 'Budi UI')
+        self.assertNotContains(htmx_search, 'Member 01')
+
+        shuffled = self.client.get(
+            reverse('community'),
+            {'seed': 'seed2026', 'shuffle': '1'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(shuffled.status_code, 200)
+        self.assertNotEqual(shuffled.context['seed'], 'seed2026')
+        self.assertIn('seed=', shuffled['HX-Push-Url'])
+        self.assertNotIn('shuffle=1', shuffled['HX-Push-Url'])
+
+    def test_talents_and_community_templates_respect_ui_guards(self):
+        community_html = self.client.get(reverse('community')).content.decode('utf-8')
         self.client.force_login(self.user)
         edit_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
 
-        for html in (people_html, edit_html):
+        self.assertIn('Pilih Avatar', edit_html)
+        self.assertIn('Nama Lengkap (SSO UI)', edit_html)
+        self.assertIn('Catatan Jam Luang', edit_html)
+        self.assertNotIn('Terpakai', edit_html)
+        self.assertNotIn('type="text" name="avatar_seed"', edit_html)
+
+        for html in (community_html, edit_html):
             for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', 'text-[', '—'):
                 self.assertNotIn(forbidden, html)
             self.assertIn('min-h-11', html)

@@ -415,12 +415,12 @@ class MultiAuthAndSSOViewsTests(TestCase):
 
     @override_settings(DEBUG=False, SSO_UI_DEV_LOGIN=False)
     def test_sso_login_redirects_to_cas_and_validates_next(self):
-        response = self.client.get(reverse('accounts:sso_login'), {'next': '/projects/'})
+        response = self.client.get(reverse('accounts:sso_login'), {'next': '/recruitments/'})
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response['Location'].startswith('https://sso.ui.ac.id/cas2/login?'))
         self.assertIn('service=', response['Location'])
         self.assertNotIn('next=', response['Location'].split('service=')[1])
-        self.assertEqual(self.client.session['sso_next'], '/projects/')
+        self.assertEqual(self.client.session['sso_next'], '/recruitments/')
 
         for unsafe_next in ('//evil.com', 'https://evil.com/phish'):
             self.client.get(reverse('accounts:sso_login'), {'next': unsafe_next})

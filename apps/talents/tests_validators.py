@@ -19,7 +19,7 @@ class ValidatorsTests(SimpleTestCase):
         self.assertEqual(validate_public_slug('abc'), 'abc')
 
     def test_validate_public_slug_rejects_reserved_and_invalid_patterns(self):
-        for slug in ('admin', 'Projects', 'api', 'campumatch', 'manage', 'people', 'announcements', 'dashboard'):
+        for slug in ('admin', 'Projects', 'recruitments', 'api', 'campumatch', 'manage', 'people', 'community', 'announcements', 'dashboard'):
             self.assertIn(slug.lower(), RESERVED_SLUGS)
             with self.assertRaises(ValidationError):
                 validate_public_slug(slug)
@@ -46,20 +46,21 @@ class ValidatorsTests(SimpleTestCase):
 
     def test_validate_social_links_enforces_allowed_keys_and_safe_urls(self):
         cleaned = validate_social_links({
-            'GitHub': 'https://github.com/tirta',
-            'linkedin': ' https://linkedin.com/in/tirta ',
-            'website': '',
+            'LinkedIn': ' https://linkedin.com/in/tirta ',
+            'website': 'https://tirta.dev',
         })
         self.assertEqual(
             cleaned,
             {
-                'github': 'https://github.com/tirta',
                 'linkedin': 'https://linkedin.com/in/tirta',
+                'website': 'https://tirta.dev',
             },
         )
+        self.assertEqual(validate_social_links({'website': ''}), {})
+
+        for disallowed_key in ('twitter', 'github', 'behance', 'dribbble'):
+            with self.assertRaises(ValidationError):
+                validate_social_links({disallowed_key: 'https://example.com/tirta'})
 
         with self.assertRaises(ValidationError):
-            validate_social_links({'twitter': 'https://x.com/tirta'})
-
-        with self.assertRaises(ValidationError):
-            validate_social_links({'github': 'javascript:alert(1)'})
+            validate_social_links({'linkedin': 'javascript:alert(1)'})

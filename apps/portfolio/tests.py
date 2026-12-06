@@ -14,13 +14,12 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.user = User.objects.create_user(username='tirta.ui')
         self.profile = UserProfile.objects.create(
             user=self.user,
-            npm='2306400001',
-            role='mahasiswa',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
             slug='tirta',
             headline='Fullstack & UI/UX',
             bio='Suka proyek lintas fakultas.',
+            availability_notes='Banyak waktu di hari Sabtu',
         )
         skill = Skill.objects.create(name='FastAPI', category=SkillCategory.TECH)
         UserSkill.objects.create(user=self.user, skill=skill, proficiency=4)
@@ -81,19 +80,38 @@ class PortfolioViewsAndSecurityTests(TestCase):
 
     def test_dot_slug_portfolio_identity_projects_crud_and_takedown(self):
         self.client.force_login(self.user)
-        # Update slug to dot-containing handle + bio + social links
+        # Update username/slug from Profil Saya
+        slug_res = self.client.post(
+            reverse('talents:profile_edit'),
+            {
+                'slug': 'john.doe',
+                'faculty': 'Fakultas Ilmu Komputer',
+                'study_program': 'Ilmu Komputer',
+                'weekly_available_hours': 10,
+                'availability_notes': 'Banyak waktu di hari Sabtu',
+                'avatar_style': 'notionists',
+            },
+        )
+        self.assertRedirects(slug_res, reverse('talents:profile_edit'))
+
+        # Update headline, bio & lean social links (linkedin & website only)
         id_res = self.client.post(
             reverse('portfolio:identity_update'),
             {
-                'slug': 'john.doe',
                 'headline': 'Product Builder',
                 'bio': 'Deskripsi portofolio.',
+                'linkedin': 'https://linkedin.com/in/johndoe',
+                'website': 'https://johndoe.dev',
                 'github': 'https://github.com/johndoe',
             },
         )
         self.assertRedirects(id_res, reverse('portfolio:editor'))
         self.profile.refresh_from_db()
         self.assertEqual(self.profile.slug, 'john.doe')
+        self.assertEqual(
+            self.profile.social_links,
+            {'linkedin': 'https://linkedin.com/in/johndoe', 'website': 'https://johndoe.dev'},
+        )
 
         # Add, edit, and view manual PortfolioProject on /@john.doe/
         add_res = self.client.post(

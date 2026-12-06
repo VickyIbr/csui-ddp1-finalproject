@@ -16,6 +16,7 @@ from apps.projects.models import (
     ProjectInvitation,
     ProjectMembership,
     ProjectRole,
+    ProjectRoleSkill,
     ProjectState,
     ProjectStateAudit,
 )
@@ -29,6 +30,7 @@ from apps.projects.services import (
     remove_or_leave_member,
     reopen_recruitment,
 )
+from apps.talents.models import Skill, SkillCategory
 
 
 class ProjectFSMServicesTests(TestCase):
@@ -337,9 +339,9 @@ class ProjectViewsTests(TestCase):
         project.refresh_from_db()
         self.assertEqual(project.state, ProjectState.OPEN_RECRUITMENT)
 
-        # Directory listing visible to other user once published
+        # Directory listing visible to other user once published via search q
         self.client.force_login(self.other)
-        list_res = self.client.get(reverse('projects:list'), {'faculty': 'Ilmu Komputer'})
+        list_res = self.client.get(reverse('projects:list'), {'q': 'Ilmu Komputer'})
         self.assertContains(list_res, 'Platform Smart Kampus')
 
         # Non-owner cannot delete
@@ -379,5 +381,51 @@ class ProjectViewsTests(TestCase):
             self.assertIsNone(bad_hover_pair.search(html))
             self.assertIn('min-h-11', html)
             self.assertIn('cursor-pointer', html)
+
+    def test_recruitments_htmx_search_status_pagination_and_old_route_404(self):
+        self.assertEqual(reverse('projects:list'), '/recruitments/')
+        self.assertEqual(self.client.get('/projects/').status_code, 404)
+
+        rust_skill = Skill.objects.create(name='Rust', category=SkillCategory.TECH, is_verified=True)
+        for idx in range(1, 12):
+            state = ProjectState.CLOSED_RECRUITMENT if idx == 1 else ProjectState.OPEN_RECRUITMENT
+            proj = Project.objects.create(
+                initiator=self.initiator,
+                title=f'Rekrutmen Tim #{idx:02d}',
+                category='Riset' if idx == 11 else 'Kompetisi / Lomba',
+                problem_statement='Kolaborasi riset.',
+                target_output='Prototipe',
+                state=state,
+            )
+            role = ProjectRole.objects.create(project=proj, title='Engineer', slots=1, min_hours_per_week=5)
+            if idx == 11:
+                ProjectRoleSkill.objects.create(role=role, skill=rust_skill)
+
+        page1 = self.client.get(reverse('projects:list'))
+        self.assertEqual(page1.status_code, 200)
+        self.assertEqual(len(page1.context['projects']), 9)
+        self.assertNotContains(page1, 'Terapkan Filter')
+
+        page2 = self.client.get(reverse('projects:list'), {'page': 2})
+        self.assertEqual(page2.status_code, 200)
+        self.assertEqual(len(page2.context['projects']), 2)
+
+        htmx_skill = self.client.get(
+            reverse('projects:list'),
+            {'q': 'Rust', 'state': ProjectState.OPEN_RECRUITMENT},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(htmx_skill.status_code, 200)
+        self.assertTemplateUsed(htmx_skill, 'projects/partials/recruitment_results.html')
+        self.assertContains(htmx_skill, 'Rekrutmen Tim #11')
+        self.assertNotContains(htmx_skill, 'Rekrutmen Tim #01')
+
+        htmx_closed = self.client.get(
+            reverse('projects:list'),
+            {'state': ProjectState.CLOSED_RECRUITMENT},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertContains(htmx_closed, 'Rekrutmen Tim #01')
+        self.assertNotContains(htmx_closed, 'Rekrutmen Tim #11')
 
 

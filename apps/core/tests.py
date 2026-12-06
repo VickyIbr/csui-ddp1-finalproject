@@ -5,17 +5,20 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.formats import localize
 
 from apps.accounts.cas import CasUser
 from apps.accounts.models import AccountRole, UserProfile
 from apps.accounts.services import sync_sso_user
-from apps.core.models import SiteConfig
+from apps.core.models import Announcement, SiteConfig
 from apps.execution.models import Milestone
 from apps.portfolio.models import PortfolioMode, PortfolioPage
 from apps.portfolio.sanitizer import PORTFOLIO_CSP
@@ -108,7 +111,9 @@ class LandingPageTests(TestCase):
             'CampuMatch',
             'Beranda',
             'Rekrutmen',
-            'People',
+            'Komunitas',
+            '/recruitments/',
+            '/community/',
             'Pengumuman',
             '/accounts/login/',
             ':aria-expanded',
@@ -121,6 +126,8 @@ class LandingPageTests(TestCase):
         self.assertNotIn('cm-text-shine', html)
         self.assertNotIn('href="#fitur"', html)
         self.assertNotIn('href="#cara-kerja"', html)
+        self.assertEqual(self.client.get('/people/').status_code, 404)
+        self.assertEqual(self.client.get('/projects/').status_code, 404)
 
         # Disabling announcements removes Pengumuman from navbar
         config = SiteConfig.get_solo()
@@ -146,7 +153,9 @@ class LandingPageTests(TestCase):
         self.assertIn('Budi Santoso', user_html)
         self.assertIn('/talents/edit/', user_html)
         self.assertIn('/portfolio/edit/', user_html)
+        self.assertIn('/recruitments/my-recruitment/', user_html)
         self.assertIn('/accounts/logout/', user_html)
+        self.assertNotIn('/@budi.santoso/', user_html)
         # Incomplete profile shows reminder banner
         self.assertIn('profil wajibmu', user_html)
 
@@ -179,6 +188,17 @@ class LandingPageTests(TestCase):
             for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', '🚀', 'text-[', 'href="#"', '—', '(CRUD)', 'S_rep', '(nh3)'):
                 self.assertNotIn(forbidden, content, msg=f'Forbidden token {forbidden!r} in {path}')
             self.assertIsNone(anda_re.search(content), msg=f'Found formal "Anda" in {path}')
+
+            lines = content.splitlines()
+            for idx, line in enumerate(lines):
+                if 'font-heading' in line:
+                    window = lines[max(0, idx - 4) : idx]
+                    for prev in window:
+                        self.assertNotIn(
+                            'font-mono',
+                            prev,
+                            msg=f'Found font-mono eyebrow directly above font-heading in {path}:{idx + 1}',
+                        )
 
 
 class LandingPageContextTests(TestCase):
@@ -273,12 +293,12 @@ class CampuMatchEndToEndFlowTests(TestCase):
             )
         )
 
-        # 1. Both complete mandatory profile (display_name, faculty, study_program, hours)
+        # 1. Both complete mandatory profile (slug, faculty, study_program, hours)
         self.client.force_login(initiator)
         self.client.post(
             reverse('talents:profile_edit'),
             {
-                'display_name': 'Inisiator Fasilkom',
+                'slug': 'e2e.init',
                 'faculty': 'Fakultas Ilmu Komputer',
                 'study_program': 'Ilmu Komputer',
                 'weekly_available_hours': 15,
@@ -286,25 +306,25 @@ class CampuMatchEndToEndFlowTests(TestCase):
             },
         )
 
-        # 2. Contributor completes mandatory profile, customizes /@slug/, adds curated Top Skill & PortfolioProject
+        # 2. Contributor completes mandatory profile with custom username, adds curated Top Skill & PortfolioProject
         self.client.force_login(contributor)
         self.client.post(
             reverse('talents:profile_edit'),
             {
-                'display_name': 'Kontributor FEB',
+                'slug': 'kontributor.feb',
                 'faculty': 'Fakultas Ekonomi & Bisnis',
                 'study_program': 'Manajemen',
                 'weekly_available_hours': 15,
-                'busy_notes': 'Kosong Selasa & Jumat',
+                'availability_notes': 'Banyak waktu di Selasa & Jumat',
                 'avatar_style': 'lorelei',
             },
         )
         self.client.post(
             reverse('portfolio:identity_update'),
             {
-                'slug': 'kontributor.feb',
                 'headline': 'Analisis Bisnis & Strategi',
                 'bio': 'Fokus riset dan produk lintas fakultas.',
+                'linkedin': 'https://linkedin.com/in/kontributor-feb',
             },
         )
         self.client.post(
@@ -373,9 +393,8 @@ class CampuMatchEndToEndFlowTests(TestCase):
         self.assertEqual(project.state, ProjectState.CLOSED_RECRUITMENT)
 
         self.client.force_login(contributor)
-        talent_during = self.client.get(reverse('talents:profile_edit'))
-        self.assertEqual(talent_during.context['committed_hours'], 6)
-        self.assertEqual(talent_during.context['remaining_hours'], 9)
+        contributor.profile.refresh_from_db()
+        self.assertEqual(contributor.profile.weekly_available_hours, 15)
 
         # 5. Execution: HTMX milestone create/toggle, open review, 360 double-blind reveal, mark finished
         ws_res = self.client.get(reverse('execution:workspace', args=[project.id]))
@@ -419,17 +438,16 @@ class CampuMatchEndToEndFlowTests(TestCase):
         self.client.post(reverse('execution:mark_finished', args=[project.id]))
 
         self.client.force_login(contributor)
-        talent_after = self.client.get(reverse('talents:profile_edit'))
-        self.assertEqual(talent_after.context['committed_hours'], 0)
-        self.assertEqual(talent_after.context['remaining_hours'], 15)
+        contributor.profile.refresh_from_db()
+        self.assertEqual(contributor.profile.weekly_available_hours, 15)
 
         editor_html = self.client.get(reverse('portfolio:editor')).content.decode('utf-8')
         self.client.logout()
 
-        # 6. Anonymous public /people/ and /@kontributor.feb/ render manual + verified projects & updated S_rep
-        people_res = self.client.get(reverse('people'))
-        self.assertEqual(people_res.status_code, 200)
-        self.assertContains(people_res, '@kontributor.feb')
+        # 6. Anonymous public /community/ and /@kontributor.feb/ render manual + verified projects & updated S_rep
+        community_res = self.client.get(reverse('community'))
+        self.assertEqual(community_res.status_code, 200)
+        self.assertContains(community_res, '@kontributor.feb')
 
         pub_res = self.client.get(reverse('public_profile', args=['kontributor.feb']))
         self.assertEqual(pub_res.status_code, 200)
@@ -544,5 +562,27 @@ class LogoIntegrationTests(TestCase):
         self.assertNotIn('cm-nav-path', html)
         self.assertNotIn('cm-footer-path', html)
         self.assertNotIn('campumatch-logo.svg', html)
+
+
+class AnnouncementDirectoryTests(TestCase):
+    def test_announcements_sorted_newest_first_and_consistent_header(self):
+        now = timezone.now()
+        Announcement.objects.create(
+            title='Pengumuman Lama',
+            content='Isi pengumuman lama.',
+            is_published=True,
+            published_at=now - timedelta(days=3),
+        )
+        Announcement.objects.create(
+            title='Pengumuman Terbaru',
+            content='Isi pengumuman terbaru.',
+            is_published=True,
+            published_at=now,
+        )
+        res = self.client.get(reverse('core:announcement_list'))
+        self.assertEqual(res.status_code, 200)
+        ordered_titles = [a.title for a in res.context['announcements']]
+        self.assertEqual(ordered_titles, ['Pengumuman Terbaru', 'Pengumuman Lama'])
+        self.assertIn('max-w-6xl', res.content.decode('utf-8'))
 
 

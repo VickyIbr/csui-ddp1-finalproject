@@ -319,7 +319,7 @@
                 </p>
                 <p class="text-xs text-muted-foreground">
                   {{ membership.role.title }}
-                  {% if membership.user.profile.short_faculty %}| {{ membership.user.profile.short_faculty }}{% endif %}
+                  {% if membership.user.profile.faculty %}| {{ membership.user.profile.faculty }}{% endif %}
                 </p>
               </div>
               <div class="flex items-center gap-2">
@@ -365,7 +365,7 @@
               <div>
                 <p class="text-sm font-semibold text-foreground">
                   {{ app.applicant.get_full_name|default:app.applicant.username }}
-                  {% if app.applicant.profile.short_faculty %}({{ app.applicant.profile.short_faculty }}){% endif %}
+                  {% if app.applicant.profile.faculty %}({{ app.applicant.profile.faculty }}){% endif %}
                 </p>
                 <p class="text-xs font-medium text-secondary-text">Melamar untuk {{ app.role.title }}</p>
                 {% if app.pitch %}
