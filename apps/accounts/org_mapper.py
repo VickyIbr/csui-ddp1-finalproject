@@ -114,3 +114,47 @@ def map_org_code(kd_org: str | None) -> OrgDetail | None:
     if not kd_org:
         return None
     return get_org_map().get(str(kd_org).strip())
+
+
+def _canonical_faculty_label(base: str) -> str:
+    if base == 'Ekonomi':
+        base = 'Ekonomi & Bisnis'
+    if base.startswith(('Fakultas', 'Sekolah', 'Program')):
+        return base
+    return f'Fakultas {base}'
+
+
+@lru_cache(maxsize=1)
+def get_ui_faculty_choices() -> tuple[str, ...]:
+    """Return sorted unique canonical UI faculty names across all 18 faculties."""
+    labels = {_canonical_faculty_label(base) for base in _FACULTY_EN_MAP}
+    for detail in get_org_map().values():
+        if detail.faculty:
+            normalized = detail.faculty.replace('Fakultas Ekonomi', 'Fakultas Ekonomi & Bisnis')
+            if normalized == 'Fakultas Ekonomi & Bisnis & Bisnis':
+                normalized = 'Fakultas Ekonomi & Bisnis'
+            labels.add(normalized)
+    return tuple(sorted(labels))
+
+
+@lru_cache(maxsize=1)
+def get_study_programs_by_faculty() -> dict[str, list[str]]:
+    """Return sorted study program lists keyed by canonical faculty name."""
+    grouped: dict[str, set[str]] = {fac: set() for fac in get_ui_faculty_choices()}
+    for detail in get_org_map().values():
+        if not detail.faculty or not detail.study_program:
+            continue
+        fac = detail.faculty
+        if fac == 'Fakultas Ekonomi':
+            fac = 'Fakultas Ekonomi & Bisnis'
+        grouped.setdefault(fac, set()).add(detail.study_program)
+    return {fac: sorted(programs) for fac, programs in grouped.items()}
+
+
+@lru_cache(maxsize=1)
+def all_study_programs() -> list[str]:
+    """Return sorted unique list of all UI study programs for autofill."""
+    programs: set[str] = set()
+    for prodi_list in get_study_programs_by_faculty().values():
+        programs.update(prodi_list)
+    return sorted(programs)

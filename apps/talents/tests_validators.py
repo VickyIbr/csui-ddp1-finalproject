@@ -2,7 +2,10 @@ from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
 from apps.talents.validators import (
+    DICEBEAR_CC0_STYLES,
     RESERVED_SLUGS,
+    build_dicebear_url,
+    validate_avatar_style,
     validate_http_url,
     validate_public_slug,
     validate_social_links,
@@ -12,17 +15,25 @@ from apps.talents.validators import (
 class ValidatorsTests(SimpleTestCase):
     def test_validate_public_slug_accepts_valid_and_normalizes_case(self):
         self.assertEqual(validate_public_slug(' Tirta_01-ui '), 'tirta_01-ui')
+        self.assertEqual(validate_public_slug('John.Doe'), 'john.doe')
         self.assertEqual(validate_public_slug('abc'), 'abc')
 
     def test_validate_public_slug_rejects_reserved_and_invalid_patterns(self):
-        for slug in ('admin', 'Projects', 'api', 'campumatch'):
+        for slug in ('admin', 'Projects', 'api', 'campumatch', 'manage', 'people', 'announcements', 'dashboard'):
             self.assertIn(slug.lower(), RESERVED_SLUGS)
             with self.assertRaises(ValidationError):
                 validate_public_slug(slug)
 
-        for bad in ('', 'ab', 'a' * 31, 'bad slug', 'tirta@ui', 'tirta.ui'):
+        for bad in ('', 'ab', 'a' * 31, 'bad slug', 'tirta@ui', '.john', 'john.', 'john..doe'):
             with self.assertRaises(ValidationError):
                 validate_public_slug(bad)
+
+    def test_validate_avatar_style_enforces_cc0_allowlist(self):
+        self.assertGreaterEqual(len(DICEBEAR_CC0_STYLES), 14)
+        self.assertEqual(validate_avatar_style(' Notionists '), 'notionists')
+        self.assertIn('notionists', build_dicebear_url('notionists', 'john.doe'))
+        with self.assertRaises(ValidationError):
+            validate_avatar_style('avataaars')
 
     def test_validate_http_url_allows_only_http_and_https(self):
         self.assertEqual(validate_http_url(''), '')

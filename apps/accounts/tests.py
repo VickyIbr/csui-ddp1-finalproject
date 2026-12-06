@@ -20,9 +20,18 @@ from apps.accounts.cas import (
     parse_cas_response,
     validate_ticket,
 )
-from apps.accounts.models import UserProfile
-from apps.accounts.org_mapper import get_org_map, map_org_code
-from apps.accounts.services import sync_sso_user
+from apps.accounts.models import AccountRole, UserProfile
+from apps.accounts.org_mapper import (
+    get_org_map,
+    get_study_programs_by_faculty,
+    get_ui_faculty_choices,
+    map_org_code,
+)
+from apps.accounts.services import (
+    authenticate_internal_admin,
+    generate_default_slug,
+    sync_sso_user,
+)
 
 
 class _FakeHTTPResponse:
@@ -217,37 +226,51 @@ class CasClientTests(SimpleTestCase):
 
 
 class SyncSSOUserTests(TestCase):
-    def test_first_login_provisions_user_with_unusable_password_and_profile(self):
+    def test_first_login_provisions_user_with_slim_sso_sync_and_dot_slug(self):
         cas_user = CasUser(
-            username='budi.santoso',
-            nama='Budi Santoso',
+            username='john.doe',
+            nama='John Doe',
             npm='2406123456',
             role='mahasiswa',
             kd_org='01.00.12.01',
-            email='budi@ui.ac.id',
+            email='john.doe@ui.ac.id',
             org=map_org_code('01.00.12.01'),
         )
         user = sync_sso_user(cas_user)
 
         self.assertFalse(user.has_usable_password())
-        self.assertEqual(user.first_name, 'Budi')
-        self.assertEqual(user.last_name, 'Santoso')
-        self.assertEqual(user.email, 'budi@ui.ac.id')
-        self.assertEqual(user.profile.npm, '2406123456')
-        self.assertEqual(user.profile.faculty, 'Fakultas Ilmu Komputer')
-        self.assertEqual(user.profile.short_faculty, 'Fasilkom')
-        self.assertEqual(user.profile.study_program, 'Ilmu Komputer')
-        self.assertEqual(user.profile.program_type, 'S1')
-        self.assertEqual(user.profile.display_name, 'Budi Santoso')
+        self.assertEqual(user.first_name, 'John')
+        self.assertEqual(user.last_name, 'Doe')
+        self.assertEqual(user.email, 'john.doe@ui.ac.id')
+        self.assertEqual(user.profile.account_role, AccountRole.USER)
+        self.assertEqual(user.profile.display_name, 'John Doe')
+        self.assertEqual(user.profile.slug, 'john.doe')
+        # Slim SSO sync must not populate npm/nip/faculty/study_program
+        self.assertEqual(user.profile.npm, '')
+        self.assertEqual(user.profile.nip, '')
+        self.assertEqual(user.profile.faculty, '')
+        self.assertEqual(user.profile.study_program, '')
 
-    def test_relogin_syncs_institutional_fields_but_preserves_display_name(self):
+    def test_sso_login_dedupes_email_derived_slug_collisions(self):
+        first = sync_sso_user(
+            CasUser(username='john.doe1', nama='John One', email='john.doe@ui.ac.id')
+        )
+        second = sync_sso_user(
+            CasUser(username='john.doe2', nama='John Two', email='john.doe@ui.ac.id')
+        )
+        self.assertEqual(first.profile.slug, 'john.doe')
+        self.assertEqual(second.profile.slug, 'john.doe2')
+        self.assertEqual(generate_default_slug('admin@ui.ac.id'), 'admin2')
+
+    def test_relogin_preserves_custom_display_name_slug_and_manual_faculty(self):
         User = get_user_model()
         user = User.objects.create_user(username='budi.santoso', password='!')
         UserProfile.objects.create(
             user=user,
-            npm='2406123456',
-            kd_org='01.00.12.01',
             display_name='Budi S.',
+            slug='budi.custom',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Sistem Informasi',
         )
 
         updated_cas = CasUser(
@@ -255,27 +278,17 @@ class SyncSSOUserTests(TestCase):
             nama='Budi Santoso',
             npm='2406123456',
             role='mahasiswa',
-            kd_org='06.00.12.01',
-            org=map_org_code('06.00.12.01'),
+            kd_org='01.00.12.01',
+            email='budi.santoso@ui.ac.id',
+            org=map_org_code('01.00.12.01'),
         )
         synced = sync_sso_user(updated_cas)
         synced.profile.refresh_from_db()
 
-        self.assertEqual(synced.profile.kd_org, '06.00.12.01')
-        self.assertEqual(synced.profile.study_program, 'Sistem Informasi')
         self.assertEqual(synced.profile.display_name, 'Budi S.')
-
-    def test_unmapped_kd_org_stores_raw_code_with_blank_org_metadata(self):
-        cas_user = CasUser(
-            username='guest.ui',
-            nama='Guest UI',
-            kd_org='99.99.99.99',
-            org=None,
-        )
-        user = sync_sso_user(cas_user)
-        self.assertEqual(user.profile.kd_org, '99.99.99.99')
-        self.assertEqual(user.profile.faculty, '')
-        self.assertEqual(user.profile.study_program, '')
+        self.assertEqual(synced.profile.slug, 'budi.custom')
+        self.assertEqual(synced.profile.faculty, 'Fakultas Ilmu Komputer')
+        self.assertEqual(synced.profile.study_program, 'Sistem Informasi')
 
     def test_blank_username_raises_cas_error(self):
         with self.assertRaises(CasError) as ctx:
@@ -283,19 +296,67 @@ class SyncSSOUserTests(TestCase):
         self.assertEqual(ctx.exception.code, 'INVALID_USER')
 
 
-class SSOAuthViewsTests(TestCase):
+class MultiAuthAndSSOViewsTests(TestCase):
+    def test_login_choice_page_renders_sso_and_admin_form_without_signup(self):
+        response = self.client.get(reverse('accounts:login'))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode('utf-8')
+        self.assertIn(reverse('accounts:sso_login'), html)
+        self.assertIn('Email Internal', html)
+        self.assertNotIn('Daftar Akun', html)
+        self.assertNotIn('Register', html)
+
+    def test_email_login_allows_admin_and_rejects_sso_user(self):
+        User = get_user_model()
+        sso_user = sync_sso_user(
+            CasUser(username='andi.user', nama='Andi User', email='andi.user@ui.ac.id')
+        )
+        # Even if password were set manually, USER role must be rejected
+        sso_user.set_password('secret1234')
+        sso_user.save()
+
+        user_attempt = self.client.post(
+            reverse('accounts:login'),
+            {'email': 'andi.user@ui.ac.id', 'password': 'secret1234'},
+        )
+        self.assertEqual(user_attempt.status_code, 401)
+        self.assertIsNone(self.client.session.get('_auth_user_id'))
+
+        admin_user = User.objects.create_user(
+            username='admin.internal',
+            email='admin.internal@ui.ac.id',
+            password='StrongPassword123!',
+            is_staff=True,
+        )
+        UserProfile.objects.create(
+            user=admin_user,
+            account_role=AccountRole.ADMIN,
+            display_name='Admin Internal',
+        )
+
+        admin_res = self.client.post(
+            reverse('accounts:login'),
+            {'email': 'admin.internal@ui.ac.id', 'password': 'StrongPassword123!'},
+        )
+        self.assertEqual(admin_res.status_code, 302)
+        self.assertTrue(admin_res.wsgi_request.user.is_authenticated)
+
+        authed, err = authenticate_internal_admin(None, 'andi.user@ui.ac.id', 'secret1234')
+        self.assertIsNone(authed)
+        self.assertIn('Admin', err)
+
     @override_settings(DEBUG=False, SSO_UI_DEV_LOGIN=False)
-    def test_login_redirects_to_cas_and_validates_next(self):
-        response = self.client.get(reverse('accounts:login'), {'next': '/accounts/profile/'})
+    def test_sso_login_redirects_to_cas_and_validates_next(self):
+        response = self.client.get(reverse('accounts:sso_login'), {'next': '/projects/'})
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response['Location'].startswith('https://sso.ui.ac.id/cas2/login?'))
         self.assertIn('service=', response['Location'])
         self.assertNotIn('next=', response['Location'].split('service=')[1])
-        self.assertEqual(self.client.session['sso_next'], '/accounts/profile/')
+        self.assertEqual(self.client.session['sso_next'], '/projects/')
 
         for unsafe_next in ('//evil.com', 'https://evil.com/phish'):
-            self.client.get(reverse('accounts:login'), {'next': unsafe_next})
-            self.assertEqual(self.client.session['sso_next'], '/accounts/profile/')
+            self.client.get(reverse('accounts:sso_login'), {'next': unsafe_next})
+            self.assertEqual(self.client.session['sso_next'], '')
 
     def test_callback_missing_ticket_returns_400_with_alert(self):
         response = self.client.get(reverse('accounts:callback'))
@@ -308,27 +369,19 @@ class SSOAuthViewsTests(TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertIn('role="alert"', response.content.decode('utf-8'))
 
-    def test_callback_valid_ticket_logs_in_and_redirects_to_session_next(self):
-        session = self.client.session
-        session['sso_next'] = '/'
-        session.save()
-
+    def test_callback_valid_ticket_logs_in_and_redirects_to_profile_edit_when_incomplete(self):
         cas_user = CasUser(
             username='budi.santoso',
             nama='Budi Santoso',
-            npm='2406123456',
-            role='mahasiswa',
-            kd_org='01.00.12.01',
             email='budi@ui.ac.id',
-            org=map_org_code('01.00.12.01'),
         )
         with patch('apps.accounts.views.validate_ticket', return_value=cas_user):
             response = self.client.get(reverse('accounts:callback'), {'ticket': 'ST-OK'})
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response['Location'], '/')
+        self.assertEqual(response['Location'], '/talents/edit/')
         self.assertTrue(response.wsgi_request.user.is_authenticated)
-        self.assertEqual(response.wsgi_request.user.profile.study_program, 'Ilmu Komputer')
+        self.assertEqual(response.wsgi_request.user.profile.slug, 'budi')
 
     def test_callback_inactive_user_returns_403_and_stays_anonymous(self):
         User = get_user_model()
@@ -359,38 +412,18 @@ class SSOAuthViewsTests(TestCase):
         self.assertEqual(cas_res.status_code, 302)
         self.assertTrue(cas_res['Location'].startswith('https://sso.ui.ac.id/cas2/logout?url='))
 
-    def test_profile_requires_login_and_handles_superuser_without_profile(self):
+    def test_profile_routes_users_and_admins_by_role(self):
         anon_res = self.client.get(reverse('accounts:profile'))
         self.assertEqual(anon_res.status_code, 302)
         self.assertEqual(anon_res['Location'], '/accounts/login/?next=/accounts/profile/')
 
-        User = get_user_model()
-        superuser = User.objects.create_superuser(username='admin.ui', email='admin@ui.ac.id', password='x')
-        self.client.force_login(superuser)
-        admin_profile_res = self.client.get(reverse('accounts:profile'))
-        self.assertEqual(admin_profile_res.status_code, 200)
-        self.assertIn('admin.ui', admin_profile_res.content.decode('utf-8'))
-
         sso_user = sync_sso_user(
-            CasUser(
-                username='siti.aminah',
-                nama='Siti Aminah',
-                npm='2406654321',
-                role='mahasiswa',
-                kd_org='06.00.12.01',
-                org=map_org_code('06.00.12.01'),
-            )
+            CasUser(username='siti.aminah', nama='Siti Aminah', email='siti.aminah@ui.ac.id')
         )
         self.client.force_login(sso_user)
-        profile_res = self.client.get(reverse('accounts:profile'))
-        html = profile_res.content.decode('utf-8')
-        self.assertEqual(profile_res.status_code, 200)
-        self.assertIn('Siti Aminah', html)
-        self.assertIn('2406654321', html)
-        self.assertIn('Sistem Informasi', html)
-        self.assertIn('Keluar', html)
-        self.assertNotIn('Keluar dari SSO UI', html)
-        self.assertNotIn('name="cas_logout"', html)
+        user_profile_res = self.client.get(reverse('accounts:profile'))
+        self.assertEqual(user_profile_res.status_code, 302)
+        self.assertEqual(user_profile_res['Location'], '/talents/edit/')
 
     @override_settings(DEBUG=False, SSO_UI_DEV_LOGIN=True)
     def test_dev_login_returns_404_when_debug_is_false(self):
@@ -410,60 +443,54 @@ class SSOAuthViewsTests(TestCase):
             {
                 'username': 'budi.dev',
                 'nama': 'Budi Dev',
-                'npm': '2406000001',
-                'role': 'mahasiswa',
-                'kd_org': '01.00.12.01',
                 'email': 'budi.dev@ui.ac.id',
             },
         )
         self.assertEqual(post_res.status_code, 302)
-        self.assertEqual(post_res['Location'], '/accounts/profile/')
+        self.assertEqual(post_res['Location'], '/talents/edit/')
         self.assertTrue(post_res.wsgi_request.user.is_authenticated)
-        self.assertEqual(post_res.wsgi_request.user.profile.faculty, 'Fakultas Ilmu Komputer')
+        self.assertEqual(post_res.wsgi_request.user.profile.slug, 'budi.dev')
+        self.assertEqual(post_res.wsgi_request.user.profile.faculty, '')
 
     @override_settings(DEBUG=True, SSO_UI_DEV_LOGIN=True)
     def test_accounts_templates_respect_anti_slop_guards(self):
         err_html = self.client.get(reverse('accounts:callback')).content.decode('utf-8')
         dev_html = self.client.get(reverse('accounts:dev_login')).content.decode('utf-8')
+        login_html = self.client.get(reverse('accounts:login')).content.decode('utf-8')
 
-        User = get_user_model()
-        user = User.objects.create_user(username='guard.user', password='!')
-        self.client.force_login(user)
-        prof_html = self.client.get(reverse('accounts:profile')).content.decode('utf-8')
-
-        for html in (err_html, dev_html, prof_html):
-            for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', 'text-['):
+        for html in (err_html, dev_html, login_html):
+            for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', 'text-[', '—'):
                 self.assertNotIn(forbidden, html)
 
 
 class UserProfileTalentFieldsTests(TestCase):
-    def test_is_student_distinguishes_mahasiswa_from_dosen_and_staff(self):
-        User = get_user_model()
-        mhs = sync_sso_user(
-            CasUser(
-                username='mhs.ui',
-                nama='Mahasiswa UI',
-                npm='2406123456',
-                role='mahasiswa',
-            )
-        )
-        dosen = sync_sso_user(
-            CasUser(
-                username='dosen.ui',
-                nama='Dosen UI',
-                nip='198001012005011009',
-                role='dosen',
-            )
-        )
-        staff = User.objects.create_user(username='staff.ui', password='!')
-        staff_profile = UserProfile.objects.create(user=staff, nip='199001012015011001', role='staf')
+    def test_ui_faculty_and_prodi_choices_cover_18_faculties(self):
+        faculties = get_ui_faculty_choices()
+        self.assertGreaterEqual(len(faculties), 18)
+        self.assertIn('Fakultas Ilmu Komputer', faculties)
+        prodi_map = get_study_programs_by_faculty()
+        self.assertIn('Ilmu Komputer', prodi_map['Fakultas Ilmu Komputer'])
 
-        self.assertTrue(mhs.profile.is_student)
-        self.assertFalse(dosen.profile.is_student)
-        self.assertFalse(staff_profile.is_student)
+    def test_role_flags_exclude_admins_from_portfolios_and_collaboration(self):
+        User = get_user_model()
+        regular = sync_sso_user(CasUser(username='mhs.ui', nama='Mahasiswa UI', email='mhs.ui@ui.ac.id'))
+        admin_user = User.objects.create_user(username='adm.ui', email='adm@ui.ac.id', password='x', is_staff=True)
+        admin_profile = UserProfile.objects.create(
+            user=admin_user,
+            account_role=AccountRole.ADMIN,
+            slug='should_clear',
+        )
+
+        self.assertTrue(regular.profile.is_regular_user)
+        self.assertTrue(regular.profile.is_student)
+        self.assertFalse(regular.profile.is_profile_complete)
+        self.assertFalse(admin_profile.is_regular_user)
+        self.assertFalse(admin_profile.is_student)
+        self.assertTrue(admin_profile.is_admin_role)
+        self.assertIsNone(admin_profile.slug)
 
     def test_cold_start_reputation_and_effective_hours_floor(self):
-        user = sync_sso_user(CasUser(username='tirta.ui', nama='Tirta', npm='2406000002', role='mahasiswa'))
+        user = sync_sso_user(CasUser(username='tirta.ui', nama='Tirta', email='tirta.ui@ui.ac.id'))
         profile = user.profile
 
         self.assertEqual(profile.s_rep, Decimal('3.50'))
@@ -473,8 +500,8 @@ class UserProfileTalentFieldsTests(TestCase):
         self.assertEqual(profile.effective_available_hours(15), 0)
 
     def test_slug_validation_and_blank_slug_uniqueness(self):
-        u1 = sync_sso_user(CasUser(username='user.one', nama='User One', npm='2406000011'))
-        u2 = sync_sso_user(CasUser(username='user.two', nama='User Two', npm='2406000012'))
+        u1 = sync_sso_user(CasUser(username='user.one', nama='User One', email='user.one@ui.ac.id'))
+        u2 = sync_sso_user(CasUser(username='user.two', nama='User Two', email='user.two@ui.ac.id'))
         u1.profile.slug = ''
         u1.profile.save()
         u2.profile.slug = '   '
@@ -484,12 +511,12 @@ class UserProfileTalentFieldsTests(TestCase):
         self.assertIsNone(u1.profile.slug)
         self.assertIsNone(u2.profile.slug)
 
-        u1.profile.slug = 'Tirta_01'
+        u1.profile.slug = 'Tirta.01'
         u1.profile.full_clean()
         u1.profile.save()
-        self.assertEqual(u1.profile.slug, 'tirta_01')
+        self.assertEqual(u1.profile.slug, 'tirta.01')
 
-        for bad_slug in ('admin', 'Projects', 'ab', 'bad slug'):
+        for bad_slug in ('admin', 'manage', 'people', 'ab', 'bad slug', '.bad', 'bad.', 'bad..slug'):
             u2.profile.slug = bad_slug
             with self.assertRaises(ValidationError):
                 u2.profile.full_clean()

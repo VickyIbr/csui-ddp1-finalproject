@@ -1,4 +1,4 @@
-"""Views for SSO UI CAS authentication, profile identity, and dev mock login."""
+"""Views for multi-auth login (SSO UI + internal admin email), profile router, and dev mock login."""
 
 from xml.sax.saxutils import escape
 
@@ -7,7 +7,7 @@ from django.contrib import auth
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import redirect, render
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -18,17 +18,44 @@ from apps.accounts.cas import (
     parse_cas_response,
     validate_ticket,
 )
-from apps.accounts.services import sync_sso_user
+from apps.accounts.forms import AdminEmailLoginForm
+from apps.accounts.services import authenticate_internal_admin, sync_sso_user
 
 
-def _get_safe_next_url(request, candidate: str | None) -> str:
+def _get_safe_next_url(request, candidate: str | None, fallback: str = '') -> str:
     if candidate and url_has_allowed_host_and_scheme(
         url=candidate,
         allowed_hosts={request.get_host()},
         require_https=request.is_secure(),
     ):
         return candidate
-    return reverse('accounts:profile')
+    return fallback
+
+
+def _safe_reverse(viewname: str, fallback: str = '/') -> str:
+    try:
+        return reverse(viewname)
+    except NoReverseMatch:
+        return fallback
+
+
+def _default_dashboard_url(user) -> str:
+    profile = getattr(user, 'profile', None)
+    if profile is not None and profile.is_admin_role:
+        return _safe_reverse('manage:dashboard', '/')
+    if getattr(user, 'is_superuser', False) or getattr(user, 'is_staff', False):
+        return _safe_reverse('manage:dashboard', '/')
+    return reverse('talents:profile_edit')
+
+
+def _post_sso_redirect(request, user, explicit_next: str | None) -> str:
+    safe_next = _get_safe_next_url(request, explicit_next, '')
+    if safe_next:
+        return safe_next
+    profile = getattr(user, 'profile', None)
+    if profile is not None and not profile.is_profile_complete:
+        return reverse('talents:profile_edit')
+    return reverse('talents:profile_edit')
 
 
 def _get_service_url(request) -> str:
@@ -38,9 +65,56 @@ def _get_service_url(request) -> str:
     return request.build_absolute_uri(reverse('accounts:callback'))
 
 
+def login_choice_view(request):
+    """Render dual login page (SSO UI for users, Email/Password for internal admins)."""
+    next_candidate = request.POST.get('next') or request.GET.get('next') or ''
+    safe_next = _get_safe_next_url(request, next_candidate, '')
+
+    if request.user.is_authenticated:
+        return redirect(safe_next or _default_dashboard_url(request.user))
+
+    if request.method == 'POST':
+        form = AdminEmailLoginForm(request.POST)
+        error_message = ''
+        status_code = 400
+        if form.is_valid():
+            user, error_message = authenticate_internal_admin(
+                request,
+                form.cleaned_data['email'],
+                form.cleaned_data['password'],
+            )
+            if user is not None:
+                auth.login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+                return redirect(safe_next or _default_dashboard_url(user))
+            status_code = 401
+
+        return render(
+            request,
+            'accounts/login.html',
+            {
+                'form': form,
+                'next_url': safe_next,
+                'error_message': error_message,
+                'show_admin_tab': True,
+            },
+            status=status_code,
+        )
+
+    return render(
+        request,
+        'accounts/login.html',
+        {
+            'form': AdminEmailLoginForm(),
+            'next_url': safe_next,
+            'error_message': '',
+            'show_admin_tab': False,
+        },
+    )
+
+
 def sso_login(request):
     """Redirect user to SSO UI CAS login (or dev login when enabled in DEBUG)."""
-    request.session['sso_next'] = _get_safe_next_url(request, request.GET.get('next'))
+    request.session['sso_next'] = _get_safe_next_url(request, request.GET.get('next'), '')
     if settings.DEBUG and settings.SSO_UI_DEV_LOGIN and request.GET.get('cas') != '1':
         return redirect('accounts:dev_login')
 
@@ -98,8 +172,8 @@ def sso_callback(request):
         )
 
     auth.login(request, user, backend='django.contrib.auth.backends.ModelBackend')
-    next_url = _get_safe_next_url(request, request.session.pop('sso_next', None))
-    return redirect(next_url)
+    explicit_next = request.session.pop('sso_next', '')
+    return redirect(_post_sso_redirect(request, user, explicit_next))
 
 
 @require_POST
@@ -115,9 +189,8 @@ def sso_logout(request):
 
 @login_required
 def profile_view(request):
-    """Render the signed-in user's identity and institutional metadata."""
-    profile = getattr(request.user, 'profile', None)
-    return render(request, 'accounts/profile.html', {'profile': profile})
+    """Route authenticated users to their role-appropriate dashboard."""
+    return redirect(_default_dashboard_url(request.user))
 
 
 def dev_login_view(request):
@@ -128,10 +201,6 @@ def dev_login_view(request):
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
         nama = request.POST.get('nama', '').strip()
-        npm = request.POST.get('npm', '').strip()
-        nip = request.POST.get('nip', '').strip()
-        role = request.POST.get('role', '').strip()
-        kd_org = request.POST.get('kd_org', '').strip()
         email = request.POST.get('email', '').strip()
 
         if not username:
@@ -151,10 +220,6 @@ def dev_login_view(request):
             f'<cas:user>{escape(username)}</cas:user>'
             '<cas:attributes>'
             f'<cas:nama>{escape(nama or username)}</cas:nama>'
-            f'<cas:npm>{escape(npm)}</cas:npm>'
-            f'<cas:nip>{escape(nip)}</cas:nip>'
-            f'<cas:peran_user>{escape(role)}</cas:peran_user>'
-            f'<cas:kd_org>{escape(kd_org)}</cas:kd_org>'
             f'<cas:email>{escape(email)}</cas:email>'
             '</cas:attributes>'
             '</cas:authenticationSuccess>'
@@ -174,7 +239,7 @@ def dev_login_view(request):
             )
 
         auth.login(request, user, backend='django.contrib.auth.backends.ModelBackend')
-        next_url = _get_safe_next_url(request, request.session.pop('sso_next', None))
-        return redirect(next_url)
+        explicit_next = request.session.pop('sso_next', '')
+        return redirect(_post_sso_redirect(request, user, explicit_next))
 
     return render(request, 'accounts/dev_login.html', {'form_data': {}})

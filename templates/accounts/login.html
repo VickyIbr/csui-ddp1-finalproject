@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Masuk | CampuMatch{% endblock %}
+
+{% block content %}
+<section class="py-12 sm:py-16">
+  <div class="mx-auto max-w-md px-4 sm:px-6">
+    <div
+      class="rounded-3xl border border-border bg-card p-6 shadow-subtle sm:p-8"
+      x-data="{ tab: '{% if show_admin_tab %}admin{% else %}sso{% endif %}' }"
+    >
+      <div class="space-y-2 text-center">
+        <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Masuk ke CampuMatch
+        </h1>
+        <p class="text-sm leading-relaxed text-muted-foreground">
+          Pilih jalur masuk sesuai peran akun Anda di lingkungan kampus.
+        </p>
+      </div>
+
+      <div class="mt-6 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5" role="tablist" aria-label="Pilih metode masuk">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="(tab === 'sso').toString()"
+          @click="tab = 'sso'"
+          :class="tab === 'sso' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
+          class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          SSO UI
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="(tab === 'admin').toString()"
+          @click="tab = 'admin'"
+          :class="tab === 'admin' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
+          class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Admin Internal
+        </button>
+      </div>
+
+      <div x-show="tab === 'sso'" class="mt-6 space-y-4">
+        <div class="rounded-2xl border border-border bg-surface p-4 text-sm leading-relaxed text-muted-foreground">
+          Masuk dengan akun SSO UI untuk melengkapi profil, mengelola portofolio publik, dan bergabung ke tim kolaborasi.
+        </div>
+
+        <a
+          href="{% url 'accounts:sso_login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}"
+          class="cm-btn-sheen flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Lanjutkan dengan SSO UI
+        </a>
+      </div>
+
+      <form
+        x-show="tab === 'admin'"
+        x-cloak
+        method="post"
+        action="{% url 'accounts:login' %}"
+        class="mt-6 space-y-4"
+        novalidate
+      >
+        {% csrf_token %}
+        {% if next_url %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+        {% endif %}
+
+        {% if error_message %}
+        <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
+          {{ error_message }}
+        </div>
+        {% endif %}
+
+        {% if form.non_field_errors %}
+        <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
+          {{ form.non_field_errors|join:", " }}
+        </div>
+        {% endif %}
+
+        <div class="space-y-1.5">
+          <label for="{{ form.email.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+            Email Internal
+          </label>
+          <input
+            id="{{ form.email.id_for_label }}"
+            name="{{ form.email.html_name }}"
+            type="email"
+            autocomplete="email"
+            required
+            value="{{ form.email.value|default:'' }}"
+            placeholder="admin@ui.ac.id"
+            class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+          >
+          {% if form.email.errors %}
+          <p role="alert" class="text-xs font-medium text-tertiary-press">{{ form.email.errors|join:", " }}</p>
+          {% endif %}
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="{{ form.password.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+            Kata Sandi
+          </label>
+          <input
+            id="{{ form.password.id_for_label }}"
+            name="{{ form.password.html_name }}"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="Masukkan kata sandi"
+            class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus-visible:outline-offset-0 focus:outline-ring"
+          >
+          {% if form.password.errors %}
+          <p role="alert" class="text-xs font-medium text-tertiary-press">{{ form.password.errors|join:", " }}</p>
+          {% endif %}
+        </div>
+
+        <p class="text-xs text-muted-foreground">
+          Khusus pengelola internal (Admin dan Super Admin). Tidak tersedia pendaftaran akun baru.
+        </p>
+
+        <button
+          type="submit"
+          class="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-ink px-6 py-3 text-sm font-semibold text-on-ink shadow-subtle transition-colors hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Masuk sebagai Pengelola
+        </button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}
