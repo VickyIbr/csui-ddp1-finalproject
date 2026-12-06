@@ -42,6 +42,7 @@ class ProjectFSMServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Initiator UI',
+            contact_email='initiator@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
             weekly_available_hours=20,
@@ -49,6 +50,7 @@ class ProjectFSMServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.member,
             display_name='Member UI',
+            contact_email='member@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Sistem Informasi',
             weekly_available_hours=15,
@@ -56,6 +58,7 @@ class ProjectFSMServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.outsider,
             display_name='Outsider UI',
+            contact_email='outsider@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Manajemen',
             weekly_available_hours=15,
@@ -222,12 +225,16 @@ class ProjectViewsTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Inisiator V',
+            slug='inisiator.v',
+            contact_email='init.v@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
         )
         UserProfile.objects.create(
             user=self.other,
             display_name='Other V',
+            slug='other.v',
+            contact_email='other.v@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Akuntansi',
         )
@@ -311,25 +318,39 @@ class ProjectViewsTests(TestCase):
             403,
         )
 
-        # Initiator adds role (HTMX) and publishes project
+        # Initiator adds role (HTMX) with up to 3 Key Skills, rejects 4th skill, and publishes project
         self.client.force_login(self.initiator)
+        bad_role_res = self.client.post(
+            reverse('projects:role_add', args=[project.id]),
+            {
+                'title': 'Overpacked Role',
+                'slots': 1,
+                'min_hours_per_week': 5,
+                'skills_input': 'Python, Django, PostgreSQL, Docker',
+            },
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(bad_role_res.status_code, 200)
+        self.assertContains(bad_role_res, 'Maksimal 3 Key Skills')
+
         role_res = self.client.post(
             reverse('projects:role_add', args=[project.id]),
             {
                 'title': 'UI Designer',
                 'slots': 2,
                 'min_hours_per_week': 5,
-                'weight_skill': 50,
-                'weight_availability': 30,
-                'weight_reputation': 20,
-                'target_faculty_codes_input': 'FSRD, Fasilkom',
+                'skills_input': 'Figma, Wireframing, Design System Custom',
             },
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(role_res.status_code, 200)
         self.assertContains(role_res, 'UI Designer')
+        self.assertContains(role_res, 'Figma')
         role = ProjectRole.objects.get(project=project)
-        self.assertEqual(role.target_faculty_codes, ['FSRD', 'Fasilkom'])
+        self.assertEqual(ProjectRoleSkill.objects.filter(role=role).count(), 3)
+
+        # Integer URL returns 404 (not 500)
+        self.assertEqual(self.client.get('/recruitments/1/').status_code, 404)
 
         pub_res = self.client.post(
             reverse('projects:transition', args=[project.id]),
@@ -438,5 +459,38 @@ class ProjectViewsTests(TestCase):
         )
         self.assertContains(htmx_closed, 'Rekrutmen Tim #01')
         self.assertNotContains(htmx_closed, 'Rekrutmen Tim #11')
+
+    def test_leader_in_public_team_contact_email_leader_only_and_my_created_section(self):
+        proj = Project.objects.create(
+            initiator=self.initiator,
+            title='Proyek Tim V3',
+            category='Kompetisi / Lomba',
+            problem_statement='Cari tim.',
+            target_output='Juara',
+            state=ProjectState.OPEN_RECRUITMENT,
+        )
+        role = ProjectRole.objects.create(project=proj, title='Engineer', slots=2, min_hours_per_week=4)
+        ProjectMembership.objects.create(project=proj, role=role, user=self.other, is_active=True)
+
+        # Public view shows Initiator with Leader badge, but NEVER exposes member contact_email
+        anon_detail = self.client.get(reverse('projects:detail', args=[proj.id]))
+        self.assertEqual(anon_detail.status_code, 200)
+        self.assertContains(anon_detail, 'Inisiator V')
+        self.assertContains(anon_detail, 'Leader')
+        self.assertNotContains(anon_detail, 'other.v@ui.ac.id')
+
+        # Non-leader authenticated user also must NOT see other member's contact_email
+        self.client.force_login(self.other)
+        member_detail = self.client.get(reverse('projects:detail', args=[proj.id]))
+        self.assertNotContains(member_detail, 'other.v@ui.ac.id')
+
+        # Leader sees accepted member's contact_email AND sees "Rekrutmen yang Dibuat Sendiri" on /recruitments/
+        self.client.force_login(self.initiator)
+        leader_detail = self.client.get(reverse('projects:detail', args=[proj.id]))
+        self.assertContains(leader_detail, 'other.v@ui.ac.id')
+
+        list_res = self.client.get(reverse('projects:list'))
+        self.assertContains(list_res, 'Rekrutmen yang Dibuat Sendiri')
+        self.assertContains(list_res, 'Proyek Tim V3')
 
 

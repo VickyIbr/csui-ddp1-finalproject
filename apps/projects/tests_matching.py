@@ -1,9 +1,12 @@
-from decimal import Decimal
-
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from apps.accounts.models import AccountRole, UserProfile
+from apps.projects.matching import (
+    rank_candidates_for_role,
+    rank_roles_for_candidate,
+    score_candidate_for_role,
+)
 from apps.projects.models import (
     Project,
     ProjectCategory,
@@ -11,12 +14,6 @@ from apps.projects.models import (
     ProjectRole,
     ProjectRoleSkill,
     ProjectState,
-    RoleRequirementType,
-)
-from apps.projects.matching import (
-    rank_candidates_for_role,
-    rank_roles_for_candidate,
-    score_candidate_for_role,
 )
 from apps.talents.models import Skill, SkillCategory, UserSkill
 
@@ -28,11 +25,13 @@ class MatchingEngineTests(TestCase):
         self.initiator_profile = UserProfile.objects.create(
             user=self.initiator,
             faculty='Fakultas Ilmu Komputer',
+            contact_email='initiator@ui.ac.id',
             weekly_available_hours=15,
         )
 
         self.skill_py = Skill.objects.create(name='Python', category=SkillCategory.TECH)
         self.skill_uiux = Skill.objects.create(name='UI/UX Design', category=SkillCategory.DESIGN)
+        self.skill_sql = Skill.objects.create(name='PostgreSQL', category=SkillCategory.TECH)
 
         self.project = Project.objects.create(
             initiator=self.initiator,
@@ -43,25 +42,25 @@ class MatchingEngineTests(TestCase):
             state=ProjectState.OPEN_RECRUITMENT,
         )
 
-        # Skilled student (Python as Top Skill #1, low availability)
-        self.skilled_user = User.objects.create_user(username='skilled.ui')
-        self.skilled_profile = UserProfile.objects.create(
-            user=self.skilled_user,
+        self.match_all_user = User.objects.create_user(username='match2.ui')
+        self.match_all_profile = UserProfile.objects.create(
+            user=self.match_all_user,
             faculty='Fakultas Ilmu Komputer',
-            weekly_available_hours=2,
+            contact_email='match2@ui.ac.id',
+            weekly_available_hours=5,
         )
-        UserSkill.objects.create(user=self.skilled_user, skill=self.skill_py, display_order=0)
+        UserSkill.objects.create(user=self.match_all_user, skill=self.skill_py, display_order=0)
+        UserSkill.objects.create(user=self.match_all_user, skill=self.skill_sql, display_order=1)
 
-        # Available student (Python at Key Skill #4, high availability)
-        self.avail_user = User.objects.create_user(username='avail.ui')
-        self.avail_profile = UserProfile.objects.create(
-            user=self.avail_user,
+        self.match_one_user = User.objects.create_user(username='match1.ui')
+        self.match_one_profile = UserProfile.objects.create(
+            user=self.match_one_user,
             faculty='Fakultas Ekonomi & Bisnis',
+            contact_email='match1@ui.ac.id',
             weekly_available_hours=20,
         )
-        UserSkill.objects.create(user=self.avail_user, skill=self.skill_py, display_order=3)
+        UserSkill.objects.create(user=self.match_one_user, skill=self.skill_py, display_order=3)
 
-        # Admin operators must never appear in matches
         self.dosen_user = User.objects.create_user(username='dosen.ui')
         self.dosen_profile = UserProfile.objects.create(
             user=self.dosen_user,
@@ -72,94 +71,53 @@ class MatchingEngineTests(TestCase):
         )
         UserSkill.objects.create(user=self.dosen_user, skill=self.skill_py, display_order=0)
 
-    def test_custom_weights_shift_candidate_ranking(self):
-        skill_heavy_role = ProjectRole.objects.create(
+    def test_candidates_ranked_strictly_by_key_skill_overlap(self):
+        role = ProjectRole.objects.create(
             project=self.project,
-            title='Lead Backend',
+            title='Backend Engineer',
             slots=1,
             min_hours_per_week=10,
-            weight_skill=80,
-            weight_availability=10,
-            weight_reputation=10,
         )
-        ProjectRoleSkill.objects.create(
-            role=skill_heavy_role,
-            skill=self.skill_py,
-            requirement_type=RoleRequirementType.MUST_HAVE,
-            min_proficiency=4,
+        ProjectRoleSkill.objects.create(role=role, skill=self.skill_py)
+        ProjectRoleSkill.objects.create(role=role, skill=self.skill_sql)
+
+        ranked = rank_candidates_for_role(role)
+        self.assertEqual(
+            [p.user_id for p, _ in ranked],
+            [self.match_all_user.id, self.match_one_user.id],
         )
+        self.assertEqual(ranked[0][1].matched_count, 2)
+        self.assertEqual(ranked[1][1].matched_count, 1)
+        self.assertEqual(ranked[1][1].missing_skills, ('PostgreSQL',))
 
-        avail_heavy_role = ProjectRole.objects.create(
-            project=self.project,
-            title='Support Dev',
-            slots=1,
-            min_hours_per_week=10,
-            weight_skill=20,
-            weight_availability=70,
-            weight_reputation=10,
-        )
-        ProjectRoleSkill.objects.create(
-            role=avail_heavy_role,
-            skill=self.skill_py,
-            requirement_type=RoleRequirementType.MUST_HAVE,
-            min_proficiency=4,
-        )
-
-        ranked_skill_heavy = rank_candidates_for_role(skill_heavy_role)
-        self.assertEqual([p.user_id for p, _ in ranked_skill_heavy], [self.skilled_user.id, self.avail_user.id])
-
-        ranked_avail_heavy = rank_candidates_for_role(avail_heavy_role)
-        self.assertEqual([p.user_id for p, _ in ranked_avail_heavy], [self.avail_user.id, self.skilled_user.id])
-
-    def test_missing_must_have_skills_penalized_and_tracked(self):
+    def test_missing_skills_tracked_cleanly(self):
         role = ProjectRole.objects.create(
             project=self.project,
             title='Product Designer',
             slots=1,
             min_hours_per_week=5,
         )
-        ProjectRoleSkill.objects.create(
-            role=role,
-            skill=self.skill_uiux,
-            requirement_type=RoleRequirementType.MUST_HAVE,
-            min_proficiency=3,
-        )
-        breakdown = score_candidate_for_role(self.skilled_profile, role)
-        self.assertFalse(breakdown.meets_all_must_haves)
-        self.assertEqual(breakdown.missing_must_have_skills, ('UI/UX Design',))
-        self.assertEqual(breakdown.skill_score, 0.0)
-
-    def test_cold_start_reputation_and_cross_faculty_diversity_bonus(self):
-        role = ProjectRole.objects.create(
-            project=self.project,
-            title='Business Lead',
-            slots=1,
-            min_hours_per_week=5,
-            target_faculty_codes=['Fakultas Ekonomi & Bisnis'],
-        )
-        # Same faculty as initiator vs target/diverse faculty
-        fasilkom_bd = score_candidate_for_role(self.skilled_profile, role)
-        feb_bd = score_candidate_for_role(self.avail_profile, role)
-
-        self.assertEqual(feb_bd.reputation_score, 70.0)  # 3.50 / 5.0 * 100
-        self.assertGreater(feb_bd.diversity_bonus, fasilkom_bd.diversity_bonus)
-        self.assertEqual(self.avail_profile.s_rep, Decimal('3.50'))
+        ProjectRoleSkill.objects.create(role=role, skill=self.skill_uiux)
+        breakdown = score_candidate_for_role(self.match_all_profile, role)
+        self.assertEqual(breakdown.matched_count, 0)
+        self.assertEqual(breakdown.missing_skills, ('UI/UX Design',))
+        self.assertEqual(breakdown.match_ratio, 0.0)
 
     def test_non_students_and_existing_members_are_excluded(self):
         role = ProjectRole.objects.create(project=self.project, title='Contributor', slots=2, min_hours_per_week=5)
-        ProjectMembership.objects.create(project=self.project, role=role, user=self.avail_user)
+        ProjectMembership.objects.create(project=self.project, role=role, user=self.match_one_user)
 
         ranked = rank_candidates_for_role(role)
         candidate_ids = {p.user_id for p, _ in ranked}
         self.assertNotIn(self.dosen_user.id, candidate_ids)
         self.assertNotIn(self.initiator.id, candidate_ids)
-        self.assertNotIn(self.avail_user.id, candidate_ids)
-        self.assertIn(self.skilled_user.id, candidate_ids)
+        self.assertNotIn(self.match_one_user.id, candidate_ids)
+        self.assertIn(self.match_all_user.id, candidate_ids)
 
         self.assertEqual(rank_roles_for_candidate(self.dosen_profile), [])
-        self.assertEqual(len(rank_roles_for_candidate(self.skilled_profile)), 1)
+        self.assertEqual(len(rank_roles_for_candidate(self.match_all_profile)), 1)
 
-    def test_static_available_hours_unchanged_by_active_projects_and_inactive_excluded(self):
+    def test_inactive_users_excluded_and_hours_info_preserved(self):
         taken_down_proj = Project.objects.create(
             initiator=self.initiator,
             title='Proyek Takedown',
@@ -173,17 +131,16 @@ class MatchingEngineTests(TestCase):
         ProjectMembership.objects.create(
             project=taken_down_proj,
             role=td_role,
-            user=self.avail_user,
+            user=self.match_one_user,
             is_active=True,
         )
 
-        # Deactivate skilled_user so they must not appear in candidate ranking
-        self.skilled_user.is_active = False
-        self.skilled_user.save(update_fields=['is_active'])
+        self.match_all_user.is_active = False
+        self.match_all_user.save(update_fields=['is_active'])
 
         open_role = ProjectRole.objects.create(project=self.project, title='Contributor', slots=1, min_hours_per_week=5)
         ranked = rank_candidates_for_role(open_role)
         ranked_map = {p.user_id: bd for p, bd in ranked}
-        self.assertNotIn(self.skilled_user.id, ranked_map)
-        self.assertIn(self.avail_user.id, ranked_map)
-        self.assertEqual(ranked_map[self.avail_user.id].available_hours, 20)
+        self.assertNotIn(self.match_all_user.id, ranked_map)
+        self.assertIn(self.match_one_user.id, ranked_map)
+        self.assertEqual(ranked_map[self.match_one_user.id].available_hours, 20)
