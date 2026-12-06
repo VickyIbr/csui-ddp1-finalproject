@@ -1,4 +1,5 @@
 {% extends "partials/user_dashboard_shell.html" %}
+{% load static %}
 
 {% block title %}Profil Wajib | CampuMatch{% endblock %}
 
@@ -24,52 +25,49 @@
 
 {% if not profile.is_profile_complete %}
 <div role="status" class="rounded-2xl border border-primary/40 bg-primary-tint px-5 py-4 text-sm font-medium text-accent">
-  Lengkapi profil wajibmu (Username, Fakultas, Program Studi, dan Jam Luang) supaya kamu bisa melamar atau membuka rekrutmen.
+  Lengkapi profil wajibmu (Username, Fakultas, Program Studi, Email Kontak, dan Jam Luang) supaya kamu bisa melamar atau membuka rekrutmen.
 </div>
 {% endif %}
 
 {{ prodi_map|json_script:"prodi-map-data" }}
-{{ avatar_presets|json_script:"avatar-presets-data" }}
-{{ avatar_picker_styles|json_script:"avatar-styles-data" }}
+{{ avatar_groups|json_script:"avatar-groups-data" }}
 
 <form
   method="post"
+  enctype="multipart/form-data"
   action="{% url 'talents:profile_edit' %}"
   class="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8"
   x-data='{
     faculty: "{{ profile_form.faculty.value|default:profile.faculty|escapejs }}",
     prodiMap: JSON.parse(document.getElementById("prodi-map-data").textContent),
+    avatarMode: "{{ profile_form.avatar_mode.value|default:profile.avatar_mode|escapejs }}",
     avatarStyle: "{{ profile_form.avatar_style.value|default:profile.avatar_style|escapejs }}",
     avatarSeed: "{{ profile_form.avatar_seed.value|default:profile.avatar_seed|default:profile.slug|default:request.user.username|escapejs }}",
-    avatarStyles: JSON.parse(document.getElementById("avatar-styles-data").textContent),
-    avatarOptions: JSON.parse(document.getElementById("avatar-presets-data").textContent),
+    uploadedPreview: "{% if profile.avatar_mode == "UPLOAD" and profile.avatar_image %}{{ profile.avatar_url|escapejs }}{% endif %}",
+    avatarGroups: JSON.parse(document.getElementById("avatar-groups-data").textContent),
+    activeAvatarStyle: "ALL",
+    avatarTab: "{{ profile_form.avatar_mode.value|default:profile.avatar_mode|escapejs }}" === "UPLOAD" ? "upload" : "illustration",
     avatarModalOpen: false,
     avatarUrl() {
+      if (this.avatarMode === "UPLOAD" && this.uploadedPreview) {
+        return this.uploadedPreview;
+      }
       const s = encodeURIComponent(this.avatarSeed || "{{ profile.slug|default:request.user.username|escapejs }}");
       return "https://api.dicebear.com/9.x/" + this.avatarStyle + "/svg?seed=" + s;
     },
     selectAvatar(opt) {
+      this.avatarMode = "ILLUSTRATION";
       this.avatarStyle = opt.style;
       this.avatarSeed = opt.seed;
+      const input = document.getElementById("id_avatar_image");
+      if (input) input.value = "";
       this.avatarModalOpen = false;
-    },
-    refreshAvatarChoices() {
-      const batch = Math.random().toString(36).slice(2, 8);
-      this.avatarOptions = Array.from({ length: 24 }, (_, idx) => {
-        const style = this.avatarStyles[idx % this.avatarStyles.length];
-        const seed = batch + "-" + (idx + 1);
-        return {
-          style,
-          seed,
-          label: style + " #" + (idx + 1),
-          url: "https://api.dicebear.com/9.x/" + style + "/svg?seed=" + encodeURIComponent(seed)
-        };
-      });
     }
   }'
   @keydown.escape.window="avatarModalOpen = false"
 >
   {% csrf_token %}
+  <input type="hidden" name="{{ profile_form.avatar_mode.html_name }}" :value="avatarMode">
   <input type="hidden" name="{{ profile_form.avatar_style.html_name }}" :value="avatarStyle">
   <input type="hidden" name="{{ profile_form.avatar_seed.html_name }}" :value="avatarSeed">
 
@@ -133,6 +131,27 @@
         {{ request.user.email|default:request.user.username }}
       </p>
     </div>
+  </div>
+
+  <div class="space-y-1.5">
+    <label for="{{ profile_form.contact_email.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+      Email Kontak <span class="text-tertiary">*</span>
+    </label>
+    <input
+      id="{{ profile_form.contact_email.id_for_label }}"
+      name="{{ profile_form.contact_email.html_name }}"
+      type="email"
+      required
+      value="{{ profile_form.contact_email.value|default:'' }}"
+      placeholder="nama@ui.ac.id atau email aktif"
+      class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+    >
+    <p class="text-xs text-muted-foreground">
+      Email ini bersifat privat dan hanya ditampilkan kepada Leader proyek apabila lamaranmu telah diterima ke dalam tim.
+    </p>
+    {% if profile_form.contact_email.errors %}
+    <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.contact_email.errors|join:", " }}</p>
+    {% endif %}
   </div>
 
   <div class="space-y-1.5">
@@ -278,62 +297,178 @@
     aria-labelledby="avatar-modal-title"
     class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
   >
-    <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-large">
+    <div class="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-large">
       <div class="flex items-center justify-between gap-3 border-b border-border pb-4">
         <div>
-          <h2 id="avatar-modal-title" class="font-heading text-lg font-bold text-foreground">Pilih Avatar</h2>
-          <p class="text-xs text-muted-foreground">Klik gambar untuk memilih, atau muat variasi baru.</p>
+          <h2 id="avatar-modal-title" class="font-heading text-lg font-bold text-foreground">Pilih Avatar atau Foto Profil</h2>
+          <p class="text-xs text-muted-foreground">Pilih avatar ilustrasi sesuai gaya atau unggah foto profil berasio 1:1.</p>
         </div>
-        <div class="flex items-center gap-2">
+        <button
+          type="button"
+          @click="avatarModalOpen = false"
+          aria-label="Tutup pilihan avatar"
+          class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5" role="tablist" aria-label="Pilih sumber avatar">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="(avatarTab === 'illustration').toString()"
+          @click="avatarTab = 'illustration'"
+          :class="avatarTab === 'illustration' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
+          class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Avatar Ilustrasi
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="(avatarTab === 'upload').toString()"
+          @click="avatarTab = 'upload'"
+          :class="avatarTab === 'upload' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
+          class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Upload Foto Profil (1:1)
+        </button>
+      </div>
+
+      <div x-show="avatarTab === 'illustration'" class="mt-5 space-y-4">
+        <div class="flex flex-wrap gap-1.5">
           <button
             type="button"
-            @click="refreshAvatarChoices()"
-            aria-label="Muat variasi avatar lain"
-            title="Muat variasi avatar lain"
-            class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            @click="activeAvatarStyle = 'ALL'"
+            :class="activeAvatarStyle === 'ALL' ? 'border-secondary bg-secondary-tint text-secondary-text font-semibold' : 'border-border bg-surface text-muted-foreground hover:text-foreground'"
+            class="min-h-11 cursor-pointer rounded-full border px-3.5 text-xs transition-colors"
           >
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-              <path d="M16 16h5v5" />
-            </svg>
+            Semua Gaya
           </button>
-          <button
-            type="button"
-            @click="avatarModalOpen = false"
-            aria-label="Tutup pilihan avatar"
-            class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+          <template x-for="grp in avatarGroups" :key="grp.style">
+            <button
+              type="button"
+              @click="activeAvatarStyle = grp.style"
+              :class="activeAvatarStyle === grp.style ? 'border-secondary bg-secondary-tint text-secondary-text font-semibold' : 'border-border bg-surface text-muted-foreground hover:text-foreground'"
+              class="min-h-11 cursor-pointer rounded-full border px-3.5 text-xs transition-colors"
+              x-text="grp.label"
+            ></button>
+          </template>
+        </div>
+
+        <div class="space-y-5">
+          <template x-for="grp in avatarGroups" :key="'sec-' + grp.style">
+            <div x-show="activeAvatarStyle === 'ALL' || activeAvatarStyle === grp.style" class="space-y-2.5">
+              <h3 class="font-heading text-sm font-semibold text-foreground" x-text="grp.label"></h3>
+              <div class="grid grid-cols-3 gap-3 sm:grid-cols-6">
+                <template x-for="opt in grp.options" :key="opt.style + ':' + opt.seed">
+                  <button
+                    type="button"
+                    @click="selectAvatar(opt)"
+                    :aria-label="'Pilih ' + opt.label"
+                    :class="avatarMode === 'ILLUSTRATION' && avatarStyle === opt.style && avatarSeed === opt.seed ? 'border-secondary bg-secondary-tint ring-2 ring-secondary/40' : 'border-border bg-surface hover:border-border-hover hover:bg-card'"
+                    class="flex min-h-11 cursor-pointer items-center justify-center rounded-2xl border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <img
+                      :src="opt.url"
+                      :alt="opt.label"
+                      width="64"
+                      height="64"
+                      loading="lazy"
+                      class="h-16 w-16 rounded-xl object-cover"
+                    >
+                  </button>
+                </template>
+              </div>
+            </div>
+          </template>
         </div>
       </div>
 
-      <div class="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
-        <template x-for="opt in avatarOptions" :key="opt.style + ':' + opt.seed">
-          <button
-            type="button"
-            @click="selectAvatar(opt)"
-            :aria-label="'Pilih ' + opt.label"
-            :class="avatarStyle === opt.style && avatarSeed === opt.seed ? 'border-secondary bg-secondary-tint ring-2 ring-secondary/40' : 'border-border bg-surface hover:border-border-hover hover:bg-card'"
-            class="flex min-h-11 cursor-pointer items-center justify-center rounded-2xl border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      <div
+        x-show="avatarTab === 'upload'"
+        x-cloak
+        class="mt-5 space-y-4"
+        x-data="cmImageCropper({ aspectRatio: 1, outputWidth: 512, outputHeight: 512, inputId: 'id_avatar_image', initialUrl: uploadedPreview })"
+      >
+        <div class="space-y-1.5">
+          <label for="id_avatar_image" class="block cursor-pointer text-sm font-medium text-foreground">
+            Pilih Gambar (JPG, PNG, atau WebP, maks. 8 MB)
+          </label>
+          <input
+            id="id_avatar_image"
+            name="{{ profile_form.avatar_image.html_name }}"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            @change="onFileSelect($event)"
+            class="block w-full cursor-pointer rounded-xl border border-border bg-surface p-2.5 text-sm text-foreground file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary file:px-4 file:py-2 file:text-xs file:font-semibold file:text-on-primary"
           >
-            <img
-              :src="opt.url"
-              :alt="opt.label"
-              width="64"
-              height="64"
-              loading="lazy"
-              class="h-16 w-16 rounded-xl object-cover"
+          <p x-show="errorMsg" x-text="errorMsg" role="alert" class="text-xs font-medium text-tertiary-press"></p>
+        </div>
+
+        <div x-show="hasImage" x-cloak class="space-y-4 rounded-2xl border border-border bg-surface p-4">
+          <p class="text-xs text-muted-foreground">Geser gambar untuk memposisikan wajah atau objek di tengah bingkai 1:1, lalu atur zoom.</p>
+          <div class="mx-auto w-full max-w-xs">
+            <div
+              x-ref="stage"
+              @pointerdown="startDrag($event)"
+              @pointermove="onDrag($event)"
+              @pointerup="endDrag()"
+              @pointercancel="endDrag()"
+              @wheel="onWheel($event)"
+              class="cm-crop-stage relative aspect-square w-full cursor-grab overflow-hidden rounded-2xl border-2 border-secondary bg-card shadow-subtle active:cursor-grabbing"
             >
-          </button>
-        </template>
+              <img
+                x-show="srcUrl"
+                :src="srcUrl"
+                alt="Pratinjau crop foto profil"
+                :style="imageStyle()"
+                draggable="false"
+                class="pointer-events-none absolute max-w-none select-none"
+              >
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-medium text-foreground">
+              <label for="avatar-zoom-range">Zoom</label>
+              <span class="font-mono" x-text="zoom.toFixed(1) + 'x'"></span>
+            </div>
+            <input
+              id="avatar-zoom-range"
+              type="range"
+              min="1"
+              max="3"
+              step="0.05"
+              x-model.number="zoom"
+              @input="onZoomChange()"
+              class="w-full cursor-pointer accent-secondary"
+            >
+          </div>
+
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              @click="applyCrop(); if (previewUrl) { uploadedPreview = previewUrl; avatarMode = 'UPLOAD'; avatarModalOpen = false; }"
+              class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Gunakan Foto Ini
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
+  {% if profile_form.avatar_image.errors %}
+  <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.avatar_image.errors|join:", " }}</p>
+  {% endif %}
 </form>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/image_cropper.js' %}"></script>
 {% endblock %}

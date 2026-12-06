@@ -62,6 +62,27 @@
   h4 {
     font-family: var(--font-heading);
   }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.cm-crop-stage {
+  touch-action: none;
+  user-select: none;
 }
 
 .cm-dot-grid {

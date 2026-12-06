@@ -5,6 +5,9 @@ from apps.talents.validators import (
     DICEBEAR_CC0_STYLES,
     RESERVED_SLUGS,
     build_dicebear_url,
+    build_grouped_avatar_presets,
+    build_linkedin_url,
+    normalize_linkedin_username,
     validate_avatar_style,
     validate_http_url,
     validate_public_slug,
@@ -64,3 +67,18 @@ class ValidatorsTests(SimpleTestCase):
 
         with self.assertRaises(ValidationError):
             validate_social_links({'linkedin': 'javascript:alert(1)'})
+
+    def test_grouped_avatar_presets_include_all_styles_and_linkedin_prefix(self):
+        groups = build_grouped_avatar_presets('tirta', per_style=4)
+        self.assertEqual(len(groups), len(DICEBEAR_CC0_STYLES))
+        self.assertEqual([g['style'] for g in groups], [s for s, _ in DICEBEAR_CC0_STYLES])
+        self.assertEqual(len(groups[0]['options']), 4)
+
+        self.assertEqual(normalize_linkedin_username('vicky-ibr'), 'vicky-ibr')
+        self.assertEqual(
+            normalize_linkedin_username('https://www.linkedin.com/in/vicky-ibr/'),
+            'vicky-ibr',
+        )
+        self.assertEqual(build_linkedin_url('vicky-ibr'), 'https://linkedin.com/in/vicky-ibr')
+        with self.assertRaises(ValidationError):
+            normalize_linkedin_username('https://github.com/vicky-ibr')

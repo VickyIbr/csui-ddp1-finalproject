@@ -3,7 +3,16 @@
 {% block title %}Komunitas | CampuMatch{% endblock %}
 
 {% block content %}
-<section class="py-10 sm:py-14">
+<section
+  class="py-10 sm:py-14"
+  x-data="{
+    viewMode: localStorage.getItem('cm_community_view') || 'grid',
+    setView(mode) {
+      this.viewMode = mode;
+      localStorage.setItem('cm_community_view', mode);
+    }
+  }"
+>
   <div class="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
     <header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
       <div class="space-y-1">
@@ -73,6 +82,43 @@
           <path d="M16 16h5v5" />
         </svg>
       </button>
+
+      <div class="inline-flex shrink-0 items-center rounded-xl border border-border bg-card p-1 shadow-subtle" role="group" aria-label="Pilih tata letak komunitas">
+        <button
+          type="button"
+          @click="setView('list')"
+          :aria-pressed="(viewMode === 'list').toString()"
+          aria-label="Tampilan kolom"
+          title="Tampilan Kolom"
+          :class="viewMode === 'list' ? 'bg-primary text-on-primary shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
+          class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6" />
+            <line x1="8" y1="12" x2="21" y2="12" />
+            <line x1="8" y1="18" x2="21" y2="18" />
+            <line x1="3" y1="6" x2="3.01" y2="6" />
+            <line x1="3" y1="12" x2="3.01" y2="12" />
+            <line x1="3" y1="18" x2="3.01" y2="18" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          @click="setView('grid')"
+          :aria-pressed="(viewMode === 'grid').toString()"
+          aria-label="Tampilan grid"
+          title="Tampilan Grid"
+          :class="viewMode === 'grid' ? 'bg-primary text-on-primary shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
+          class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="14" y="14" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+          </svg>
+        </button>
+      </div>
     </form>
 
     {% include "talents/partials/community_results.html" %}
