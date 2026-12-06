@@ -1,5 +1,6 @@
+import uuid
+
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from apps.projects.models import Project
@@ -8,6 +9,7 @@ from apps.projects.models import Project
 class Milestone(models.Model):
     """Lightweight checklist milestone active while a project is in CLOSED_RECRUITMENT."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
         Project,
         on_delete=models.CASCADE,
@@ -33,7 +35,7 @@ class Milestone(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['is_done', 'due_date', 'id']
+        ordering = ['is_done', 'due_date', 'created_at']
 
     def __str__(self) -> str:
         status = 'DONE' if self.is_done else 'TODO'
@@ -41,8 +43,9 @@ class Milestone(models.Model):
 
 
 class PeerReview(models.Model):
-    """Double-blind 360-degree teammate rating across 3 reputation indicators."""
+    """Double-blind 360-degree subjective teammate review text."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
         Project,
         on_delete=models.CASCADE,
@@ -58,15 +61,7 @@ class PeerReview(models.Model):
         on_delete=models.CASCADE,
         related_name='received_peer_reviews',
     )
-    reliability = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)],
-    )
-    communication = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)],
-    )
-    contribution = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)],
-    )
+    comment = models.TextField(max_length=1000)
     is_revealed = models.BooleanField(default=False, db_index=True)
     submitted_at = models.DateTimeField(auto_now_add=True)
 
@@ -76,18 +71,6 @@ class PeerReview(models.Model):
             models.UniqueConstraint(
                 fields=['project', 'reviewer', 'reviewee'],
                 name='unique_peer_review_per_project',
-            ),
-            models.CheckConstraint(
-                condition=models.Q(reliability__gte=1, reliability__lte=5),
-                name='peer_review_reliability_1_to_5',
-            ),
-            models.CheckConstraint(
-                condition=models.Q(communication__gte=1, communication__lte=5),
-                name='peer_review_communication_1_to_5',
-            ),
-            models.CheckConstraint(
-                condition=models.Q(contribution__gte=1, contribution__lte=5),
-                name='peer_review_contribution_1_to_5',
             ),
             models.CheckConstraint(
                 condition=~models.Q(reviewer=models.F('reviewee')),

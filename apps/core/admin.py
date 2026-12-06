@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.core.models import Announcement, ModerationAudit, SiteConfig
+from apps.core.models import Announcement, ModerationAudit, Notification, SiteConfig
 
 
 @admin.register(SiteConfig)
@@ -19,3 +19,10 @@ class AnnouncementAdmin(admin.ModelAdmin):
 class ModerationAuditAdmin(admin.ModelAdmin):
     list_display = ('action', 'target_type', 'target_id', 'actor', 'reason', 'created_at')
     list_filter = ('target_type', 'action')
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ('title', 'recipient', 'notification_type', 'is_read', 'created_at')
+    list_filter = ('notification_type', 'is_read')
+    raw_id_fields = ('recipient',)

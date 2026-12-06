@@ -120,6 +120,58 @@ def build_avatar_presets(batch_seed: str = 'campumatch', count: int = 24) -> lis
     return presets
 
 
+def build_grouped_avatar_presets(seed_basis: str = 'campumatch', per_style: int = 6) -> list[dict]:
+    """Build all CC0 1.0 DiceBear v9 avatar options grouped and sorted by visual style."""
+    base = (seed_basis or 'campumatch').strip() or 'campumatch'
+    groups: list[dict] = []
+    for style, label in DICEBEAR_CC0_STYLES:
+        options = []
+        for idx in range(1, per_style + 1):
+            seed = f'{base}-{style}-{idx}'
+            options.append(
+                {
+                    'style': style,
+                    'seed': seed,
+                    'label': f'{label} #{idx}',
+                    'url': build_dicebear_url(style, seed),
+                }
+            )
+        groups.append({'style': style, 'label': label, 'options': options})
+    return groups
+
+
+_LINKEDIN_USERNAME_RE = re.compile(r'^[A-Za-z0-9._%-]{3,100}$')
+
+
+def normalize_linkedin_username(raw: str) -> str:
+    """Extract and validate a LinkedIn profile username from handle or linkedin.com/in/ URL."""
+    cleaned = (raw or '').strip()
+    if not cleaned:
+        return ''
+    if '://' in cleaned or cleaned.lower().startswith(('linkedin.com', 'www.linkedin.com')):
+        candidate_url = cleaned if '://' in cleaned else f'https://{cleaned}'
+        parsed = urllib.parse.urlsplit(candidate_url)
+        host = parsed.netloc.lower()
+        if host not in {'linkedin.com', 'www.linkedin.com'}:
+            raise ValidationError('Tautan LinkedIn harus berasal dari domain linkedin.com.')
+        parts = [seg for seg in parsed.path.split('/') if seg]
+        if len(parts) < 2 or parts[0].lower() != 'in':
+            raise ValidationError('Tautan LinkedIn harus berformat https://linkedin.com/in/<username>.')
+        cleaned = parts[1]
+    else:
+        cleaned = cleaned.lstrip('@').strip('/')
+
+    if not _LINKEDIN_USERNAME_RE.match(cleaned):
+        raise ValidationError('Username LinkedIn harus 3-100 karakter (huruf, angka, tanda hubung, titik, atau garis bawah).')
+    return cleaned
+
+
+def build_linkedin_url(username: str) -> str:
+    """Return canonical https://linkedin.com/in/<username> URL or empty string."""
+    normalized = normalize_linkedin_username(username)
+    return f'https://linkedin.com/in/{normalized}' if normalized else ''
+
+
 def validate_http_url(value: str) -> str:
     """Ensure an external link uses http or https with a valid host."""
     cleaned = (value or '').strip()
@@ -147,7 +199,10 @@ def validate_social_links(links: dict[str, str]) -> dict[str, str]:
             continue
         if not isinstance(raw_url, str):
             raise ValidationError(f'URL untuk {key} harus berupa teks.')
-        normalized_url = validate_http_url(raw_url)
+        if key == 'linkedin':
+            normalized_url = build_linkedin_url(raw_url)
+        else:
+            normalized_url = validate_http_url(raw_url)
         if normalized_url:
             cleaned[key] = normalized_url
     return cleaned

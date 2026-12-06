@@ -1,9 +1,10 @@
-from decimal import Decimal
+import uuid
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator
 from django.db import models
 
+from apps.core.storage import avatar_upload_to
 from apps.talents.validators import (
     DICEBEAR_CC0_STYLES,
     build_dicebear_url,
@@ -19,9 +20,15 @@ class AccountRole(models.TextChoices):
     SUPER_ADMIN = 'SUPER_ADMIN', 'Super Admin'
 
 
+class AvatarMode(models.TextChoices):
+    ILLUSTRATION = 'ILLUSTRATION', 'Avatar Ilustrasi'
+    UPLOAD = 'UPLOAD', 'Foto Profil'
+
+
 class UserProfile(models.Model):
     """User account profile, role, availability, and portfolio metadata."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -36,12 +43,23 @@ class UserProfile(models.Model):
     faculty = models.CharField(max_length=150, blank=True)
     study_program = models.CharField(max_length=150, blank=True)
     display_name = models.CharField(max_length=150, blank=True)
+    contact_email = models.EmailField(max_length=254, blank=True, default='')
     slug = models.CharField(
         max_length=30,
         unique=True,
         null=True,
         blank=True,
         validators=[validate_public_slug],
+    )
+    avatar_mode = models.CharField(
+        max_length=16,
+        choices=AvatarMode.choices,
+        default=AvatarMode.ILLUSTRATION,
+    )
+    avatar_image = models.ImageField(
+        upload_to=avatar_upload_to,
+        blank=True,
+        null=True,
     )
     avatar_style = models.CharField(
         max_length=32,
@@ -62,12 +80,6 @@ class UserProfile(models.Model):
         validators=[MaxValueValidator(40)],
     )
     availability_notes = models.CharField(max_length=200, blank=True, default='')
-    s_rep = models.DecimalField(
-        max_digits=3,
-        decimal_places=2,
-        default=Decimal('3.50'),
-    )
-    review_count = models.PositiveIntegerField(default=0)
     is_portfolio_taken_down = models.BooleanField(default=False, db_index=True)
     portfolio_takedown_reason = models.CharField(max_length=255, blank=True, default='')
     portfolio_taken_down_at = models.DateTimeField(null=True, blank=True)
@@ -118,12 +130,18 @@ class UserProfile(models.Model):
             self.display_name.strip()
             and self.faculty.strip()
             and self.study_program.strip()
+            and self.contact_email.strip()
             and self.weekly_available_hours is not None
         )
 
     @property
     def avatar_url(self) -> str:
-        """Return the royalty-free CC0 1.0 DiceBear SVG URL for this user."""
+        """Return uploaded 1:1 profile image URL or fallback CC0 1.0 DiceBear SVG URL."""
+        if self.avatar_mode == AvatarMode.UPLOAD and self.avatar_image:
+            try:
+                return self.avatar_image.url
+            except ValueError:
+                pass
         seed = self.avatar_seed.strip() or self.slug or self.user.username
         return build_dicebear_url(self.avatar_style, seed)
 

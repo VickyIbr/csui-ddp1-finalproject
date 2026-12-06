@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -27,8 +29,9 @@ class SiteConfig(models.Model):
 
 
 class Announcement(models.Model):
-    """Campus-wide announcement managed by internal admins."""
+    """Campus-wide broadcast managed by internal admins."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=160)
     slug = models.SlugField(max_length=180, unique=True)
     summary = models.CharField(max_length=280, blank=True, default='')
@@ -81,6 +84,7 @@ class ModerationAction(models.TextChoices):
 class ModerationAudit(models.Model):
     """Append-only audit trail for admin takedown and restore actions."""
 
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -88,7 +92,7 @@ class ModerationAudit(models.Model):
         related_name='moderation_audits',
     )
     target_type = models.CharField(max_length=16, choices=ModerationTargetType.choices)
-    target_id = models.PositiveBigIntegerField()
+    target_id = models.UUIDField()
     action = models.CharField(max_length=16, choices=ModerationAction.choices)
     reason = models.CharField(max_length=255, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -98,3 +102,42 @@ class ModerationAudit(models.Model):
 
     def __str__(self) -> str:
         return f'{self.action} {self.target_type}#{self.target_id}'
+
+
+class NotificationType(models.TextChoices):
+    APPLICATION_NEW = 'APPLICATION_NEW', 'Lamaran Masuk'
+    APPLICATION_DECIDED = 'APPLICATION_DECIDED', 'Keputusan Lamaran'
+    INVITATION_NEW = 'INVITATION_NEW', 'Undangan Tim'
+    INVITATION_RESPONDED = 'INVITATION_RESPONDED', 'Respons Undangan'
+    PEER_REVIEW_OPEN = 'PEER_REVIEW_OPEN', 'Evaluasi Rekan Dibuka'
+    PEER_REVIEW_REVEALED = 'PEER_REVIEW_REVEALED', 'Ulasan Rekan Terungkap'
+    MODERATION = 'MODERATION', 'Moderasi'
+    BROADCAST = 'BROADCAST', 'Pengumuman Admin'
+
+
+class Notification(models.Model):
+    """In-app notification entry delivered to an authenticated user."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='notifications',
+    )
+    notification_type = models.CharField(
+        max_length=32,
+        choices=NotificationType.choices,
+        default=NotificationType.BROADCAST,
+        db_index=True,
+    )
+    title = models.CharField(max_length=160)
+    body = models.CharField(max_length=500, blank=True, default='')
+    target_url = models.CharField(max_length=300, blank=True, default='')
+    is_read = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self) -> str:
+        return f'{self.recipient.username}: {self.title}'

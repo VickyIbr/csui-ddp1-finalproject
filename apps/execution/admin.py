@@ -17,11 +17,13 @@ class PeerReviewAdmin(admin.ModelAdmin):
         'project',
         'reviewer',
         'reviewee',
-        'reliability',
-        'communication',
-        'contribution',
+        'short_comment',
         'is_revealed',
         'submitted_at',
     )
     list_filter = ('is_revealed',)
     raw_id_fields = ('project', 'reviewer', 'reviewee')
+
+    @admin.display(description='Ulasan')
+    def short_comment(self, obj):
+        return (obj.comment or '')[:60]
