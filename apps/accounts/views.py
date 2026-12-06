@@ -134,8 +134,8 @@ def sso_callback(request):
             request,
             'accounts/auth_error.html',
             {
-                'error_title': 'Tiket SSO Tidak Ditemukan',
-                'error_message': 'Permintaan callback SSO UI tidak menyertakan parameter tiket yang valid.',
+                'error_title': 'Tiket Masuk Tidak Ditemukan',
+                'error_message': 'Permintaan masuk tidak menyertakan tiket verifikasi yang valid.',
             },
             status=400,
         )
@@ -154,7 +154,7 @@ def sso_callback(request):
             request,
             'accounts/auth_error.html',
             {
-                'error_title': 'Autentikasi SSO UI Gagal',
+                'error_title': 'Proses Masuk Gagal',
                 'error_message': str(exc),
             },
             status=401,

@@ -353,7 +353,9 @@ class TalentsViewsTests(TestCase):
         edit_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
 
         self.assertIn('Pilih Avatar', edit_html)
-        self.assertIn('Nama Lengkap (SSO UI)', edit_html)
+        self.assertIn('Nama Lengkap', edit_html)
+        self.assertNotIn('SSO UI', edit_html)
+        self.assertNotIn('SSO UI', community_html)
         self.assertIn('Catatan Jam Luang', edit_html)
         self.assertNotIn('Terpakai', edit_html)
         self.assertNotIn('type="text" name="avatar_seed"', edit_html)

@@ -7,11 +7,11 @@ class AdminEmailLoginForm(forms.Form):
     """Internal-only login form for ADMIN and SUPER_ADMIN accounts."""
 
     email = forms.EmailField(
-        label='Email Internal',
+        label='Email',
         widget=forms.EmailInput(
             attrs={
                 'autocomplete': 'email',
-                'placeholder': 'admin@ui.ac.id',
+                'placeholder': 'nama@ui.ac.id',
             }
         ),
     )

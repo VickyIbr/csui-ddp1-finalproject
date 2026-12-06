@@ -99,7 +99,7 @@
       <div class="space-y-1">
         <h2 class="font-heading text-base font-semibold text-foreground">Avatar Publik</h2>
         <p class="text-xs text-muted-foreground">
-          Pilih ilustrasi avatar favoritmu langsung dari galeri bebas pakai (CC0 1.0).
+          Pilih ilustrasi avatar favoritmu langsung dari galeri.
         </p>
         {% if profile_form.avatar_style.errors %}
         <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.avatar_style.errors|join:", " }}</p>
@@ -118,17 +118,17 @@
 
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div class="space-y-1.5">
-      <label class="block text-sm font-medium text-foreground">Nama Lengkap (SSO UI)</label>
+      <label class="block text-sm font-medium text-foreground">Nama Lengkap</label>
       <p class="flex min-h-12 items-center rounded-xl border border-border bg-muted px-4 text-sm font-medium text-foreground">
         {{ profile.full_name }}
       </p>
       <p class="text-xs text-muted-foreground">
-        Tersinkron otomatis dari SSO UI dan tidak dapat diubah manual.
+        Nama lengkapmu terisi otomatis dan tidak dapat diubah manual.
       </p>
     </div>
 
     <div class="space-y-1.5">
-      <label class="block text-sm font-medium text-foreground">Email Terdaftar (SSO UI)</label>
+      <label class="block text-sm font-medium text-foreground">Email Terdaftar</label>
       <p class="flex min-h-12 items-center rounded-xl border border-border bg-muted px-4 font-mono text-sm text-muted-foreground">
         {{ request.user.email|default:request.user.username }}
       </p>
@@ -156,7 +156,7 @@
       >
     </div>
     <p class="text-xs text-muted-foreground">
-      Username ini dipakai sebagai alamat halaman portofolio publikmu (/@username/). Bawaan diambil dari email SSO UI dan wajib unik.
+      Username ini dipakai sebagai alamat halaman portofolio publikmu (/@username/). Bawaan diambil dari emailmu dan wajib unik.
     </p>
     <div id="username-availability-status"></div>
     {% if profile_form.slug.errors %}

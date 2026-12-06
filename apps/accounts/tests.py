@@ -365,12 +365,17 @@ class SyncSSOUserTests(TestCase):
 
 
 class MultiAuthAndSSOViewsTests(TestCase):
-    def test_login_choice_page_renders_sso_and_admin_form_without_signup(self):
+    def test_login_choice_page_renders_sso_and_discreet_email_form_without_signup(self):
         response = self.client.get(reverse('accounts:login'))
         self.assertEqual(response.status_code, 200)
         html = response.content.decode('utf-8')
         self.assertIn(reverse('accounts:sso_login'), html)
-        self.assertIn('Email Internal', html)
+        self.assertIn('SSO UI', html)
+        self.assertIn('>Email<', html.replace('\n', '').replace(' ', ''))
+        self.assertNotIn('Admin Internal', html)
+        self.assertNotIn('Email Internal', html)
+        self.assertNotIn('Pilih jalur masuk sesuai peranmu di kampus.', html)
+        self.assertNotIn('Gunakan akun SSO UI milikmu', html)
         self.assertNotIn('Daftar Akun', html)
         self.assertNotIn('Register', html)
 
@@ -411,7 +416,7 @@ class MultiAuthAndSSOViewsTests(TestCase):
 
         authed, err = authenticate_internal_admin(None, 'andi.user@ui.ac.id', 'secret1234')
         self.assertIsNone(authed)
-        self.assertIn('Admin', err)
+        self.assertEqual(err, 'Email atau kata sandi tidak valid.')
 
     @override_settings(DEBUG=False, SSO_UI_DEV_LOGIN=False)
     def test_sso_login_redirects_to_cas_and_validates_next(self):

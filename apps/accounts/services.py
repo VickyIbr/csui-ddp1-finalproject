@@ -67,7 +67,7 @@ def sync_sso_user(cas_user: CasUser):
         if user.is_staff or user.is_superuser or (existing_profile is not None and existing_profile.is_admin_role):
             raise CasError(
                 'ADMIN_ACCOUNT_CONFLICT',
-                'Akun pengelola internal harus masuk melalui tab Admin / Super Admin, bukan SSO UI.',
+                'Akun ini harus masuk melalui tab Email, bukan lewat tautan kampus.',
             )
         if not user.is_active:
             return user
@@ -118,16 +118,13 @@ def authenticate_internal_admin(request, email: str, password: str):
         .first()
     )
     if admin_user is None:
-        non_admin = User.objects.filter(email__iexact=cleaned_email).first()
-        if non_admin is not None and non_admin.has_usable_password() and non_admin.check_password(password):
-            return None, 'Login email hanya berlaku untuk akun Admin atau Super Admin.'
         return None, 'Email atau kata sandi tidak valid.'
 
     if not admin_user.has_usable_password() or not admin_user.check_password(password):
         return None, 'Email atau kata sandi tidak valid.'
 
     if not admin_user.is_active:
-        return None, 'Akun adminmu sedang tidak aktif. Hubungi Super Admin.'
+        return None, 'Akunmu sedang tidak aktif. Hubungi dukungan CampuMatch.'
 
     profile = getattr(admin_user, 'profile', None)
     if profile is None and admin_user.is_superuser:
@@ -137,6 +134,6 @@ def authenticate_internal_admin(request, email: str, password: str):
             display_name=(admin_user.get_full_name() or admin_user.username)[:150],
         )
     if profile is None or not profile.is_admin_role:
-        return None, 'Login email hanya berlaku untuk akun Admin atau Super Admin.'
+        return None, 'Email atau kata sandi tidak valid.'
 
     return admin_user, ''

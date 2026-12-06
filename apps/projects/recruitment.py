@@ -21,7 +21,7 @@ def _require_eligible_user(user) -> None:
     try:
         profile = user.profile
     except ObjectDoesNotExist as exc:
-        raise ProjectPermissionError('Hanya pengguna kampus SSO UI yang dapat mengisi slot peran.') from exc
+        raise ProjectPermissionError('Hanya pengguna kampus aktif yang dapat mengisi slot peran.') from exc
     if not profile.is_regular_user:
         raise ProjectPermissionError('Akun pengelola tidak dapat mengisi slot kontributor.')
     if not profile.is_profile_complete:
