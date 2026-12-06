@@ -1,0 +1,98 @@
+{% extends "manage/base_manage.html" %}
+
+{% block title %}Dashboard Pengelola | CampuMatch{% endblock %}
+
+{% block manage_content %}
+<header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+  <div class="space-y-1">
+    <p class="font-mono text-xs font-semibold uppercase tracking-wider text-secondary-text">Panel Internal</p>
+    <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      Ringkasan Pengelolaan Platform
+    </h1>
+    <p class="text-sm text-muted-foreground">
+      Pantau status moderasi, visibilitas halaman Pengumuman, dan katalog resmi platform.
+    </p>
+  </div>
+</header>
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="space-y-1">
+      <h2 class="font-heading text-lg font-semibold text-card-foreground">Visibilitas Menu &amp; Halaman Pengumuman</h2>
+      <p class="text-sm text-muted-foreground">
+        Saat ini halaman Pengumuman berstatus:
+        <strong class="font-semibold text-foreground">
+          {% if site_config.announcements_enabled %}Ditampilkan ke Publik{% else %}Disembunyikan dari Navigasi &amp; Publik{% endif %}
+        </strong>.
+      </p>
+    </div>
+    <form method="post" action="{% url 'manage:announcements_toggle' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="dashboard">
+      <button
+        type="submit"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-subtle transition-colors {% if site_config.announcements_enabled %}border border-border bg-surface text-foreground hover:bg-muted{% else %}bg-primary text-on-primary hover:bg-primary-press{% endif %}"
+      >
+        {% if site_config.announcements_enabled %}Sembunyikan Pengumuman{% else %}Tampilkan Pengumuman{% endif %}
+      </button>
+    </form>
+  </div>
+</section>
+
+<section class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+  <div class="rounded-2xl border border-border bg-card p-5 shadow-subtle">
+    <p class="text-xs font-medium text-muted-foreground">Pengguna Kampus Aktif</p>
+    <p class="mt-2 font-mono text-2xl font-bold text-foreground">{{ counts.active_users }}</p>
+  </div>
+  <div class="rounded-2xl border border-border bg-card p-5 shadow-subtle">
+    <p class="text-xs font-medium text-muted-foreground">Proyek Aktif / Takedown</p>
+    <p class="mt-2 font-mono text-2xl font-bold text-foreground">{{ counts.open_projects }} / {{ counts.taken_down_projects }}</p>
+  </div>
+  <div class="rounded-2xl border border-border bg-card p-5 shadow-subtle">
+    <p class="text-xs font-medium text-muted-foreground">Portofolio Takedown</p>
+    <p class="mt-2 font-mono text-2xl font-bold text-foreground">{{ counts.taken_down_portfolios }}</p>
+  </div>
+  <div class="rounded-2xl border border-border bg-card p-5 shadow-subtle">
+    <p class="text-xs font-medium text-muted-foreground">Pengumuman Terbit</p>
+    <p class="mt-2 font-mono text-2xl font-bold text-foreground">{{ counts.published_announcements }}</p>
+  </div>
+  <div class="rounded-2xl border border-border bg-card p-5 shadow-subtle">
+    <p class="text-xs font-medium text-muted-foreground">Keahlian Katalog Resmi</p>
+    <p class="mt-2 font-mono text-2xl font-bold text-foreground">{{ counts.curated_skills }}</p>
+  </div>
+</section>
+
+<section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="font-heading text-lg font-semibold text-card-foreground">Riwayat Moderasi Terbaru</h2>
+    <a
+      href="{% url 'manage:moderation' %}"
+      class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-secondary-text hover:underline"
+    >
+      Buka Moderasi
+    </a>
+  </div>
+  {% if recent_audits %}
+  <ul class="space-y-2.5">
+    {% for audit in recent_audits %}
+    <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
+      <div class="space-y-0.5">
+        <p class="font-semibold text-foreground">
+          {{ audit.get_action_display }} {{ audit.get_target_type_display }} #{{ audit.target_id }}
+        </p>
+        <p class="text-xs text-muted-foreground">{{ audit.reason }}</p>
+      </div>
+      <div class="text-right font-mono text-xs text-muted-foreground">
+        <p>{{ audit.created_at|date:"d M Y H:i" }}</p>
+        {% if audit.actor %}<p>{{ audit.actor.email|default:audit.actor.username }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
+    Belum ada riwayat aksi takedown atau pemulihan konten.
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

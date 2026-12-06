@@ -94,6 +94,12 @@ def authenticate_internal_admin(request, email: str, password: str):
         return None, 'Akun admin Anda tidak aktif. Hubungi Super Admin.'
 
     profile = getattr(user, 'profile', None)
+    if profile is None and user.is_superuser:
+        profile = UserProfile.objects.create(
+            user=user,
+            account_role=AccountRole.SUPER_ADMIN,
+            display_name=(user.get_full_name() or user.username)[:150],
+        )
     if profile is None or not profile.is_admin_role:
         return None, 'Login email hanya berlaku untuk akun Admin atau Super Admin.'
 

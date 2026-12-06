@@ -27,6 +27,7 @@ urlpatterns = [
     path('projects/', include('apps.projects.urls')),
     path('execution/', include('apps.execution.urls')),
     path('portfolio/', include('apps.portfolio.urls')),
+    path('manage/', include('apps.core.manage_urls')),
     path('people/', people_directory_view, name='people'),
     path('@<str:slug>/', public_profile_view, name='public_profile'),
     path('', include('apps.core.urls')),
