@@ -8,6 +8,7 @@ from django.db import transaction
 from apps.accounts.models import AccountRole, UserProfile
 from apps.core.manage_services import create_admin_account
 from apps.core.models import Announcement, SiteConfig
+from apps.core.notifications import broadcast_announcement_notification
 
 WELCOME_ANNOUNCEMENT_SLUG = 'selamat-datang-di-campumatch'
 
@@ -65,7 +66,7 @@ class Command(BaseCommand):
             )
 
         if not skip_announcement:
-            _, created = Announcement.objects.get_or_create(
+            announcement, created = Announcement.objects.get_or_create(
                 slug=WELCOME_ANNOUNCEMENT_SLUG,
                 defaults={
                     'title': 'Selamat Datang di CampuMatch',
@@ -81,6 +82,8 @@ class Command(BaseCommand):
                     'author': superadmin_user,
                 },
             )
+            if created:
+                broadcast_announcement_notification(announcement)
             status_label = 'created' if created else 'already present'
             self.stdout.write(
                 self.style.SUCCESS(f'Welcome announcement ({WELCOME_ANNOUNCEMENT_SLUG}): {status_label}.')
@@ -102,6 +105,7 @@ class Command(BaseCommand):
                 account_role=AccountRole.SUPER_ADMIN,
                 password=password,
             )
+            UserProfile.objects.filter(user=user).update(contact_email=email)
             self.stdout.write(self.style.SUCCESS(f'Created SUPER_ADMIN account for {email}.'))
             return user
 
@@ -118,6 +122,7 @@ class Command(BaseCommand):
             defaults={
                 'account_role': AccountRole.SUPER_ADMIN,
                 'display_name': display_name[:150],
+                'contact_email': email,
                 'slug': None,
             },
         )
