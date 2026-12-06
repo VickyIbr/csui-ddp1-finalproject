@@ -44,7 +44,7 @@
         <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Ketersediaan Mingguan</p>
         <p class="mt-2 font-mono text-2xl font-bold text-foreground">{{ profile.weekly_available_hours }} jam/minggu</p>
         <p class="mt-1 text-sm text-muted-foreground">
-          {% if profile.busy_notes %}{{ profile.busy_notes }}{% else %}Belum ada catatan jadwal sibuk.{% endif %}
+          {% if profile.availability_notes %}{{ profile.availability_notes }}{% else %}Belum ada catatan jam luang.{% endif %}
         </p>
       </div>
       <div class="rounded-2xl border border-border bg-surface p-5 shadow-subtle">
@@ -74,8 +74,10 @@
 
       <dl class="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0">
         <div class="border-b border-border p-6 sm:border-r">
-          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Username SSO</dt>
-          <dd class="mt-1.5 text-base font-medium text-card-foreground">{{ request.user.username }}</dd>
+          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Username Portofolio</dt>
+          <dd class="mt-1.5 font-mono text-base font-medium text-card-foreground">
+            {% if profile and profile.slug %}/@{{ profile.slug }}/{% else %}-{% endif %}
+          </dd>
         </div>
 
         <div class="border-b border-border p-6">
@@ -83,45 +85,17 @@
           <dd class="mt-1.5 text-base font-medium text-card-foreground">{{ request.user.email|default:"-" }}</dd>
         </div>
 
-        <div class="border-b border-border p-6 sm:border-r">
-          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">NPM / NIP</dt>
-          <dd class="mt-1.5 font-mono text-base font-medium text-card-foreground">
-            {% if profile %}{{ profile.npm|default:profile.nip|default:"-" }}{% else %}-{% endif %}
-          </dd>
-        </div>
-
-        <div class="border-b border-border p-6">
-          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Peran</dt>
-          <dd class="mt-1.5 text-base font-medium text-card-foreground">
-            {% if profile and profile.role %}{{ profile.role }}{% else %}-{% endif %}
-          </dd>
-        </div>
-
         <div class="border-b border-border p-6 sm:border-b-0 sm:border-r">
           <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Fakultas</dt>
           <dd class="mt-1.5 text-base font-medium text-card-foreground">
-            {% if profile and profile.faculty %}
-              {{ profile.faculty }}{% if profile.short_faculty %} ({{ profile.short_faculty }}){% endif %}
-            {% else %}
-              -
-            {% endif %}
+            {% if profile and profile.faculty %}{{ profile.faculty }}{% else %}-{% endif %}
           </dd>
         </div>
 
         <div class="p-6">
-          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Program Studi &amp; Kode Org</dt>
+          <dt class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Program Studi</dt>
           <dd class="mt-1.5 text-base font-medium text-card-foreground">
-            {% if profile %}
-              {% if profile.study_program %}
-                {{ profile.study_program }}{% if profile.program_type %} | {{ profile.program_type }}{% endif %}
-              {% elif profile.kd_org %}
-                Kode {{ profile.kd_org }}
-              {% else %}
-                -
-              {% endif %}
-            {% else %}
-              -
-            {% endif %}
+            {% if profile and profile.study_program %}{{ profile.study_program }}{% else %}-{% endif %}
           </dd>
         </div>
       </dl>

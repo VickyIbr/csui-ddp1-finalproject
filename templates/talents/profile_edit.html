@@ -5,18 +5,17 @@
 {% block dashboard_content %}
 <header class="flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
   <div class="space-y-1">
-    <p class="font-mono text-xs font-semibold uppercase tracking-wider text-secondary-text">Akun &amp; Ketersediaan</p>
     <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
       Profil Wajibmu
     </h1>
     <p class="text-sm text-muted-foreground">
-      Lengkapi data kampus dan jam luang mingguanmu agar kamu siap melamar atau membuka rekrutmen tim.
+      Lengkapi data kampus, username portofolio, dan jam luang mingguanmu agar kamu siap melamar atau membuka rekrutmen tim.
     </p>
   </div>
   {% if profile.slug %}
   <a
     href="{% url 'portfolio:editor' %}"
-    class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface"
+    class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface"
   >
     Kelola Portofolio
   </a>
@@ -25,11 +24,13 @@
 
 {% if not profile.is_profile_complete %}
 <div role="status" class="rounded-2xl border border-primary/40 bg-primary-tint px-5 py-4 text-sm font-medium text-accent">
-  Lengkapi profil wajibmu (Nama Tampilan, Fakultas, Program Studi, dan Jam Luang) supaya kamu bisa melamar atau membuka rekrutmen.
+  Lengkapi profil wajibmu (Username, Fakultas, Program Studi, dan Jam Luang) supaya kamu bisa melamar atau membuka rekrutmen.
 </div>
 {% endif %}
 
 {{ prodi_map|json_script:"prodi-map-data" }}
+{{ avatar_presets|json_script:"avatar-presets-data" }}
+{{ avatar_picker_styles|json_script:"avatar-styles-data" }}
 
 <form
   method="post"
@@ -40,85 +41,90 @@
     prodiMap: JSON.parse(document.getElementById("prodi-map-data").textContent),
     avatarStyle: "{{ profile_form.avatar_style.value|default:profile.avatar_style|escapejs }}",
     avatarSeed: "{{ profile_form.avatar_seed.value|default:profile.avatar_seed|default:profile.slug|default:request.user.username|escapejs }}",
+    avatarStyles: JSON.parse(document.getElementById("avatar-styles-data").textContent),
+    avatarOptions: JSON.parse(document.getElementById("avatar-presets-data").textContent),
+    avatarModalOpen: false,
     avatarUrl() {
       const s = encodeURIComponent(this.avatarSeed || "{{ profile.slug|default:request.user.username|escapejs }}");
       return "https://api.dicebear.com/9.x/" + this.avatarStyle + "/svg?seed=" + s;
+    },
+    selectAvatar(opt) {
+      this.avatarStyle = opt.style;
+      this.avatarSeed = opt.seed;
+      this.avatarModalOpen = false;
+    },
+    refreshAvatarChoices() {
+      const batch = Math.random().toString(36).slice(2, 8);
+      this.avatarOptions = Array.from({ length: 24 }, (_, idx) => {
+        const style = this.avatarStyles[idx % this.avatarStyles.length];
+        const seed = batch + "-" + (idx + 1);
+        return {
+          style,
+          seed,
+          label: style + " #" + (idx + 1),
+          url: "https://api.dicebear.com/9.x/" + style + "/svg?seed=" + encodeURIComponent(seed)
+        };
+      });
     }
   }'
+  @keydown.escape.window="avatarModalOpen = false"
 >
   {% csrf_token %}
+  <input type="hidden" name="{{ profile_form.avatar_style.html_name }}" :value="avatarStyle">
+  <input type="hidden" name="{{ profile_form.avatar_seed.html_name }}" :value="avatarSeed">
+
   {% if profile_form.non_field_errors %}
   <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
     {{ profile_form.non_field_errors|join:", " }}
   </div>
   {% endif %}
 
-  <div class="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-5 sm:flex-row sm:items-center">
-    <img
-      :src="avatarUrl()"
-      alt="Pratinjau avatar {{ profile.full_name }}"
-      width="80"
-      height="80"
-      class="h-20 w-20 shrink-0 rounded-2xl border border-border bg-card object-cover"
-      onerror="this.style.display='none'"
-    >
-    <div class="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="space-y-1.5">
-        <label for="{{ profile_form.avatar_style.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Gaya Avatar Publik
-        </label>
-        <select
-          id="{{ profile_form.avatar_style.id_for_label }}"
-          name="{{ profile_form.avatar_style.html_name }}"
-          x-model="avatarStyle"
-          class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-card px-3 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+  <div class="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex items-center gap-4">
+      <button
+        type="button"
+        @click="avatarModalOpen = true"
+        aria-label="Ubah gambar avatar"
+        class="group relative shrink-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <img
+          :src="avatarUrl()"
+          alt="Avatar {{ profile.full_name }}"
+          width="80"
+          height="80"
+          class="h-20 w-20 rounded-2xl border border-border bg-card object-cover transition-transform duration-150 group-hover:scale-[1.03]"
+          onerror="this.style.display='none'"
         >
-          {% for value, label in dicebear_styles %}
-          <option value="{{ value }}" {% if profile_form.avatar_style.value == value %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
+      </button>
+      <div class="space-y-1">
+        <h2 class="font-heading text-base font-semibold text-foreground">Avatar Publik</h2>
+        <p class="text-xs text-muted-foreground">
+          Pilih ilustrasi avatar favoritmu langsung dari galeri bebas pakai (CC0 1.0).
+        </p>
         {% if profile_form.avatar_style.errors %}
         <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.avatar_style.errors|join:", " }}</p>
         {% endif %}
       </div>
-
-      <div class="space-y-1.5">
-        <label for="{{ profile_form.avatar_seed.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Kata Kunci Variasi Avatar (Opsional)
-        </label>
-        <input
-          id="{{ profile_form.avatar_seed.id_for_label }}"
-          name="{{ profile_form.avatar_seed.html_name }}"
-          type="text"
-          x-model="avatarSeed"
-          value="{{ profile_form.avatar_seed.value|default:'' }}"
-          placeholder="{{ profile.slug|default:request.user.username }}"
-          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-        >
-        {% if profile_form.avatar_seed.errors %}
-        <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.avatar_seed.errors|join:", " }}</p>
-        {% endif %}
-      </div>
     </div>
+
+    <button
+      type="button"
+      @click="avatarModalOpen = true"
+      class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-subtle transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Pilih Avatar
+    </button>
   </div>
 
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div class="space-y-1.5">
-      <label for="{{ profile_form.display_name.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-        Nama Tampilan <span class="text-tertiary">*</span>
-      </label>
-      <input
-        id="{{ profile_form.display_name.id_for_label }}"
-        name="{{ profile_form.display_name.html_name }}"
-        type="text"
-        required
-        value="{{ profile_form.display_name.value|default:'' }}"
-        placeholder="Nama lengkapmu"
-        class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-      >
-      {% if profile_form.display_name.errors %}
-      <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.display_name.errors|join:", " }}</p>
-      {% endif %}
+      <label class="block text-sm font-medium text-foreground">Nama Lengkap (SSO UI)</label>
+      <p class="flex min-h-12 items-center rounded-xl border border-border bg-muted px-4 text-sm font-medium text-foreground">
+        {{ profile.full_name }}
+      </p>
+      <p class="text-xs text-muted-foreground">
+        Tersinkron otomatis dari SSO UI dan tidak dapat diubah manual.
+      </p>
     </div>
 
     <div class="space-y-1.5">
@@ -127,6 +133,35 @@
         {{ request.user.email|default:request.user.username }}
       </p>
     </div>
+  </div>
+
+  <div class="space-y-1.5">
+    <label for="{{ profile_form.slug.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+      Username <span class="text-tertiary">*</span>
+    </label>
+    <div class="flex items-center overflow-hidden rounded-xl border border-border bg-surface focus-within:border-secondary focus-within:bg-card focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-ring">
+      <span class="select-none border-r border-border bg-muted px-3.5 py-3 font-mono text-sm text-muted-foreground">/@</span>
+      <input
+        id="{{ profile_form.slug.id_for_label }}"
+        name="{{ profile_form.slug.html_name }}"
+        type="text"
+        required
+        value="{{ profile_form.slug.value|default:'' }}"
+        placeholder="john.doe"
+        hx-get="{% url 'talents:username_check' %}"
+        hx-trigger="input changed delay:300ms"
+        hx-target="#username-availability-status"
+        hx-swap="innerHTML"
+        class="min-h-12 w-full bg-transparent px-3.5 font-mono text-sm text-foreground focus:outline-none"
+      >
+    </div>
+    <p class="text-xs text-muted-foreground">
+      Username ini dipakai sebagai alamat halaman portofolio publikmu (/@username/). Bawaan diambil dari email SSO UI dan wajib unik.
+    </p>
+    <div id="username-availability-status"></div>
+    {% if profile_form.slug.errors %}
+    <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.slug.errors|join:", " }}</p>
+    {% endif %}
   </div>
 
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -198,8 +233,8 @@
         value="{{ profile_form.weekly_available_hours.value|default_if_none:10 }}"
         class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 font-mono text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
       >
-      <p class="font-mono text-xs text-muted-foreground">
-        Terpakai {{ committed_hours }} jam/minggu | Tersisa {{ remaining_hours }} jam/minggu
+      <p class="text-xs text-muted-foreground">
+        Angka statis ketersediaan mingguanmu yang dilihat langsung oleh inisiator proyek.
       </p>
       {% if profile_form.weekly_available_hours.errors %}
       <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.weekly_available_hours.errors|join:", " }}</p>
@@ -207,19 +242,19 @@
     </div>
 
     <div class="space-y-1.5">
-      <label for="{{ profile_form.busy_notes.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-        Catatan Jadwal Sibuk (Opsional)
+      <label for="{{ profile_form.availability_notes.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        Catatan Jam Luang (Opsional)
       </label>
       <input
-        id="{{ profile_form.busy_notes.id_for_label }}"
-        name="{{ profile_form.busy_notes.html_name }}"
+        id="{{ profile_form.availability_notes.id_for_label }}"
+        name="{{ profile_form.availability_notes.html_name }}"
         type="text"
-        value="{{ profile_form.busy_notes.value|default:'' }}"
-        placeholder="Mis. Kuliah padat Senin dan Rabu pagi"
+        value="{{ profile_form.availability_notes.value|default:'' }}"
+        placeholder="Mis. Banyak waktu di hari Selasa, Kamis sore, dan akhir pekan"
         class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
       >
-      {% if profile_form.busy_notes.errors %}
-      <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.busy_notes.errors|join:", " }}</p>
+      {% if profile_form.availability_notes.errors %}
+      <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.availability_notes.errors|join:", " }}</p>
       {% endif %}
     </div>
   </div>
@@ -231,6 +266,74 @@
     >
       Simpan Profil Wajib
     </button>
+  </div>
+
+  <div
+    x-show="avatarModalOpen"
+    x-cloak
+    x-transition
+    @click.self="avatarModalOpen = false"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="avatar-modal-title"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
+  >
+    <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-large">
+      <div class="flex items-center justify-between gap-3 border-b border-border pb-4">
+        <div>
+          <h2 id="avatar-modal-title" class="font-heading text-lg font-bold text-foreground">Pilih Avatar</h2>
+          <p class="text-xs text-muted-foreground">Klik gambar untuk memilih, atau muat variasi baru.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            @click="refreshAvatarChoices()"
+            aria-label="Muat variasi avatar lain"
+            title="Muat variasi avatar lain"
+            class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            @click="avatarModalOpen = false"
+            aria-label="Tutup pilihan avatar"
+            class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+        <template x-for="opt in avatarOptions" :key="opt.style + ':' + opt.seed">
+          <button
+            type="button"
+            @click="selectAvatar(opt)"
+            :aria-label="'Pilih ' + opt.label"
+            :class="avatarStyle === opt.style && avatarSeed === opt.seed ? 'border-secondary bg-secondary-tint ring-2 ring-secondary/40' : 'border-border bg-surface hover:border-border-hover hover:bg-card'"
+            class="flex min-h-11 cursor-pointer items-center justify-center rounded-2xl border p-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <img
+              :src="opt.url"
+              :alt="opt.label"
+              width="64"
+              height="64"
+              loading="lazy"
+              class="h-16 w-16 rounded-xl object-cover"
+            >
+          </button>
+        </template>
+      </div>
+    </div>
   </div>
 </form>
 {% endblock %}

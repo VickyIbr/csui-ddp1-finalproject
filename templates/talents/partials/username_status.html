@@ -1,0 +1,9 @@
+{% if message %}
+<p
+  role="status"
+  aria-live="polite"
+  class="text-xs font-medium {% if status == 'available' %}text-emerald-700{% elif status == 'current' %}text-secondary-text{% else %}text-tertiary-press{% endif %}"
+>
+  {{ message }}
+</p>
+{% endif %}

@@ -27,7 +27,7 @@ class MandatoryProfileForm(forms.ModelForm):
     class Meta:
         model = UserProfile
         fields = [
-            'display_name',
+            'slug',
             'faculty',
             'study_program',
             'weekly_available_hours',
@@ -35,15 +35,29 @@ class MandatoryProfileForm(forms.ModelForm):
             'avatar_style',
             'avatar_seed',
         ]
+        labels = {
+            'slug': 'Username',
+            'availability_notes': 'Catatan Jam Luang',
+        }
         widgets = {
             'weekly_available_hours': forms.NumberInput(attrs={'min': 0, 'max': 40}),
         }
 
-    def clean_display_name(self):
-        value = ' '.join((self.cleaned_data.get('display_name') or '').strip().split())
-        if not value:
-            raise ValidationError('Nama tampilan wajib diisi.')
-        return value[:150]
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['slug'].required = True
+
+    def clean_slug(self):
+        raw_slug = (self.cleaned_data.get('slug') or '').strip()
+        if not raw_slug:
+            raise ValidationError('Username wajib diisi.')
+        normalized = validate_public_slug(raw_slug)
+        duplicate_qs = UserProfile.objects.filter(slug__iexact=normalized)
+        if self.instance and self.instance.pk:
+            duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
+        if duplicate_qs.exists():
+            raise ValidationError('Username ini sudah digunakan oleh pengguna lain.')
+        return normalized
 
     def clean_faculty(self):
         value = ' '.join((self.cleaned_data.get('faculty') or '').strip().split())
@@ -72,29 +86,16 @@ class PortfolioIdentityForm(forms.ModelForm):
 
     class Meta:
         model = UserProfile
-        fields = ['slug', 'headline', 'bio']
+        fields = ['headline', 'bio']
         widgets = {
             'bio': forms.Textarea(attrs={'rows': 4}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['slug'].required = False
         social_links = getattr(self.instance, 'social_links', None) or {}
         for key in SOCIAL_FIELDS:
             self.fields[key].initial = social_links.get(key, '')
-
-    def clean_slug(self):
-        raw_slug = (self.cleaned_data.get('slug') or '').strip()
-        if not raw_slug:
-            return None
-        normalized = validate_public_slug(raw_slug)
-        duplicate_qs = UserProfile.objects.filter(slug=normalized)
-        if self.instance and self.instance.pk:
-            duplicate_qs = duplicate_qs.exclude(pk=self.instance.pk)
-        if duplicate_qs.exists():
-            raise ValidationError('Handle publik ini sudah digunakan oleh pengguna lain.')
-        return normalized
 
     def clean(self):
         cleaned = super().clean()

@@ -29,7 +29,12 @@ from apps.talents.services import (
     toggle_top_skill,
     upsert_user_skill,
 )
-from apps.talents.validators import DICEBEAR_CC0_STYLES
+from apps.talents.validators import (
+    AVATAR_PICKER_STYLES,
+    DICEBEAR_CC0_STYLES,
+    build_avatar_presets,
+    validate_public_slug,
+)
 
 
 def _build_profile_context(
@@ -40,6 +45,7 @@ def _build_profile_context(
     skill_form=None,
 ):
     profile, _ = UserProfile.objects.get_or_create(user=user)
+    seed_basis = profile.slug or user.username
     return {
         'profile': profile,
         'profile_form': profile_form or MandatoryProfileForm(instance=profile),
@@ -51,6 +57,8 @@ def _build_profile_context(
         'prodi_map': get_study_programs_by_faculty(),
         'all_prodi_choices': all_study_programs(),
         'dicebear_styles': DICEBEAR_CC0_STYLES,
+        'avatar_presets': build_avatar_presets(seed_basis),
+        'avatar_picker_styles': list(AVATAR_PICKER_STYLES),
     }
 
 
@@ -76,6 +84,58 @@ def profile_edit_view(request):
         request,
         'talents/profile_edit.html',
         _build_profile_context(request.user),
+    )
+
+
+@login_required
+@user_role_required
+@require_GET
+def username_check_view(request):
+    """Validate and check live uniqueness for a candidate public portfolio username."""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    raw_slug = (request.GET.get('slug') or '').strip()
+    if not raw_slug:
+        return render(
+            request,
+            'talents/partials/username_status.html',
+            {'status': 'invalid', 'message': 'Username wajib diisi.'},
+        )
+    try:
+        normalized = validate_public_slug(raw_slug)
+    except ValidationError as exc:
+        return render(
+            request,
+            'talents/partials/username_status.html',
+            {'status': 'invalid', 'message': exc.messages[0]},
+        )
+
+    if profile.slug and profile.slug.lower() == normalized:
+        return render(
+            request,
+            'talents/partials/username_status.html',
+            {
+                'status': 'current',
+                'message': f'Username aktifmu saat ini (/@{normalized}/).',
+            },
+        )
+
+    if UserProfile.objects.filter(slug__iexact=normalized).exclude(pk=profile.pk).exists():
+        return render(
+            request,
+            'talents/partials/username_status.html',
+            {
+                'status': 'taken',
+                'message': 'Username ini sudah digunakan pengguna lain. Coba pilihan lain.',
+            },
+        )
+
+    return render(
+        request,
+        'talents/partials/username_status.html',
+        {
+            'status': 'available',
+            'message': f'Username tersedia untuk halaman portofoliomu (/@{normalized}/).',
+        },
     )
 
 
