@@ -152,8 +152,10 @@ class LandingPageTests(TestCase):
         self.assertIn('/recruitments/my-recruitment/', user_html)
         self.assertIn('/accounts/logout/', user_html)
         self.assertNotIn('/@budi.santoso/', user_html)
-        # Incomplete profile shows reminder banner
-        self.assertIn('profil wajibmu', user_html)
+        # Incomplete profile reminder banner is hidden on landing page, shown on other pages
+        self.assertNotIn('profil wajibmu', user_html)
+        recruit_html = self.client.get(reverse('projects:list')).content.decode('utf-8')
+        self.assertIn('profil wajibmu', recruit_html)
 
         self.client.force_login(admin_user)
         admin_html = self.client.get(reverse('core:landing')).content.decode('utf-8')

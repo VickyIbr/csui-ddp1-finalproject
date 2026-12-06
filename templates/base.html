@@ -26,7 +26,7 @@
   {% include "partials/navbar.html" %}
 
   <main id="main-content" class="flex-1">
-    {% if viewer_needs_profile_completion and request.resolver_match.url_name != 'profile_edit' %}
+    {% if viewer_needs_profile_completion and request.resolver_match.url_name != 'profile_edit' and request.resolver_match.url_name != 'landing' %}
     <div x-data="{ dismissed: false }" x-show="!dismissed" class="mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:px-8">
       <div role="status" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary-tint px-4 py-3 text-sm font-medium text-accent">
         <span>

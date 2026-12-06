@@ -33,6 +33,7 @@
 {{ avatar_groups|json_script:"avatar-groups-data" }}
 
 <form
+  id="profile-edit-form"
   method="post"
   enctype="multipart/form-data"
   action="{% url 'talents:profile_edit' %}"
@@ -146,9 +147,6 @@
       placeholder="nama@ui.ac.id atau email aktif"
       class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
     >
-    <p class="text-xs text-muted-foreground">
-      Email ini bersifat privat dan hanya ditampilkan kepada Leader proyek apabila lamaranmu telah diterima ke dalam tim.
-    </p>
     {% if profile_form.contact_email.errors %}
     <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.contact_email.errors|join:", " }}</p>
     {% endif %}
@@ -287,16 +285,17 @@
     </button>
   </div>
 
-  <div
-    x-show="avatarModalOpen"
-    x-cloak
-    x-transition
-    @click.self="avatarModalOpen = false"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="avatar-modal-title"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs"
-  >
+  <template x-teleport="body">
+    <div
+      x-show="avatarModalOpen"
+      x-cloak
+      x-transition
+      @click.self="avatarModalOpen = false"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="avatar-modal-title"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm"
+    >
     <div class="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-large">
       <div class="flex items-center justify-between gap-3 border-b border-border pb-4">
         <div>
@@ -401,6 +400,7 @@
           </label>
           <input
             id="id_avatar_image"
+            form="profile-edit-form"
             name="{{ profile_form.avatar_image.html_name }}"
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -463,6 +463,7 @@
       </div>
     </div>
   </div>
+  </template>
   {% if profile_form.avatar_image.errors %}
   <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.avatar_image.errors|join:", " }}</p>
   {% endif %}

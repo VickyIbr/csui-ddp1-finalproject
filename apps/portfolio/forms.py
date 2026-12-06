@@ -72,7 +72,7 @@ class PortfolioProjectForm(forms.ModelForm):
 
     start_month = forms.CharField(required=False, max_length=7, label='Periode Mulai')
     end_month = forms.CharField(required=False, max_length=7, label='Periode Selesai')
-    is_ongoing = forms.BooleanField(required=False, label='Masih berlangsung (Present)')
+    is_ongoing = forms.BooleanField(required=False, label='Masih berlangsung sampai sekarang')
 
     class Meta:
         model = PortfolioProject

@@ -329,7 +329,7 @@
 }
 
 .cm-enter {
-  animation: cm-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: cm-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .cm-delay-1 {
