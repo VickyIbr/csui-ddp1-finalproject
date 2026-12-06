@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Komunitas | CampuMatch{% endblock %}
+
+{% block content %}
+<section class="py-10 sm:py-14">
+  <div class="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
+    <header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div class="space-y-1">
+        <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Komunitas
+        </h1>
+        <p class="text-sm text-muted-foreground">
+          Kenali mahasiswa lintas fakultas UI dari Top Skills, program studi, dan jam luang mereka minggu ini.
+        </p>
+      </div>
+      {% if viewer_is_regular_user and viewer_profile and viewer_profile.slug %}
+      <a
+        href="{% url 'public_profile' viewer_profile.slug %}"
+        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-subtle hover:bg-surface"
+      >
+        Lihat Portofolio Saya
+      </a>
+      {% elif not request.user.is_authenticated %}
+      <a
+        href="{% url 'accounts:login' %}"
+        class="cm-btn-sheen inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+      >
+        Masuk untuk Buat Portofoliomu
+      </a>
+      {% endif %}
+    </header>
+
+    <form
+      id="community-filter-form"
+      method="get"
+      action="{% url 'community' %}"
+      class="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-subtle"
+    >
+      <div class="relative flex-1">
+        <label for="community-q" class="sr-only">Cari Komunitas</label>
+        <input
+          id="community-q"
+          type="search"
+          name="q"
+          value="{{ search_query|default:'' }}"
+          placeholder="Cari nama, @username, skill, fakultas, atau prodi..."
+          hx-get="{% url 'community' %}"
+          hx-trigger="input changed delay:300ms, search"
+          hx-target="#community-results"
+          hx-swap="outerHTML"
+          hx-include="#community-q, #community-seed-input"
+          hx-push-url="true"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground transition-colors hover:border-border-hover focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+      </div>
+
+      <button
+        type="button"
+        hx-get="{% url 'community' %}"
+        hx-include="#community-q"
+        hx-vals='{"shuffle": "1"}'
+        hx-target="#community-results"
+        hx-swap="outerHTML"
+        aria-label="Acak ulang urutan profil komunitas"
+        title="Acak ulang urutan profil"
+        class="inline-flex min-h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-subtle transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+      </button>
+    </form>
+
+    {% include "talents/partials/community_results.html" %}
+  </div>
+</section>
+{% endblock %}

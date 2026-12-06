@@ -4,15 +4,16 @@
 
 {% block content %}
 <section class="py-10 sm:py-14">
-  <div class="mx-auto max-w-4xl space-y-8 px-4 sm:px-6 lg:px-8">
-    <header class="space-y-2 border-b border-border pb-6">
-      <p class="font-mono text-xs font-semibold uppercase tracking-wider text-secondary-text">Kabar Kampus</p>
-      <h1 class="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-        Pengumuman
-      </h1>
-      <p class="text-base leading-relaxed text-muted-foreground">
-        Dapatkan info resmi lomba, agenda kolaborasi kampus, dan pembaruan CampuMatch terbaru.
-      </p>
+  <div class="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
+    <header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div class="space-y-1">
+        <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Pengumuman
+        </h1>
+        <p class="text-sm text-muted-foreground">
+          Dapatkan info resmi lomba, agenda kolaborasi kampus, dan pembaruan CampuMatch terbaru.
+        </p>
+      </div>
     </header>
 
     {% if not announcements_enabled %}

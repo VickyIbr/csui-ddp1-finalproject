@@ -33,11 +33,11 @@
         Rekrutmen
       </a>
       <a
-        href="{% url 'people' %}"
-        {% if request.resolver_match.url_name == 'people' %}aria-current="page"{% endif %}
-        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.url_name == 'people' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
+        href="{% url 'community' %}"
+        {% if request.resolver_match.url_name == 'community' %}aria-current="page"{% endif %}
+        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.url_name == 'community' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
       >
-        People
+        Komunitas
       </a>
       {% if announcements_enabled %}
       <a
@@ -100,15 +100,6 @@
           >
             Portofolio Studio
           </a>
-          {% if viewer_profile and viewer_profile.slug %}
-          <a
-            href="{% url 'public_profile' viewer_profile.slug %}"
-            role="menuitem"
-            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 font-mono text-xs font-medium text-secondary-text transition-colors hover:bg-secondary-tint"
-          >
-            /@{{ viewer_profile.slug }}/
-          </a>
-          {% endif %}
           <a
             href="{% url 'projects:my_recruitment' %}"
             role="menuitem"
@@ -206,11 +197,11 @@
         Rekrutmen
       </a>
       <a
-        href="{% url 'people' %}"
+        href="{% url 'community' %}"
         @click="mobileMenuOpen = false"
         class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
       >
-        People
+        Komunitas
       </a>
       {% if announcements_enabled %}
       <a

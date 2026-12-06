@@ -1,4 +1,5 @@
 from django.core.exceptions import ObjectDoesNotExist
+from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.generic import TemplateView
@@ -56,7 +57,12 @@ def announcement_list_view(request):
     if not config.announcements_enabled and not _can_preview_hidden_announcements(request.user):
         raise Http404('Halaman pengumuman tidak tersedia.')
 
-    announcements = Announcement.objects.select_related('author').filter(is_published=True)
+    announcements = (
+        Announcement.objects.select_related('author')
+        .filter(is_published=True)
+        .annotate(sort_ts=Coalesce('published_at', 'created_at'))
+        .order_by('-sort_ts', '-created_at', '-id')
+    )
     return render(
         request,
         'core/announcement_list.html',

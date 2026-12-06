@@ -1,8 +1,13 @@
-"""Views for mandatory profile editing, curated skill matrices, and public People directory."""
+"""Views for mandatory profile editing, curated skill matrices, and public Komunitas directory."""
+
+import random
+import secrets
+import urllib.parse
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
@@ -193,15 +198,43 @@ def skill_delete_view(request, pk: int):
 
 
 @require_GET
-def people_directory_view(request):
-    """Public social-style campus talent discovery grid."""
+def community_directory_view(request):
+    """Public social-style campus community list with live search and seeded random pagination."""
     search_query = request.GET.get('q', '').strip()
-    selected_faculty = request.GET.get('faculty', '').strip()
-    selected_prodi = request.GET.get('prodi', '').strip()
-    selected_skill = request.GET.get('skill', '').strip()
-    min_hours_raw = request.GET.get('min_hours', '').strip()
+    raw_seed = request.GET.get('seed', '').strip()
+    shuffle_requested = request.GET.get('shuffle') == '1'
+    if shuffle_requested or not raw_seed or not raw_seed.isalnum():
+        seed = secrets.token_hex(4)
+    else:
+        seed = raw_seed[:32]
 
     profiles_qs = (
+        UserProfile.objects.filter(
+            account_role=AccountRole.USER,
+            is_portfolio_taken_down=False,
+            user__is_active=True,
+        )
+        .exclude(slug__isnull=True)
+        .exclude(slug='')
+    )
+    if search_query:
+        profiles_qs = profiles_qs.filter(
+            Q(display_name__icontains=search_query)
+            | Q(slug__icontains=search_query)
+            | Q(headline__icontains=search_query)
+            | Q(bio__icontains=search_query)
+            | Q(faculty__icontains=search_query)
+            | Q(study_program__icontains=search_query)
+            | Q(user__skills__skill__name__icontains=search_query)
+        )
+
+    profile_ids = list(profiles_qs.order_by('id').values_list('id', flat=True).distinct())
+    random.Random(seed).shuffle(profile_ids)
+
+    paginator = Paginator(profile_ids, 10)
+    page_obj = paginator.get_page(1 if shuffle_requested else request.GET.get('page'))
+
+    profiles_by_id = (
         UserProfile.objects.select_related('user')
         .prefetch_related(
             Prefetch(
@@ -210,66 +243,39 @@ def people_directory_view(request):
                 to_attr='prefetched_skills',
             )
         )
-        .filter(
-            account_role=AccountRole.USER,
-            is_portfolio_taken_down=False,
-            user__is_active=True,
-        )
-        .exclude(slug__isnull=True)
-        .exclude(slug='')
+        .in_bulk(page_obj.object_list)
     )
 
-    if search_query:
-        profiles_qs = profiles_qs.filter(
-            Q(display_name__icontains=search_query)
-            | Q(slug__icontains=search_query)
-            | Q(headline__icontains=search_query)
-            | Q(faculty__icontains=search_query)
-            | Q(study_program__icontains=search_query)
-            | Q(user__skills__skill__name__icontains=search_query)
-        )
-    if selected_faculty:
-        profiles_qs = profiles_qs.filter(faculty__icontains=selected_faculty)
-    if selected_prodi:
-        profiles_qs = profiles_qs.filter(study_program__icontains=selected_prodi)
-    if selected_skill:
-        profiles_qs = profiles_qs.filter(
-            Q(user__skills__skill__slug=selected_skill)
-            | Q(user__skills__skill__name__icontains=selected_skill)
-        )
-
-    profiles = list(profiles_qs.distinct().order_by('-review_count', '-s_rep', 'display_name'))
-
-    min_hours = None
-    if min_hours_raw.isdigit():
-        min_hours = int(min_hours_raw)
-
-    people_cards = []
-    for profile in profiles:
-        remaining = profile.weekly_available_hours
-        if min_hours is not None and remaining < min_hours:
+    community_cards = []
+    for pid in page_obj.object_list:
+        profile = profiles_by_id.get(pid)
+        if profile is None:
             continue
         skills_list = getattr(profile.user, 'prefetched_skills', [])
         top_skills = [us for us in skills_list if us.is_top_skill] or skills_list[:3]
-        people_cards.append(
+        community_cards.append(
             {
                 'profile': profile,
-                'remaining_hours': remaining,
+                'available_hours': profile.weekly_available_hours,
                 'top_skills': top_skills[:4],
             }
         )
 
-    return render(
-        request,
-        'talents/people_list.html',
-        {
-            'people': people_cards,
-            'search_query': search_query,
-            'selected_faculty': selected_faculty,
-            'selected_prodi': selected_prodi,
-            'selected_skill': selected_skill,
-            'min_hours': min_hours_raw,
-            'faculty_choices': get_ui_faculty_choices(),
-            'curated_skills': list(Skill.objects.all()),
-        },
-    )
+    context = {
+        'community_cards': community_cards,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'seed': seed,
+    }
+    if request.headers.get('HX-Request') == 'true' and request.headers.get('HX-Boosted') != 'true':
+        params = []
+        if search_query:
+            params.append(('q', search_query))
+        params.append(('seed', seed))
+        if page_obj.number > 1:
+            params.append(('page', str(page_obj.number)))
+        response = render(request, 'talents/partials/community_results.html', context)
+        response['HX-Push-Url'] = f'{request.path}?{urllib.parse.urlencode(params)}'
+        return response
+
+    return render(request, 'talents/community_list.html', context)

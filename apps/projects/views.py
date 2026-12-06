@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
@@ -11,7 +12,6 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.decorators import user_role_required
 from apps.accounts.models import UserProfile
-from apps.accounts.org_mapper import get_ui_faculty_choices
 from apps.projects.forms import ProjectCharterForm, ProjectRoleForm
 from apps.projects.matching import score_candidate_for_role
 from apps.projects.models import (
@@ -32,7 +32,6 @@ from apps.projects.services import (
     remove_or_leave_member,
     reopen_recruitment,
 )
-from apps.talents.models import Skill
 
 
 def _role_queryset(project: Project):
@@ -105,12 +104,12 @@ def _detail_context(project: Project, user, *, role_form=None, role_error: str =
 
 
 def project_list_view(request):
-    """Public recruitment directory listing active/open projects with search and filters."""
+    """Public recruitment directory listing active/open projects with search, status filter, and pagination."""
     search_query = request.GET.get('q', '').strip()
-    selected_category = request.GET.get('category', '').strip()
     selected_state = request.GET.get('state', '').strip()
-    selected_faculty = request.GET.get('faculty', '').strip()
-    selected_skill = request.GET.get('skill', '').strip()
+    allowed_states = {ProjectState.OPEN_RECRUITMENT, ProjectState.CLOSED_RECRUITMENT}
+    if selected_state not in allowed_states:
+        selected_state = ''
 
     base_qs = Project.objects.select_related('initiator', 'initiator__profile').prefetch_related('roles')
     if request.user.is_authenticated:
@@ -127,50 +126,29 @@ def project_list_view(request):
             | Q(problem_statement__icontains=search_query)
             | Q(target_output__icontains=search_query)
             | Q(category__icontains=search_query)
+            | Q(initiator__profile__display_name__icontains=search_query)
+            | Q(initiator__profile__faculty__icontains=search_query)
+            | Q(roles__title__icontains=search_query)
+            | Q(roles__role_skills__skill__name__icontains=search_query)
         )
-    if selected_category:
-        projects = projects.filter(category__icontains=selected_category)
     if selected_state:
         projects = projects.filter(state=selected_state)
-    if selected_faculty:
-        projects = projects.filter(initiator__profile__faculty__icontains=selected_faculty)
-    if selected_skill:
-        projects = projects.filter(
-            Q(roles__role_skills__skill__slug=selected_skill)
-            | Q(roles__role_skills__skill__name__icontains=selected_skill)
-        )
 
-    recommendations = list(CategoryRecommendation.objects.filter(is_active=True))
-    existing_categories = list(
-        Project.objects.filter(is_taken_down=False)
-        .exclude(state=ProjectState.DRAFT)
-        .values_list('category', flat=True)
-        .distinct()
-    )
-    category_options = []
-    seen_cats: set[str] = set()
-    for name in [rec.name for rec in recommendations] + existing_categories:
-        cleaned = (name or '').strip()
-        if cleaned and cleaned.lower() not in seen_cats:
-            seen_cats.add(cleaned.lower())
-            category_options.append(cleaned)
+    projects_qs = projects.order_by('-created_at', '-id').distinct()
+    paginator = Paginator(projects_qs, 9)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
-    return render(
-        request,
-        'projects/project_list.html',
-        {
-            'projects': projects.distinct(),
-            'search_query': search_query,
-            'category_options': category_options,
-            'states': [(val, label) for val, label in ProjectState.choices if val != ProjectState.DRAFT],
-            'faculty_choices': get_ui_faculty_choices(),
-            'curated_skills': list(Skill.objects.all()),
-            'selected_category': selected_category,
-            'selected_state': selected_state,
-            'selected_faculty': selected_faculty,
-            'selected_skill': selected_skill,
-        },
-    )
+    context = {
+        'projects': page_obj.object_list,
+        'page_obj': page_obj,
+        'search_query': search_query,
+        'states': [(val, label) for val, label in ProjectState.choices if val != ProjectState.DRAFT],
+        'selected_state': selected_state,
+    }
+    if request.headers.get('HX-Request') == 'true' and request.headers.get('HX-Boosted') != 'true':
+        return render(request, 'projects/partials/recruitment_results.html', context)
+
+    return render(request, 'projects/project_list.html', context)
 
 
 @login_required
