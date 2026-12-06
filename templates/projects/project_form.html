@@ -41,20 +41,39 @@
         {% endif %}
       </div>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" x-data="{ cat: '{{ form.category.value|default:''|escapejs }}' }">
         <div class="space-y-1.5">
           <label for="{{ form.category.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
             Kategori Proyek
           </label>
-          <select
+          <input
             id="{{ form.category.id_for_label }}"
             name="{{ form.category.html_name }}"
-            class="min-h-12 w-full cursor-pointer rounded-xl border border-border bg-surface px-3 text-sm text-foreground transition-colors hover:border-border-hover focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+            type="text"
+            list="category-recommendations"
+            x-model="cat"
+            required
+            placeholder="Ketik atau pilih rekomendasi kategori"
+            class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground transition-colors hover:border-border-hover focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
           >
-            {% for value, label in form.fields.category.choices %}
-            <option value="{{ value }}" {% if form.category.value == value %}selected{% endif %}>{{ label }}</option>
+          <datalist id="category-recommendations">
+            {% for rec in category_recommendations %}
+            <option value="{{ rec.name }}"></option>
             {% endfor %}
-          </select>
+          </datalist>
+          {% if category_recommendations %}
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            {% for rec in category_recommendations %}
+            <button
+              type="button"
+              @click="cat = '{{ rec.name|escapejs }}'"
+              class="min-h-11 cursor-pointer rounded-full border border-border bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:border-secondary/40 hover:bg-secondary-tint"
+            >
+              {{ rec.name }}
+            </button>
+            {% endfor %}
+          </div>
+          {% endif %}
           {% if form.category.errors %}
           <p role="alert" class="text-xs font-medium text-tertiary-press">{{ form.category.errors|join:", " }}</p>
           {% endif %}

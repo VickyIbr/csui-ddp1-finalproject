@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from apps.projects.models import (
+    CategoryRecommendation,
     Project,
     ProjectApplication,
     ProjectInvitation,
@@ -11,12 +12,19 @@ from apps.projects.models import (
 )
 
 
+@admin.register(CategoryRecommendation)
+class CategoryRecommendationAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug', 'is_active', 'display_order')
+    list_filter = ('is_active',)
+    search_fields = ('name',)
+
+
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
-    list_display = ('title', 'initiator', 'category', 'state', 'is_work_finished', 'created_at')
-    list_filter = ('state', 'category', 'is_work_finished')
-    search_fields = ('title', 'initiator__username')
-    raw_id_fields = ('initiator',)
+    list_display = ('title', 'initiator', 'category', 'state', 'is_taken_down', 'is_work_finished', 'created_at')
+    list_filter = ('state', 'is_taken_down', 'is_work_finished')
+    search_fields = ('title', 'category', 'initiator__username')
+    raw_id_fields = ('initiator', 'taken_down_by')
 
 
 @admin.register(ProjectRole)

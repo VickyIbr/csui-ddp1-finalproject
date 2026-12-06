@@ -18,17 +18,21 @@ from apps.projects.models import (
 from apps.projects.services import ProjectDomainError, ProjectPermissionError
 
 
-def _require_student(user) -> None:
+def _require_eligible_user(user) -> None:
     try:
         profile = user.profile
     except ObjectDoesNotExist as exc:
-        raise ProjectPermissionError('Hanya akun mahasiswa UI yang dapat mengisi slot peran.') from exc
-    if not profile.is_student:
-        raise ProjectPermissionError('Akun dosen atau staf tidak dapat mengisi slot kontributor mahasiswa.')
+        raise ProjectPermissionError('Hanya pengguna kampus SSO UI yang dapat mengisi slot peran.') from exc
+    if not profile.is_regular_user:
+        raise ProjectPermissionError('Akun pengelola tidak dapat mengisi slot kontributor.')
+    if not profile.is_profile_complete:
+        raise ProjectDomainError('Lengkapi profil wajib (Nama, Fakultas, Program Studi, Jam Luang) sebelum melamar atau menerima undangan.')
 
 
 def _ensure_eligible_for_project(project: Project, user) -> None:
-    _require_student(user)
+    _require_eligible_user(user)
+    if project.is_taken_down:
+        raise ProjectDomainError('Proyek ini sedang ditakedown dan tidak menerima anggota.')
     if project.initiator_id == user.id:
         raise ProjectDomainError('Inisiator proyek tidak dapat melamar atau diundang sebagai anggota peran.')
     if project.state != ProjectState.OPEN_RECRUITMENT:

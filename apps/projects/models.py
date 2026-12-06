@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils.text import slugify
 
 from apps.talents.models import Skill
 
@@ -18,6 +19,39 @@ class ProjectCategory(models.TextChoices):
     SOCIAL_PROJECT = 'SOCIAL_PROJECT', 'Proyek Sosial'
 
 
+class CategoryRecommendation(models.Model):
+    """Admin-managed project category suggestions for recruitment autofill."""
+
+    name = models.CharField(max_length=60)
+    normalized_name = models.CharField(max_length=60, unique=True)
+    slug = models.SlugField(max_length=70, unique=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['display_order', 'name']
+
+    def save(self, *args, **kwargs):
+        self.name = ' '.join((self.name or '').strip().split())[:60]
+        self.normalized_name = self.name.lower()
+        if not self.slug:
+            base = slugify(self.name)[:62] or 'kategori'
+            candidate = base
+            suffix = 2
+            qs = CategoryRecommendation.objects.all()
+            if self.pk:
+                qs = qs.exclude(pk=self.pk)
+            while qs.filter(slug=candidate).exists():
+                candidate = f'{base[: 65 - len(str(suffix))]}-{suffix}'
+                suffix += 1
+            self.slug = candidate
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Project(models.Model):
     """Cross-faculty collaboration project governed by a 3-state FSM."""
 
@@ -28,9 +62,8 @@ class Project(models.Model):
     )
     title = models.CharField(max_length=140)
     category = models.CharField(
-        max_length=24,
-        choices=ProjectCategory.choices,
-        default=ProjectCategory.COMPETITION,
+        max_length=60,
+        default='Kompetisi / Lomba',
     )
     problem_statement = models.TextField(max_length=2000)
     target_output = models.CharField(max_length=240)
@@ -45,6 +78,16 @@ class Project(models.Model):
     work_finished_at = models.DateTimeField(null=True, blank=True)
     peer_review_opened_at = models.DateTimeField(null=True, blank=True)
     peer_review_closes_at = models.DateTimeField(null=True, blank=True)
+    is_taken_down = models.BooleanField(default=False, db_index=True)
+    takedown_reason = models.CharField(max_length=255, blank=True, default='')
+    taken_down_at = models.DateTimeField(null=True, blank=True)
+    taken_down_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='moderated_projects',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

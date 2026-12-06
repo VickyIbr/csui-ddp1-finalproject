@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import AccountRole, UserProfile
 from apps.projects.models import (
     Project,
     ProjectCategory,
@@ -68,12 +68,12 @@ class MatchingEngineTests(TestCase):
         )
         UserSkill.objects.create(user=self.avail_user, skill=self.skill_py, proficiency=3)
 
-        # Non-student dosen must never appear in matches
+        # Admin operators must never appear in matches
         self.dosen_user = User.objects.create_user(username='dosen.ui')
         self.dosen_profile = UserProfile.objects.create(
             user=self.dosen_user,
-            nip='198001012005011001',
-            role='dosen',
+            account_role=AccountRole.ADMIN,
+            display_name='Admin UI',
             short_faculty='FEB',
             weekly_available_hours=20,
         )

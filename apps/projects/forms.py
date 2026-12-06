@@ -7,7 +7,18 @@ from apps.projects.models import Project, ProjectRole, ProjectRoleSkill, RoleReq
 
 
 class ProjectCharterForm(forms.ModelForm):
-    """Create or update a collaboration project charter."""
+    """Create or update a collaboration project charter with free-text category."""
+
+    category = forms.CharField(
+        max_length=60,
+        label='Kategori Proyek',
+        widget=forms.TextInput(
+            attrs={
+                'list': 'category-recommendations',
+                'placeholder': 'Ketik atau pilih rekomendasi kategori',
+            }
+        ),
+    )
 
     class Meta:
         model = Project
@@ -22,6 +33,12 @@ class ProjectCharterForm(forms.ModelForm):
             'problem_statement': forms.Textarea(attrs={'rows': 4}),
             'target_end_date': forms.DateInput(attrs={'type': 'date'}),
         }
+
+    def clean_category(self):
+        value = ' '.join((self.cleaned_data.get('category') or '').strip().split())
+        if not value:
+            raise ValidationError('Kategori proyek wajib diisi.')
+        return value[:60]
 
 
 class ProjectRoleForm(forms.ModelForm):

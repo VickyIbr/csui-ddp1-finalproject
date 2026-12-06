@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import AccountRole, UserProfile
 from apps.projects.models import (
     ApplicationStatus,
     InvitationStatus,
@@ -40,11 +40,40 @@ class RecruitmentServicesTests(TestCase):
         self.student3 = User.objects.create_user(username='stud3.ui')
         self.dosen = User.objects.create_user(username='dosen.ui')
 
-        UserProfile.objects.create(user=self.initiator, nip='198501012010011001', role='dosen')
-        UserProfile.objects.create(user=self.student1, npm='2306100001', role='mahasiswa', weekly_available_hours=20)
-        UserProfile.objects.create(user=self.student2, npm='2306100002', role='mahasiswa', weekly_available_hours=20)
-        UserProfile.objects.create(user=self.student3, npm='2306100003', role='mahasiswa', weekly_available_hours=20)
-        UserProfile.objects.create(user=self.dosen, nip='197901012008011002', role='dosen', weekly_available_hours=20)
+        UserProfile.objects.create(
+            user=self.initiator,
+            display_name='Inisiator UI',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            weekly_available_hours=15,
+        )
+        UserProfile.objects.create(
+            user=self.student1,
+            display_name='Student 1',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            weekly_available_hours=20,
+        )
+        UserProfile.objects.create(
+            user=self.student2,
+            display_name='Student 2',
+            faculty='Fakultas Ekonomi & Bisnis',
+            study_program='Manajemen',
+            weekly_available_hours=20,
+        )
+        UserProfile.objects.create(
+            user=self.student3,
+            display_name='Student 3',
+            faculty='Fakultas Teknik',
+            study_program='Teknik Industri',
+            weekly_available_hours=20,
+        )
+        UserProfile.objects.create(
+            user=self.dosen,
+            account_role=AccountRole.ADMIN,
+            display_name='Admin UI',
+            weekly_available_hours=20,
+        )
 
         self.project = Project.objects.create(
             initiator=self.initiator,
@@ -66,7 +95,13 @@ class RecruitmentServicesTests(TestCase):
             apply_to_role(self.role, self.dosen, 'Ingin bergabung')
 
         with self.assertRaises(ProjectPermissionError):
-            invite_to_role(self.role, self.dosen, self.initiator, 'Undang dosen')
+            invite_to_role(self.role, self.dosen, self.initiator, 'Undang admin')
+
+        User = get_user_model()
+        incomplete_user = User.objects.create_user(username='incomplete_rec.ui')
+        UserProfile.objects.create(user=incomplete_user, account_role=AccountRole.USER, display_name='Incomplete')
+        with self.assertRaises(ProjectDomainError):
+            apply_to_role(self.role, incomplete_user, 'Belum lengkap profil')
 
     def test_duplicate_active_application_or_invite_blocked(self):
         app = apply_to_role(self.role, self.student1, 'Siap')
@@ -134,10 +169,36 @@ class RecruitmentViewsTests(TestCase):
         self.student2 = User.objects.create_user(username='stud_r2.ui')
         self.dosen = User.objects.create_user(username='dosen_r.ui')
 
-        UserProfile.objects.create(user=self.initiator, nip='198601012012011001', role='dosen', short_faculty='Fasilkom')
-        UserProfile.objects.create(user=self.student1, npm='2306200001', role='mahasiswa', short_faculty='FEB', weekly_available_hours=15)
-        UserProfile.objects.create(user=self.student2, npm='2306200002', role='mahasiswa', short_faculty='FT', weekly_available_hours=15)
-        UserProfile.objects.create(user=self.dosen, nip='198001012008011002', role='dosen', short_faculty='FISIP', weekly_available_hours=15)
+        UserProfile.objects.create(
+            user=self.initiator,
+            display_name='Inisiator R',
+            faculty='Fakultas Ilmu Komputer',
+            short_faculty='Fasilkom',
+            study_program='Ilmu Komputer',
+        )
+        UserProfile.objects.create(
+            user=self.student1,
+            display_name='Stud R1',
+            faculty='Fakultas Ekonomi & Bisnis',
+            short_faculty='FEB',
+            study_program='Akuntansi',
+            weekly_available_hours=15,
+        )
+        UserProfile.objects.create(
+            user=self.student2,
+            display_name='Stud R2',
+            faculty='Fakultas Teknik',
+            short_faculty='FT',
+            study_program='Teknik Elektro',
+            weekly_available_hours=15,
+        )
+        UserProfile.objects.create(
+            user=self.dosen,
+            account_role=AccountRole.ADMIN,
+            display_name='Admin R',
+            short_faculty='FISIP',
+            weekly_available_hours=15,
+        )
 
         self.project = Project.objects.create(
             initiator=self.initiator,

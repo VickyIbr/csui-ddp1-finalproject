@@ -1,5 +1,6 @@
 """Guarded 3-state project FSM transitions and availability commitment services."""
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
@@ -34,6 +35,16 @@ def publish_project(project: Project, actor, note: str = '') -> Project:
     """Transition a DRAFT project to OPEN_RECRUITMENT if >= 1 valid role exists."""
     project = Project.objects.select_for_update().get(pk=project.pk)
     _require_initiator(project, actor)
+    if project.is_taken_down:
+        raise ProjectDomainError('Proyek yang sedang ditakedown tidak dapat dipublikasikan.')
+    try:
+        profile = actor.profile
+    except ObjectDoesNotExist as exc:
+        raise ProjectPermissionError('Hanya pengguna kampus yang dapat mempublikasikan proyek.') from exc
+    if not profile.is_regular_user:
+        raise ProjectPermissionError('Akun pengelola tidak dapat mempublikasikan proyek.')
+    if not profile.is_profile_complete:
+        raise ProjectDomainError('Lengkapi profil wajib (Nama, Fakultas, Program Studi, Jam Luang) sebelum mempublikasikan rekrutmen.')
     if project.state != ProjectState.DRAFT:
         raise ProjectDomainError('Hanya proyek berstatus Draf yang dapat dipublikasikan.')
     if not project.roles.filter(slots__gte=1).exists():
@@ -164,7 +175,7 @@ def remove_or_leave_member(project: Project, member_user, actor) -> ProjectMembe
 
 
 def get_user_committed_hours(user) -> int:
-    """Return sum of weekly hours committed to active, unfinished projects."""
+    """Return sum of weekly hours committed to active, unfinished, non-taken-down projects."""
     if not user or not getattr(user, 'is_authenticated', False):
         return 0
     total = (
@@ -173,6 +184,7 @@ def get_user_committed_hours(user) -> int:
             is_active=True,
             hours_committed=True,
             project__is_work_finished=False,
+            project__is_taken_down=False,
         )
         .aggregate(total=Sum('committed_hours_per_week'))
         .get('total')
@@ -181,9 +193,9 @@ def get_user_committed_hours(user) -> int:
 
 
 def get_user_verified_projects(user):
-    """Return distinct completed projects where user participated as initiator or active member."""
+    """Return distinct completed, non-taken-down projects where user participated."""
     return (
-        Project.objects.filter(is_work_finished=True)
+        Project.objects.filter(is_work_finished=True, is_taken_down=False)
         .filter(Q(initiator=user) | Q(memberships__user=user, memberships__is_active=True))
         .distinct()
         .order_by('-work_finished_at', '-created_at')

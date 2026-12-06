@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from django.db.models import Count, Q, Sum
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import AccountRole, UserProfile
 from apps.projects.models import (
     ProjectMembership,
     ProjectRole,
@@ -145,15 +145,17 @@ def rank_candidates_for_role(
     role: ProjectRole,
     limit: int = 20,
 ) -> list[tuple[UserProfile, MatchBreakdown]]:
-    """Rank eligible student candidates for an open ProjectRole."""
+    """Rank eligible campus USER candidates for an open ProjectRole."""
+    if role.project.is_taken_down:
+        return []
     excluded_user_ids = {role.project.initiator_id} | set(
         ProjectMembership.objects.filter(project=role.project, is_active=True).values_list('user_id', flat=True)
     )
-    profiles = [
-        p
-        for p in UserProfile.objects.select_related('user').exclude(user_id__in=excluded_user_ids)
-        if p.is_student
-    ]
+    profiles = list(
+        UserProfile.objects.select_related('user')
+        .filter(account_role=AccountRole.USER, is_portfolio_taken_down=False)
+        .exclude(user_id__in=excluded_user_ids)
+    )
     if not profiles:
         return []
 
@@ -191,8 +193,8 @@ def rank_roles_for_candidate(
     profile: UserProfile,
     limit: int = 20,
 ) -> list[tuple[ProjectRole, MatchBreakdown]]:
-    """Rank open recruitment roles with unfilled slots for a student profile."""
-    if not profile.is_student:
+    """Rank open recruitment roles with unfilled slots for an eligible user profile."""
+    if not profile.is_regular_user or profile.is_portfolio_taken_down:
         return []
 
     active_project_ids = set(
@@ -203,7 +205,7 @@ def rank_roles_for_candidate(
     roles = (
         ProjectRole.objects.select_related('project')
         .prefetch_related('role_skills__skill')
-        .filter(project__state=ProjectState.OPEN_RECRUITMENT)
+        .filter(project__state=ProjectState.OPEN_RECRUITMENT, project__is_taken_down=False)
         .exclude(project__initiator_id=profile.user_id)
         .exclude(project_id__in=active_project_ids)
         .annotate(filled_count=Count('memberships', filter=Q(memberships__is_active=True)))
