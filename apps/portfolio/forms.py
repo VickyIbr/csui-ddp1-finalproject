@@ -68,7 +68,7 @@ class PortfolioProjectForm(forms.ModelForm):
         fields = ['title', 'role_title', 'timeframe', 'description', 'project_url', 'display_order']
         labels = {
             'title': 'Nama Proyek / Karya',
-            'role_title': 'Peran Anda',
+            'role_title': 'Peranmu',
             'timeframe': 'Periode / Waktu',
             'description': 'Deskripsi Singkat',
             'project_url': 'Tautan Proyek (Opsional)',

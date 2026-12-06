@@ -9,10 +9,10 @@
       <div class="space-y-1">
         <p class="font-mono text-xs font-semibold uppercase tracking-wider text-secondary-text">Komunitas Kampus</p>
         <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          People &amp; Portofolio Talenta
+          People Kampus
         </h1>
         <p class="text-sm text-muted-foreground">
-          Temukan rekan lintas fakultas berdasarkan keahlian unggulan, program studi, dan sisa jam luang mingguan.
+          Kenali mahasiswa lintas fakultas UI dari Top Skills, program studi, dan sisa jam luang mereka minggu ini.
         </p>
       </div>
       {% if viewer_is_regular_user and viewer_profile and viewer_profile.slug %}
@@ -27,7 +27,7 @@
         href="{% url 'accounts:login' %}"
         class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
       >
-        Masuk untuk Tampilkan Portofolio
+        Masuk untuk Buat Portofoliomu
       </a>
       {% endif %}
     </header>
@@ -100,7 +100,7 @@
           type="submit"
           class="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl bg-secondary px-4 text-sm font-semibold text-on-secondary hover:bg-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Filter People
+          Terapkan Filter
         </button>
         {% if search_query or selected_faculty or selected_prodi or selected_skill or min_hours %}
         <a
@@ -164,7 +164,7 @@
           <div class="font-mono text-xs text-muted-foreground">
             <span>{{ card.remaining_hours }} jam/mgg</span>
             <span>|</span>
-            <span>S_rep {{ card.profile.s_rep }}</span>
+            <span>Reputasi {{ card.profile.s_rep }}/5</span>
           </div>
           <a
             href="{% url 'public_profile' card.profile.slug %}"
@@ -176,9 +176,9 @@
       </article>
       {% empty %}
       <div class="col-span-full rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-        <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada profil yang cocok</h2>
+        <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada rekan yang cocok dengan filtermu</h2>
         <p class="mt-1 text-sm text-muted-foreground">
-          Coba ubah kata kunci pencarian atau reset filter untuk melihat talenta lainnya.
+          Coba ubah kata kunci atau reset filter untuk melihat mahasiswa UI lainnya.
         </p>
         {% if search_query or selected_faculty or selected_prodi or selected_skill or min_hours %}
         <div class="mt-4">

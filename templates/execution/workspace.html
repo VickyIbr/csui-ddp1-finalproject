@@ -26,7 +26,7 @@
             {{ project.title }}
           </h1>
           <p class="text-sm text-muted-foreground">
-            Kelola milestone tim, buka evaluasi 360 derajat, dan tandai proyek selesai saat target tercapai.
+            Pantau progres milestone timmu, buka evaluasi rekan tim, dan tandai proyek selesai saat target tercapai.
           </p>
         </div>
 
@@ -143,7 +143,7 @@
           <div class="space-y-1">
             <h2 class="font-heading text-xl font-semibold text-card-foreground">Evaluasi Rekan Tim 360°</h2>
             <p class="text-sm text-muted-foreground">
-              Penilaian bersifat tertutup (double-blind). Skor baru dibuka dan memperbarui S_rep setelah semua pasangan menilai atau batas 7 hari berakhir.
+              Penilaian bersifat tertutup agar jujur. Hasil dan skor reputasi tim baru terbuka setelah seluruh anggota menilai atau batas 7 hari berakhir.
             </p>
           </div>
 
@@ -213,7 +213,7 @@
               {% if all_reviews_submitted %}
               Seluruh penilaian tim sudah masuk dan terungkap di bawah.
               {% else %}
-              Anda sudah menilai seluruh rekan tim yang tersedia. Menunggu rekan lain atau penutupan jendela evaluasi.
+              Kamu sudah menilai seluruh rekan timmu. Hasil akan tampil otomatis setelah rekan lain selesai menilai atau batas 7 hari berakhir.
               {% endif %}
             </div>
             {% endfor %}
@@ -228,7 +228,7 @@
           </div>
           {% else %}
           <div class="rounded-xl border border-dashed border-border bg-surface p-4 text-sm text-muted-foreground">
-            Jendela evaluasi belum dibuka. Inisiator dapat membukanya saat tim memiliki minimal 2 anggota.
+            Jendela evaluasi belum dibuka. Inisiator bisa membukanya saat tim memiliki minimal 2 anggota.
           </div>
           {% endif %}
 

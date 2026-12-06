@@ -166,7 +166,7 @@ def sso_callback(request):
             'accounts/auth_error.html',
             {
                 'error_title': 'Akun Tidak Aktif',
-                'error_message': 'Akun Anda dinonaktifkan dan tidak dapat masuk ke CampuMatch.',
+                'error_message': 'Akunmu sedang dinonaktifkan sehingga belum dapat masuk ke CampuMatch.',
             },
             status=403,
         )
@@ -244,7 +244,7 @@ def dev_login_view(request):
                 'accounts/auth_error.html',
                 {
                     'error_title': 'Akun Tidak Aktif',
-                    'error_message': 'Akun Anda dinonaktifkan dan tidak dapat masuk ke CampuMatch.',
+                    'error_message': 'Akunmu sedang dinonaktifkan sehingga belum dapat masuk ke CampuMatch.',
                 },
                 status=403,
             )

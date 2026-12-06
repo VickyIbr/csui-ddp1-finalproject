@@ -128,7 +128,7 @@ def authenticate_internal_admin(request, email: str, password: str):
         return None, 'Email atau kata sandi tidak valid.'
 
     if not admin_user.is_active:
-        return None, 'Akun admin Anda tidak aktif. Hubungi Super Admin.'
+        return None, 'Akun adminmu sedang tidak aktif. Hubungi Super Admin.'
 
     profile = getattr(admin_user, 'profile', None)
     if profile is None and admin_user.is_superuser:

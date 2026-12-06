@@ -38,7 +38,7 @@ def _ensure_eligible_for_project(project: Project, user) -> None:
     if project.state != ProjectState.OPEN_RECRUITMENT:
         raise ProjectDomainError('Proyek tidak sedang berada dalam fase rekrutmen terbuka.')
     if ProjectMembership.objects.filter(project=project, user=user, is_active=True).exists():
-        raise ProjectDomainError('Anda sudah terdaftar sebagai anggota aktif pada proyek ini.')
+        raise ProjectDomainError('Kamu sudah terdaftar sebagai anggota aktif pada proyek ini.')
 
 
 def _ensure_role_has_open_slot(role: ProjectRole) -> None:
@@ -93,7 +93,7 @@ def apply_to_role(role: ProjectRole, applicant, pitch: str = '') -> ProjectAppli
         status=ApplicationStatus.PENDING,
     ).exists()
     if has_pending:
-        raise ProjectDomainError('Anda masih memiliki lamaran aktif yang menunggu keputusan pada proyek ini.')
+        raise ProjectDomainError('Kamu masih memiliki lamaran aktif yang menunggu keputusan pada proyek ini.')
 
     return ProjectApplication.objects.create(
         role=role,

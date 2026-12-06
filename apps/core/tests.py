@@ -148,7 +148,7 @@ class LandingPageTests(TestCase):
         self.assertIn('/portfolio/edit/', user_html)
         self.assertIn('/accounts/logout/', user_html)
         # Incomplete profile shows reminder banner
-        self.assertIn('Profil wajib Anda', user_html)
+        self.assertIn('profil wajibmu', user_html)
 
         self.client.force_login(admin_user)
         admin_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
@@ -173,10 +173,12 @@ class LandingPageTests(TestCase):
 
     def test_all_templates_respect_v2_antislop_guards(self):
         templates_dir = settings.BASE_DIR / 'templates'
+        anda_re = re.compile(r'\bAnda\b')
         for path in templates_dir.rglob('*.html'):
             content = path.read_text(encoding='utf-8')
-            for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', '🚀', 'text-[', 'href="#"', '—'):
+            for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', '🚀', 'text-[', 'href="#"', '—', '(CRUD)', 'S_rep', '(nh3)'):
                 self.assertNotIn(forbidden, content, msg=f'Forbidden token {forbidden!r} in {path}')
+            self.assertIsNone(anda_re.search(content), msg=f'Found formal "Anda" in {path}')
 
 
 class LandingPageContextTests(TestCase):

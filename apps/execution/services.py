@@ -178,18 +178,18 @@ def submit_peer_review(
 
     team_ids = get_team_user_ids(project)
     if not reviewer or reviewer.id not in team_ids:
-        raise ExecutionPermissionError('Anda bukan anggota tim proyek ini.')
+        raise ExecutionPermissionError('Kamu bukan anggota tim proyek ini.')
     if not reviewee or reviewee.id not in team_ids:
         raise ExecutionError('Rekan yang dinilai harus merupakan anggota aktif proyek ini.')
     if reviewer.id == reviewee.id:
-        raise ExecutionError('Anda tidak dapat menilai diri sendiri.')
+        raise ExecutionError('Kamu tidak dapat menilai diri sendiri.')
 
     for value in (reliability, communication, contribution):
         if not isinstance(value, int) or isinstance(value, bool) or value < 1 or value > 5:
             raise ExecutionError('Setiap indikator penilaian harus bernilai 1 hingga 5.')
 
     if PeerReview.objects.filter(project=project, reviewer=reviewer, reviewee=reviewee).exists():
-        raise ExecutionError('Anda sudah mengirimkan penilaian untuk rekan ini.')
+        raise ExecutionError('Kamu sudah mengirim penilaian untuk rekan ini.')
 
     review = PeerReview.objects.create(
         project=project,

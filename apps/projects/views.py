@@ -184,7 +184,7 @@ def project_create_view(request):
     if not profile.is_profile_complete:
         messages.warning(
             request,
-            'Lengkapi profil wajib (Nama, Fakultas, Program Studi, Jam Luang) sebelum membuat rekrutmen.',
+            'Lengkapi profil wajibmu (Nama, Fakultas, Program Studi, Jam Luang) supaya kamu bisa membuka rekrutmen.',
         )
         return redirect('talents:profile_edit')
 
@@ -194,7 +194,7 @@ def project_create_view(request):
             project = form.save(commit=False)
             project.initiator = request.user
             project.save()
-            messages.success(request, 'Piagam proyek berhasil dibuat.')
+            messages.success(request, 'Proyek berhasil dibuat. Tambahkan peran timmu di bawah.')
             return redirect('projects:detail', pk=project.id)
     else:
         form = ProjectCharterForm()

@@ -12,7 +12,7 @@
           Rekrutmen Proyek &amp; Kompetisi
         </h1>
         <p class="text-sm text-muted-foreground">
-          Jelajahi tim kompetisi, riset, startup, dan proyek sosial yang sedang membuka peran.
+          Temukan tim lomba, riset, startup, atau proyek sosial di UI yang sedang membuka peran untukmu.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
@@ -211,7 +211,7 @@
               href="{% url 'projects:detail' project.id %}"
               class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              Detail
+              Lihat Rekrutmen
             </a>
           </div>
         </div>
@@ -219,8 +219,8 @@
       {% empty %}
       <div class="col-span-full rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
         {% if search_query or selected_category or selected_state or selected_faculty or selected_skill %}
-        <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada rekrutmen yang cocok</h2>
-        <p class="mt-1 text-sm text-muted-foreground">Ubah kata kunci, kategori, status, atau keahlian untuk melihat lowongan lainnya.</p>
+        <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada rekrutmen yang cocok dengan filtermu</h2>
+        <p class="mt-1 text-sm text-muted-foreground">Coba ubah kata kunci, kategori, status, atau keahlian untuk menemukan peran lainnya.</p>
         <div class="mt-4">
           <a
             href="{% url 'projects:list' %}"
@@ -231,7 +231,7 @@
         </div>
         {% else %}
         <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada rekrutmen terbuka saat ini</h2>
-        <p class="mt-1 text-sm text-muted-foreground">Mulai piagam proyek baru untuk merekrut rekan tim lintas fakultas.</p>
+        <p class="mt-1 text-sm text-muted-foreground">Buka rekrutmen pertamamu dan ajak mahasiswa lintas fakultas bergabung.</p>
         <div class="mt-4">
           {% if viewer_is_regular_user %}
           <a

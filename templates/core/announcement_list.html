@@ -11,7 +11,7 @@
         Pengumuman
       </h1>
       <p class="text-base leading-relaxed text-muted-foreground">
-        Informasi resmi lomba, jadwal kolaborasi, dan pembaruan platform CampuMatch.
+        Dapatkan info resmi lomba, agenda kolaborasi kampus, dan pembaruan CampuMatch terbaru.
       </p>
     </header>
 
@@ -64,16 +64,16 @@
     </div>
     {% else %}
     <div class="rounded-2xl border border-border bg-surface p-8 text-center">
-      <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada pengumuman yang dipublikasikan</h2>
+      <h2 class="font-heading text-lg font-semibold text-foreground">Belum ada pengumuman terbaru</h2>
       <p class="mt-2 text-sm text-muted-foreground">
-        Kabar terbaru mengenai kompetisi dan pembaruan platform akan muncul di halaman ini.
+        Saat ada info lomba atau pembaruan penting untukmu, kabarnya akan langsung tampil di sini.
       </p>
       <div class="mt-5 flex justify-center gap-3">
         <a
           href="{% url 'projects:list' %}"
           class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
         >
-          Lihat Rekrutmen
+          Jelajahi Rekrutmen
         </a>
         <a
           href="{% url 'core:landing' %}"

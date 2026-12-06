@@ -10,7 +10,7 @@
       Kelola Pengumuman
     </h1>
     <p class="text-sm text-muted-foreground">
-      Buat pengumuman atau atur visibilitas halaman Pengumuman di navigasi utama.
+      Buat pengumuman baru atau atur apakah menu Pengumuman tampil untuk mahasiswa.
     </p>
   </div>
 
@@ -83,7 +83,7 @@
         name="{{ announcement_form.content.html_name }}"
         rows="5"
         required
-        placeholder="Tuliskan detail informasi untuk pengguna"
+        placeholder="Tulis detail informasi yang perlu diketahui mahasiswa"
         class="w-full rounded-xl border border-border bg-surface p-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
       >{{ announcement_form.content.value|default:'' }}</textarea>
       {% if announcement_form.content.errors %}

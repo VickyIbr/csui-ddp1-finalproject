@@ -156,7 +156,7 @@ def delete_project(project: Project, actor) -> None:
 def remove_or_leave_member(project: Project, member_user, actor) -> ProjectMembership:
     """Deactivate an active membership and release its committed weekly hours immediately."""
     if not actor or (actor.id != project.initiator_id and actor.id != member_user.id):
-        raise ProjectPermissionError('Anda tidak berhak mengeluarkan anggota ini.')
+        raise ProjectPermissionError('Kamu tidak memiliki izin untuk mengeluarkan anggota ini.')
 
     membership = ProjectMembership.objects.select_for_update().filter(
         project=project,

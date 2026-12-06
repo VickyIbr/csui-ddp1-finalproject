@@ -9,7 +9,7 @@
     <div class="rounded-3xl border border-border bg-card p-8 text-center shadow-subtle sm:p-12">
       <h1 class="font-heading text-2xl font-bold text-foreground">Portofolio Tidak Tersedia</h1>
       <p class="mt-2 text-sm text-muted-foreground">
-        Halaman portofolio ini sedang ditangguhkan oleh pengelola platform.
+        Halaman portofolio ini sedang ditangguhkan oleh pengelola.
       </p>
       <div class="mt-6 flex justify-center gap-3">
         <a
@@ -29,7 +29,7 @@
     {% else %}
       {% if profile.is_portfolio_taken_down %}
       <div role="alert" class="rounded-2xl border border-tertiary/30 bg-tertiary-tint px-5 py-4 text-sm font-medium text-tertiary-press">
-        Portofolio ini sedang ditakedown dan disembunyikan dari publik.
+        Portofolio ini sedang ditangguhkan oleh pengelola dan sementara tidak tampil untuk publik.
         {% if profile.portfolio_takedown_reason %}Alasan: {{ profile.portfolio_takedown_reason }}{% endif %}
       </div>
       {% endif %}
@@ -62,11 +62,11 @@
             <div class="flex flex-wrap items-center gap-2">
               {% if profile.review_count == 0 %}
               <span class="rounded-full border border-primary/40 bg-primary-tint px-3.5 py-1.5 font-mono text-xs font-semibold text-accent">
-                S_rep {{ profile.s_rep }} | Belum ada ulasan
+                Reputasi {{ profile.s_rep }}/5 | Belum ada ulasan
               </span>
               {% else %}
               <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 font-mono text-xs font-semibold text-emerald-700">
-                S_rep {{ profile.s_rep }}/5 ({{ profile.review_count }} ulasan)
+                Reputasi {{ profile.s_rep }}/5 ({{ profile.review_count }} ulasan)
               </span>
               {% endif %}
             </div>
@@ -118,7 +118,7 @@
           <div class="space-y-2">
             <h2 class="font-heading text-lg font-semibold text-card-foreground">Tentang &amp; Tautan</h2>
             <p class="text-sm leading-relaxed text-muted-foreground">
-              {% if profile.bio %}{{ profile.bio }}{% else %}Pengguna belum menambahkan deskripsi bio.{% endif %}
+              {% if profile.bio %}{{ profile.bio }}{% else %}Belum ada deskripsi singkat di profil ini.{% endif %}
             </p>
           </div>
 
@@ -200,7 +200,7 @@
           {% endfor %}
         </div>
         {% else %}
-        <p class="text-sm text-muted-foreground">Belum ada proyek karya yang ditambahkan.</p>
+        <p class="text-sm text-muted-foreground">Belum ada karya portofolio yang ditambahkan.</p>
         {% endif %}
       </section>
       {% endif %}
@@ -223,7 +223,7 @@
           {% endfor %}
         </ul>
         {% else %}
-        <p class="text-sm text-muted-foreground">Belum ada proyek selesai terverifikasi di platform.</p>
+        <p class="text-sm text-muted-foreground">Belum ada proyek kolaborasi selesai yang terverifikasi.</p>
         {% endif %}
       </section>
     {% endif %}

@@ -7,10 +7,10 @@
   <div class="space-y-1">
     <p class="font-mono text-xs font-semibold uppercase tracking-wider text-secondary-text">Akun &amp; Ketersediaan</p>
     <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-      Profil Wajib Pengguna
+      Profil Wajibmu
     </h1>
     <p class="text-sm text-muted-foreground">
-      Lengkapi data kampus dan jam luang mingguan di luar data portofolio agar siap bergabung dalam tim.
+      Lengkapi data kampus dan jam luang mingguanmu agar kamu siap melamar atau membuka rekrutmen tim.
     </p>
   </div>
   {% if profile.slug %}
@@ -25,7 +25,7 @@
 
 {% if not profile.is_profile_complete %}
 <div role="status" class="rounded-2xl border border-primary/40 bg-primary-tint px-5 py-4 text-sm font-medium text-accent">
-  Profil wajib Anda belum lengkap. Isi Nama Tampilan, Fakultas, Program Studi, dan Jam Luang untuk melamar atau membuat rekrutmen.
+  Lengkapi profil wajibmu (Nama Tampilan, Fakultas, Program Studi, dan Jam Luang) supaya kamu bisa melamar atau membuka rekrutmen.
 </div>
 {% endif %}
 
@@ -65,7 +65,7 @@
     <div class="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
       <div class="space-y-1.5">
         <label for="{{ profile_form.avatar_style.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Gaya Avatar Publik (CC0 1.0)
+          Gaya Avatar Publik
         </label>
         <select
           id="{{ profile_form.avatar_style.id_for_label }}"
@@ -84,7 +84,7 @@
 
       <div class="space-y-1.5">
         <label for="{{ profile_form.avatar_seed.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-          Seed Avatar (Opsional)
+          Kata Kunci Variasi Avatar (Opsional)
         </label>
         <input
           id="{{ profile_form.avatar_seed.id_for_label }}"
@@ -113,7 +113,7 @@
         type="text"
         required
         value="{{ profile_form.display_name.value|default:'' }}"
-        placeholder="Nama lengkap Anda"
+        placeholder="Nama lengkapmu"
         class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
       >
       {% if profile_form.display_name.errors %}
