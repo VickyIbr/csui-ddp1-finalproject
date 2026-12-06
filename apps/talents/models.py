@@ -88,11 +88,12 @@ class UserSkill(models.Model):
         default='',
         validators=[validate_http_url],
     )
+    is_top_skill = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-proficiency', 'skill__name']
+        ordering = ['-is_top_skill', '-proficiency', 'skill__name']
         constraints = [
             models.UniqueConstraint(
                 fields=['user', 'skill'],

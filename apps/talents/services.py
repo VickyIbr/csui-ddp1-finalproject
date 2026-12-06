@@ -1,30 +1,16 @@
-"""Domain services for canonical skill normalization and user competence matrices."""
+"""Domain services for admin-curated skill selection and user competence matrices."""
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, QuerySet
-from django.utils.text import slugify
+from django.http import Http404
 
-from apps.talents.models import Skill, SkillAlias, SkillCategory, UserSkill
+from apps.talents.models import Skill, SkillAlias, UserSkill
 from apps.talents.validators import validate_http_url
 
 
-def _unique_skill_slug(name: str) -> str:
-    base = slugify(name)[:82] or 'skill'
-    candidate = base
-    suffix = 2
-    while Skill.objects.filter(slug=candidate).exists():
-        candidate = f'{base}-{suffix}'[:90]
-        suffix += 1
-    return candidate
-
-
-@transaction.atomic
-def resolve_or_create_skill(
-    raw_name: str,
-    category: str = SkillCategory.TECH,
-) -> Skill:
-    """Resolve an input skill name/alias to a canonical Skill, creating one if unseen."""
+def resolve_curated_skill(raw_name: str) -> Skill:
+    """Resolve an input skill name or alias strictly against the admin-curated Skill catalog."""
     cleaned = ' '.join((raw_name or '').strip().split())
     if not cleaned:
         raise ValidationError('Nama keahlian tidak boleh kosong.')
@@ -36,30 +22,13 @@ def resolve_or_create_skill(
 
     existing = Skill.objects.filter(normalized_name=normalized).first()
     if existing is not None:
-        SkillAlias.objects.get_or_create(
-            normalized_key=normalized,
-            defaults={'alias_name': existing.name, 'skill': existing},
-        )
         return existing
 
-    valid_categories = {choice for choice, _ in SkillCategory.choices}
-    chosen_category = category if category in valid_categories else SkillCategory.TECH
-    skill = Skill.objects.create(
-        name=cleaned[:80],
-        normalized_name=normalized[:80],
-        slug=_unique_skill_slug(cleaned),
-        category=chosen_category,
-        is_verified=False,
-    )
-    SkillAlias.objects.get_or_create(
-        normalized_key=normalized[:80],
-        defaults={'alias_name': skill.name, 'skill': skill},
-    )
-    return skill
+    raise ValidationError('Keahlian tidak ditemukan di katalog resmi. Pilih keahlian yang disediakan admin.')
 
 
-def search_skills(query: str, limit: int = 10) -> QuerySet[Skill]:
-    """Return canonical skills matching name or alias prefixes/substrings."""
+def search_skills(query: str, limit: int = 12) -> QuerySet[Skill]:
+    """Return curated skills matching name or alias substrings."""
     cleaned = (query or '').strip()
     qs = Skill.objects.all()
     if cleaned:
@@ -75,24 +44,36 @@ def upsert_user_skill(
     raw_skill_name: str,
     proficiency: int = 3,
     proof_url: str = '',
-    category: str = SkillCategory.TECH,
+    is_top_skill: bool = False,
 ) -> UserSkill:
-    """Attach or update a canonical skill on a user's competence matrix."""
+    """Attach or update an admin-curated skill on a user's competence matrix."""
     if not isinstance(proficiency, int) or isinstance(proficiency, bool):
-        raise ValidationError('Tingkat kemahiran harus berupa bilangan bulat 1–5.')
+        raise ValidationError('Tingkat kemahiran harus berupa bilangan bulat 1-5.')
     if proficiency < 1 or proficiency > 5:
         raise ValidationError('Tingkat kemahiran harus berada di antara 1 hingga 5.')
 
     cleaned_url = validate_http_url(proof_url)
-    skill = resolve_or_create_skill(raw_skill_name, category=category)
+    skill = resolve_curated_skill(raw_skill_name)
     user_skill, _ = UserSkill.objects.update_or_create(
         user=user,
         skill=skill,
         defaults={
             'proficiency': proficiency,
             'proof_url': cleaned_url,
+            'is_top_skill': bool(is_top_skill),
         },
     )
+    return user_skill
+
+
+@transaction.atomic
+def toggle_top_skill(user, user_skill_id: int) -> UserSkill:
+    """Toggle Top Skill highlight for an owned UserSkill."""
+    user_skill = UserSkill.objects.select_for_update().filter(id=user_skill_id, user=user).first()
+    if user_skill is None:
+        raise Http404('Keahlian tidak ditemukan.')
+    user_skill.is_top_skill = not user_skill.is_top_skill
+    user_skill.save(update_fields=['is_top_skill', 'updated_at'])
     return user_skill
 
 

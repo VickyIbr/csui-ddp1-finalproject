@@ -2,8 +2,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.accounts.models import UserProfile
-from apps.portfolio.models import PortfolioMode, PortfolioPage
+from apps.accounts.models import AccountRole, UserProfile
+from apps.portfolio.models import PortfolioMode, PortfolioPage, PortfolioProject
 from apps.portfolio.sanitizer import MAX_HTML_BYTES, PORTFOLIO_CSP
 from apps.talents.models import Skill, SkillCategory, UserSkill
 
@@ -78,3 +78,81 @@ class PortfolioViewsAndSecurityTests(TestCase):
         )
         self.assertEqual(res.status_code, 200)
         self.assertFalse(res.context['form'].is_valid())
+
+    def test_dot_slug_portfolio_identity_projects_crud_and_takedown(self):
+        self.client.force_login(self.user)
+        # Update slug to dot-containing handle + bio + social links
+        id_res = self.client.post(
+            reverse('portfolio:identity_update'),
+            {
+                'slug': 'john.doe',
+                'headline': 'Product Builder',
+                'bio': 'Deskripsi portofolio.',
+                'github': 'https://github.com/johndoe',
+            },
+        )
+        self.assertRedirects(id_res, reverse('portfolio:editor'))
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.slug, 'john.doe')
+
+        # Add, edit, and view manual PortfolioProject on /@john.doe/
+        add_res = self.client.post(
+            reverse('portfolio:project_add'),
+            {
+                'title': 'Aplikasi Jadwal Kuliah',
+                'role_title': 'Backend Engineer',
+                'timeframe': 'Sep - Des 2026',
+                'description': 'Otomatisasi sinkronisasi jadwal.',
+                'project_url': 'https://github.com/johndoe/jadwal',
+                'display_order': 1,
+            },
+        )
+        self.assertRedirects(add_res, reverse('portfolio:editor'))
+        item = PortfolioProject.objects.get(user=self.user, title='Aplikasi Jadwal Kuliah')
+
+        edit_res = self.client.post(
+            reverse('portfolio:project_edit', args=[item.id]),
+            {
+                'title': 'Aplikasi Jadwal UI v2',
+                'role_title': 'Lead Engineer',
+                'timeframe': 'Okt - Des 2026',
+                'description': 'Versi dua.',
+                'project_url': 'https://github.com/johndoe/jadwal-v2',
+                'display_order': 0,
+            },
+        )
+        self.assertRedirects(edit_res, reverse('portfolio:editor'))
+
+        self.client.logout()
+        pub_res = self.client.get(reverse('public_profile', args=['john.doe']))
+        self.assertEqual(pub_res.status_code, 200)
+        self.assertContains(pub_res, 'Aplikasi Jadwal UI v2')
+        self.assertContains(pub_res, '@john.doe')
+
+        # Other user cannot edit or delete item
+        User = get_user_model()
+        other = User.objects.create_user(username='other.port')
+        UserProfile.objects.create(user=other, account_role=AccountRole.USER)
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(reverse('portfolio:project_delete', args=[item.id])).status_code, 404)
+
+        # ADMIN is blocked from /portfolio/edit/
+        admin_user = User.objects.create_user(username='admin.port', email='adminp@ui.ac.id', password='x', is_staff=True)
+        UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN)
+        self.client.force_login(admin_user)
+        self.assertEqual(self.client.get(reverse('portfolio:editor')).status_code, 403)
+
+        # Soft takedown returns 404 unavailable notice to public
+        self.client.logout()
+        self.profile.is_portfolio_taken_down = True
+        self.profile.portfolio_takedown_reason = 'Melanggar ketentuan'
+        self.profile.save()
+        taken_down_res = self.client.get(reverse('public_profile', args=['john.doe']))
+        self.assertEqual(taken_down_res.status_code, 404)
+        self.assertContains(taken_down_res, 'Portofolio Tidak Tersedia', status_code=404)
+
+        # Owner deletes project item cleanly
+        self.client.force_login(self.user)
+        del_res = self.client.post(reverse('portfolio:project_delete', args=[item.id]))
+        self.assertRedirects(del_res, reverse('portfolio:editor'))
+        self.assertFalse(PortfolioProject.objects.filter(pk=item.id).exists())

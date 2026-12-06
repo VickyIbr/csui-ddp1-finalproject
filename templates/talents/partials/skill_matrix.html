@@ -1,18 +1,102 @@
-<div id="skill-matrix" class="space-y-3">
+<div id="skill-matrix" class="space-y-5">
   {% if skill_error %}
   <div role="alert" class="rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm font-medium text-tertiary-press">
     {{ skill_error }}
   </div>
   {% endif %}
 
+  <form
+    method="post"
+    action="{% url 'talents:skill_add' %}"
+    hx-post="{% url 'talents:skill_add' %}"
+    hx-target="#skill-matrix"
+    hx-swap="outerHTML"
+    class="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+  >
+    {% csrf_token %}
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+      <div class="space-y-1.5 sm:col-span-5">
+        <label for="{{ skill_form.skill_name.id_for_label }}" class="block cursor-pointer text-xs font-medium text-foreground">
+          Pilih Keahlian dari Katalog Resmi
+        </label>
+        <input
+          id="{{ skill_form.skill_name.id_for_label }}"
+          name="{{ skill_form.skill_name.html_name }}"
+          type="text"
+          list="curated-skill-catalog"
+          value="{{ skill_form.skill_name.value|default:'' }}"
+          required
+          placeholder="Cari keahlian resmi (mis. Python, Figma)"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+        <datalist id="curated-skill-catalog">
+          {% for skill in curated_skills %}
+          <option value="{{ skill.name }}"></option>
+          {% endfor %}
+        </datalist>
+      </div>
+
+      <div class="space-y-1.5 sm:col-span-2">
+        <label for="{{ skill_form.proficiency.id_for_label }}" class="block cursor-pointer text-xs font-medium text-foreground">
+          Level (1-5)
+        </label>
+        <input
+          id="{{ skill_form.proficiency.id_for_label }}"
+          name="{{ skill_form.proficiency.html_name }}"
+          type="number"
+          min="1"
+          max="5"
+          value="{{ skill_form.proficiency.value|default:3 }}"
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-3 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+      </div>
+
+      <div class="space-y-1.5 sm:col-span-5">
+        <label for="{{ skill_form.proof_url.id_for_label }}" class="block cursor-pointer text-xs font-medium text-foreground">
+          Tautan Bukti (Opsional)
+        </label>
+        <input
+          id="{{ skill_form.proof_url.id_for_label }}"
+          name="{{ skill_form.proof_url.html_name }}"
+          type="url"
+          value="{{ skill_form.proof_url.value|default:'' }}"
+          placeholder="https://github.com/..."
+          class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-foreground">
+        <input
+          type="checkbox"
+          name="{{ skill_form.is_top_skill.html_name }}"
+          {% if skill_form.is_top_skill.value %}checked{% endif %}
+          class="h-4 w-4 cursor-pointer rounded border-border text-primary focus:ring-ring"
+        >
+        <span>Tandai sebagai Top Skill</span>
+      </label>
+
+      <button
+        type="submit"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-secondary px-5 text-sm font-semibold text-on-secondary transition-colors hover:bg-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Tambah Keahlian
+      </button>
+    </div>
+  </form>
+
   {% if user_skills %}
-  <ul class="flex flex-wrap gap-2">
+  <ul class="flex flex-wrap gap-2.5">
     {% for user_skill in user_skills %}
-    <li class="flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-subtle">
+    <li class="flex min-w-0 max-w-full items-center gap-2 rounded-xl border px-3 py-2 shadow-subtle {% if user_skill.is_top_skill %}border-primary/50 bg-primary-tint{% else %}border-border bg-card{% endif %}">
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-semibold text-card-foreground">{{ user_skill.skill.name }}</p>
         <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span class="font-mono font-medium text-secondary-text">Lv {{ user_skill.proficiency }}/5</span>
+          {% if user_skill.is_top_skill %}
+          <span class="font-semibold text-accent">Top Skill</span>
+          {% endif %}
           {% if user_skill.proof_url %}
           <a
             href="{{ user_skill.proof_url }}"
@@ -23,6 +107,23 @@
           {% endif %}
         </div>
       </div>
+
+      <form
+        method="post"
+        action="{% url 'talents:skill_toggle_top' user_skill.id %}"
+        hx-post="{% url 'talents:skill_toggle_top' user_skill.id %}"
+        hx-target="#skill-matrix"
+        hx-swap="outerHTML"
+      >
+        {% csrf_token %}
+        <button
+          type="submit"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {% if user_skill.is_top_skill %}Lepas Top{% else %}Jadikan Top{% endif %}
+        </button>
+      </form>
+
       <form
         method="post"
         action="{% url 'talents:skill_delete' user_skill.id %}"
@@ -34,7 +135,7 @@
         <button
           type="submit"
           aria-label="Hapus keahlian {{ user_skill.skill.name }}"
-          class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border px-2.5 text-xs font-medium text-tertiary-press transition-colors hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-tertiary-press transition-colors hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Hapus
         </button>
@@ -44,7 +145,7 @@
   </ul>
   {% else %}
   <div class="rounded-xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground">
-    Belum ada keahlian ditambahkan. Gunakan kolom di atas untuk menambahkan keahlian pertama Anda.
+    Belum ada keahlian ditambahkan. Pilih keahlian dari katalog resmi di atas untuk menampilkan keahlian Anda.
   </div>
   {% endif %}
 </div>

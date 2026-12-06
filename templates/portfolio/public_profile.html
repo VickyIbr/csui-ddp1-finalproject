@@ -1,159 +1,231 @@
 {% extends "base.html" %}
 
-{% block title %}{{ profile.full_name }} (@{{ profile.slug }}) | CampuMatch{% endblock %}
+{% block title %}{% if portfolio_taken_down_public %}Portofolio Tidak Tersedia{% else %}{{ profile.full_name }} (@{{ profile.slug }}){% endif %} | CampuMatch{% endblock %}
 
 {% block content %}
 <section class="py-10 sm:py-14">
   <div class="mx-auto max-w-5xl space-y-8 px-4 sm:px-6 lg:px-8">
-    <header class="rounded-3xl border border-border bg-card p-6 shadow-subtle sm:p-8">
-      <div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex items-start gap-4">
-          <div
-            aria-hidden="true"
-            class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-primary/40 bg-primary-tint font-heading text-2xl font-bold text-foreground"
-          >
-            {{ profile.full_name|slice:":1"|upper }}
-          </div>
-          <div class="space-y-1.5">
-            <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              {{ profile.full_name }}
-            </h1>
-            <p class="font-mono text-sm text-secondary-text">@{{ profile.slug }}</p>
-            <p class="text-sm font-medium text-foreground">
-              {{ profile.faculty|default:"Mahasiswa Lintas Fakultas" }}{% if profile.study_program %} | {{ profile.study_program }}{% endif %}
-            </p>
-            {% if profile.headline %}
-            <p class="text-sm text-muted-foreground">{{ profile.headline }}</p>
-            {% endif %}
-          </div>
-        </div>
-
-        <div class="flex flex-col items-start gap-3 sm:items-end">
-          <div class="flex flex-wrap items-center gap-2">
-            {% if profile.review_count == 0 %}
-            <span class="rounded-full border border-primary/40 bg-primary-tint px-3.5 py-1.5 font-mono text-xs font-semibold text-accent">
-              S_rep {{ profile.s_rep }} | Belum ada ulasan
-            </span>
-            {% else %}
-            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 font-mono text-xs font-semibold text-emerald-700">
-              S_rep {{ profile.s_rep }}/5 ({{ profile.review_count }} ulasan)
-            </span>
-            {% endif %}
-          </div>
-          {% if is_owner %}
-          <div class="flex flex-wrap gap-2">
-            <a
-              href="{% url 'talents:profile_edit' %}"
-              class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-foreground hover:bg-muted"
-            >
-              Edit Profil
-            </a>
-            <a
-              href="{% url 'portfolio:editor' %}"
-              class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
-            >
-              Edit Portofolio
-            </a>
-          </div>
-          {% endif %}
-        </div>
-      </div>
-    </header>
-
-    <section class="rounded-2xl border border-border bg-surface p-6 shadow-subtle space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-heading text-lg font-semibold text-foreground">Proyek Terverifikasi CampuMatch</h2>
-        <span class="font-mono text-xs font-medium text-secondary-text">{{ verified_projects|length }} proyek selesai</span>
-      </div>
-      {% if verified_projects %}
-      <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {% for proj in verified_projects %}
-        <li class="rounded-xl border border-emerald-200 bg-card p-4 shadow-subtle">
-          <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-            {{ proj.get_category_display }}
-          </span>
-          <p class="mt-2 font-heading text-base font-semibold text-card-foreground">{{ proj.title }}</p>
-          <p class="mt-1 text-xs text-muted-foreground">Luaran: {{ proj.target_output }}</p>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p class="text-sm text-muted-foreground">Belum ada proyek selesai terverifikasi di platform.</p>
-      {% endif %}
-    </section>
-
-    {% if portfolio.mode == 'CUSTOM_HTML' and portfolio.sanitized_html %}
-    <section class="space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="font-heading text-lg font-semibold text-foreground">Portofolio HTML Kustom</h2>
+    {% if portfolio_taken_down_public %}
+    <div class="rounded-3xl border border-border bg-card p-8 text-center shadow-subtle sm:p-12">
+      <h1 class="font-heading text-2xl font-bold text-foreground">Portofolio Tidak Tersedia</h1>
+      <p class="mt-2 text-sm text-muted-foreground">
+        Halaman portofolio ini sedang ditangguhkan oleh pengelola platform.
+      </p>
+      <div class="mt-6 flex justify-center gap-3">
         <a
-          href="{% url 'portfolio:raw' profile.slug %}"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-secondary-text hover:bg-surface"
+          href="{% url 'people' %}"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
         >
-          Buka Versi Terisolasi
+          Jelajahi People
+        </a>
+        <a
+          href="{% url 'core:landing' %}"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-5 text-sm font-semibold text-foreground hover:bg-muted"
+        >
+          Kembali ke Beranda
         </a>
       </div>
-      <iframe
-        sandbox=""
-        srcdoc="{{ portfolio.sanitized_html }}"
-        title="Portofolio {{ profile.full_name }}"
-        width="100%"
-        height="640"
-        class="w-full rounded-2xl border border-border bg-card shadow-subtle"
-      ></iframe>
-    </section>
+    </div>
     {% else %}
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5 lg:col-span-7">
-        <div class="space-y-2">
-          <h2 class="font-heading text-lg font-semibold text-card-foreground">Tentang &amp; Tautan</h2>
-          <p class="text-sm leading-relaxed text-muted-foreground">
-            {% if profile.bio %}{{ profile.bio }}{% else %}Pengguna belum menambahkan deskripsi bio.{% endif %}
-          </p>
-        </div>
+      {% if profile.is_portfolio_taken_down %}
+      <div role="alert" class="rounded-2xl border border-tertiary/30 bg-tertiary-tint px-5 py-4 text-sm font-medium text-tertiary-press">
+        Portofolio ini sedang ditakedown dan disembunyikan dari publik.
+        {% if profile.portfolio_takedown_reason %}Alasan: {{ profile.portfolio_takedown_reason }}{% endif %}
+      </div>
+      {% endif %}
 
-        {% if profile.social_links %}
-        <div class="flex flex-wrap gap-2 pt-1">
-          {% for label, url in profile.social_links.items %}
+      <header class="rounded-3xl border border-border bg-card p-6 shadow-subtle sm:p-8">
+        <div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div class="flex items-start gap-4">
+            <img
+              src="{{ profile.avatar_url }}"
+              alt="Avatar {{ profile.full_name }}"
+              width="80"
+              height="80"
+              class="h-20 w-20 shrink-0 rounded-2xl border border-border bg-surface object-cover"
+            >
+            <div class="space-y-1.5">
+              <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                {{ profile.full_name }}
+              </h1>
+              <p class="font-mono text-sm text-secondary-text">@{{ profile.slug }}</p>
+              <p class="text-sm font-medium text-foreground">
+                {{ profile.faculty|default:"Mahasiswa Lintas Fakultas" }}{% if profile.study_program %} | {{ profile.study_program }}{% endif %}
+              </p>
+              {% if profile.headline %}
+              <p class="text-sm text-muted-foreground">{{ profile.headline }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="flex flex-col items-start gap-3 sm:items-end">
+            <div class="flex flex-wrap items-center gap-2">
+              {% if profile.review_count == 0 %}
+              <span class="rounded-full border border-primary/40 bg-primary-tint px-3.5 py-1.5 font-mono text-xs font-semibold text-accent">
+                S_rep {{ profile.s_rep }} | Belum ada ulasan
+              </span>
+              {% else %}
+              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 font-mono text-xs font-semibold text-emerald-700">
+                S_rep {{ profile.s_rep }}/5 ({{ profile.review_count }} ulasan)
+              </span>
+              {% endif %}
+            </div>
+            {% if is_owner %}
+            <div class="flex flex-wrap gap-2">
+              <a
+                href="{% url 'talents:profile_edit' %}"
+                class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-foreground hover:bg-muted"
+              >
+                Edit Profil
+              </a>
+              <a
+                href="{% url 'portfolio:editor' %}"
+                class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press"
+              >
+                Edit Portofolio
+              </a>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </header>
+
+      {% if portfolio.mode == 'CUSTOM_HTML' and portfolio.sanitized_html %}
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-heading text-lg font-semibold text-foreground">Portofolio HTML Kustom</h2>
           <a
-            href="{{ url }}"
+            href="{% url 'portfolio:raw' profile.slug %}"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-surface px-4 text-sm font-medium capitalize text-secondary-text transition-colors hover:bg-secondary-tint"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-4 text-sm font-medium text-secondary-text hover:bg-surface"
           >
-            {{ label }}
+            Buka Versi Terisolasi
           </a>
+        </div>
+        <iframe
+          sandbox=""
+          srcdoc="{{ portfolio.sanitized_html }}"
+          title="Portofolio {{ profile.full_name }}"
+          width="100%"
+          height="640"
+          class="w-full rounded-2xl border border-border bg-card shadow-subtle"
+        ></iframe>
+      </section>
+      {% else %}
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5 lg:col-span-7">
+          <div class="space-y-2">
+            <h2 class="font-heading text-lg font-semibold text-card-foreground">Tentang &amp; Tautan</h2>
+            <p class="text-sm leading-relaxed text-muted-foreground">
+              {% if profile.bio %}{{ profile.bio }}{% else %}Pengguna belum menambahkan deskripsi bio.{% endif %}
+            </p>
+          </div>
+
+          {% if profile.social_links %}
+          <div class="flex flex-wrap gap-2 pt-1">
+            {% for label, url in profile.social_links.items %}
+            <a
+              href="{{ url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-surface px-4 text-sm font-medium capitalize text-secondary-text transition-colors hover:bg-secondary-tint"
+            >
+              {{ label }}
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </section>
+
+        <aside class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4 lg:col-span-5">
+          <h2 class="font-heading text-lg font-semibold text-card-foreground">Top Skills &amp; Keahlian</h2>
+          {% if user_skills %}
+          <ul class="flex flex-wrap gap-2">
+            {% for us in user_skills %}
+            <li class="inline-flex min-w-0 max-w-full items-center gap-2 rounded-xl border px-3 py-2 text-sm {% if us.is_top_skill %}border-primary/50 bg-primary-tint{% else %}border-border bg-surface{% endif %}">
+              <span class="truncate font-semibold text-foreground">{{ us.skill.name }}</span>
+              <span class="font-mono text-xs font-medium text-secondary-text">{{ us.proficiency }}/5</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="text-sm text-muted-foreground">Belum ada keahlian terdaftar.</p>
+          {% endif %}
+
+          <div class="border-t border-border pt-4">
+            <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Ketersediaan Mingguan</p>
+            <p class="mt-1 font-mono text-base font-semibold text-foreground">
+              Sisa {{ remaining_hours }} / {{ profile.weekly_available_hours }} jam/minggu
+            </p>
+            {% if profile.busy_notes %}
+            <p class="mt-1 text-xs text-muted-foreground">{{ profile.busy_notes }}</p>
+            {% endif %}
+          </div>
+        </aside>
+      </div>
+
+      <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-heading text-lg font-semibold text-foreground">Proyek &amp; Karya</h2>
+          <span class="font-mono text-xs font-medium text-secondary-text">{{ portfolio_projects|length }} karya</span>
+        </div>
+        {% if portfolio_projects %}
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {% for item in portfolio_projects %}
+          <article class="flex h-full flex-col justify-between gap-3 rounded-2xl border border-border bg-surface p-5">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-heading text-base font-semibold text-foreground">{{ item.title }}</h3>
+                {% if item.timeframe %}
+                <span class="font-mono text-xs text-muted-foreground">{{ item.timeframe }}</span>
+                {% endif %}
+              </div>
+              {% if item.role_title %}
+              <p class="text-xs font-medium text-secondary-text">{{ item.role_title }}</p>
+              {% endif %}
+              <p class="text-sm leading-relaxed text-muted-foreground">{{ item.description }}</p>
+            </div>
+            {% if item.project_url %}
+            <a
+              href="{{ item.project_url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex min-h-11 cursor-pointer items-center text-xs font-semibold text-secondary-text hover:underline"
+            >
+              Kunjungi Tautan Proyek
+            </a>
+            {% endif %}
+          </article>
           {% endfor %}
         </div>
+        {% else %}
+        <p class="text-sm text-muted-foreground">Belum ada proyek karya yang ditambahkan.</p>
         {% endif %}
       </section>
+      {% endif %}
 
-      <aside class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4 lg:col-span-5">
-        <h2 class="font-heading text-lg font-semibold text-card-foreground">Matriks Keahlian</h2>
-        {% if user_skills %}
-        <ul class="flex flex-wrap gap-2">
-          {% for us in user_skills %}
-          <li class="inline-flex min-w-0 max-w-full items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
-            <span class="truncate font-semibold text-foreground">{{ us.skill.name }}</span>
-            <span class="font-mono text-xs font-medium text-secondary-text">{{ us.proficiency }}/5</span>
+      <section class="rounded-2xl border border-border bg-surface p-6 shadow-subtle space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-heading text-lg font-semibold text-foreground">Proyek Terverifikasi CampuMatch</h2>
+          <span class="font-mono text-xs font-medium text-secondary-text">{{ verified_projects|length }} proyek selesai</span>
+        </div>
+        {% if verified_projects %}
+        <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {% for proj in verified_projects %}
+          <li class="rounded-xl border border-emerald-200 bg-card p-4 shadow-subtle">
+            <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+              {{ proj.category }}
+            </span>
+            <p class="mt-2 font-heading text-base font-semibold text-card-foreground">{{ proj.title }}</p>
+            <p class="mt-1 text-xs text-muted-foreground">Luaran: {{ proj.target_output }}</p>
           </li>
           {% endfor %}
         </ul>
         {% else %}
-        <p class="text-sm text-muted-foreground">Belum ada keahlian terdaftar.</p>
+        <p class="text-sm text-muted-foreground">Belum ada proyek selesai terverifikasi di platform.</p>
         {% endif %}
-
-        <div class="border-t border-border pt-4">
-          <p class="text-xs font-medium uppercase tracking-wider text-muted-foreground">Ketersediaan Mingguan</p>
-          <p class="mt-1 font-mono text-base font-semibold text-foreground">{{ profile.weekly_available_hours }} jam/minggu</p>
-          {% if profile.busy_notes %}
-          <p class="mt-1 text-xs text-muted-foreground">{{ profile.busy_notes }}</p>
-          {% endif %}
-        </div>
-      </aside>
-    </div>
+      </section>
     {% endif %}
   </div>
 </section>

@@ -1,11 +1,12 @@
-"""Forms for editing user profiles, weekly availability, and competence skills."""
+"""Forms for mandatory user profile fields, portfolio identity, and curated skills."""
 
 from django import forms
 from django.core.exceptions import ValidationError
 
 from apps.accounts.models import UserProfile
-from apps.talents.models import SkillCategory
 from apps.talents.validators import (
+    DICEBEAR_CC0_STYLES,
+    validate_avatar_style,
     validate_http_url,
     validate_public_slug,
     validate_social_links,
@@ -14,8 +15,57 @@ from apps.talents.validators import (
 SOCIAL_FIELDS = ('github', 'linkedin', 'behance', 'dribbble', 'website')
 
 
-class ProfileEditorForm(forms.ModelForm):
-    """Profile handle, bio, and external social links editor."""
+class MandatoryProfileForm(forms.ModelForm):
+    """Mandatory campus profile form (separated from portfolio showcase data)."""
+
+    avatar_style = forms.ChoiceField(
+        choices=DICEBEAR_CC0_STYLES,
+        initial='notionists',
+        label='Gaya Avatar (CC0 1.0)',
+    )
+
+    class Meta:
+        model = UserProfile
+        fields = [
+            'display_name',
+            'faculty',
+            'study_program',
+            'weekly_available_hours',
+            'busy_notes',
+            'avatar_style',
+            'avatar_seed',
+        ]
+        widgets = {
+            'weekly_available_hours': forms.NumberInput(attrs={'min': 0, 'max': 40}),
+        }
+
+    def clean_display_name(self):
+        value = ' '.join((self.cleaned_data.get('display_name') or '').strip().split())
+        if not value:
+            raise ValidationError('Nama tampilan wajib diisi.')
+        return value[:150]
+
+    def clean_faculty(self):
+        value = ' '.join((self.cleaned_data.get('faculty') or '').strip().split())
+        if not value:
+            raise ValidationError('Fakultas wajib diisi.')
+        return value[:150]
+
+    def clean_study_program(self):
+        value = ' '.join((self.cleaned_data.get('study_program') or '').strip().split())
+        if not value:
+            raise ValidationError('Program Studi wajib diisi.')
+        return value[:150]
+
+    def clean_avatar_style(self):
+        return validate_avatar_style(self.cleaned_data.get('avatar_style', 'notionists'))
+
+    def clean_avatar_seed(self):
+        return (self.cleaned_data.get('avatar_seed') or '').strip()[:80]
+
+
+class PortfolioIdentityForm(forms.ModelForm):
+    """Portfolio handle (@slug), headline, description, and external social links."""
 
     github = forms.CharField(required=False, max_length=300, label='GitHub')
     linkedin = forms.CharField(required=False, max_length=300, label='LinkedIn')
@@ -25,7 +75,7 @@ class ProfileEditorForm(forms.ModelForm):
 
     class Meta:
         model = UserProfile
-        fields = ['slug', 'display_name', 'headline', 'bio']
+        fields = ['slug', 'headline', 'bio']
         widgets = {
             'bio': forms.Textarea(attrs={'rows': 4}),
         }
@@ -78,17 +128,12 @@ class AvailabilityForm(forms.ModelForm):
 
 
 class UserSkillForm(forms.Form):
-    """Add or update a canonical skill on the user's competence matrix."""
+    """Add or update an admin-curated skill on the user's competence matrix."""
 
-    skill_name = forms.CharField(max_length=80, label='Keahlian')
-    category = forms.ChoiceField(
-        choices=SkillCategory.choices,
-        initial=SkillCategory.TECH,
-        required=False,
-        label='Kategori',
-    )
+    skill_name = forms.CharField(max_length=80, label='Keahlian (Katalog Resmi)')
     proficiency = forms.IntegerField(min_value=1, max_value=5, initial=3, label='Kemahiran (1-5)')
     proof_url = forms.CharField(required=False, max_length=300, label='Tautan Bukti')
+    is_top_skill = forms.BooleanField(required=False, initial=False, label='Tandai sebagai Top Skill')
 
     def clean_skill_name(self):
         value = ' '.join((self.cleaned_data.get('skill_name') or '').strip().split())
@@ -96,8 +141,8 @@ class UserSkillForm(forms.Form):
             raise ValidationError('Nama keahlian tidak boleh kosong.')
         return value
 
-    def clean_category(self):
-        return self.cleaned_data.get('category') or SkillCategory.TECH
-
     def clean_proof_url(self):
         return validate_http_url(self.cleaned_data.get('proof_url', ''))
+
+
+ProfileEditorForm = PortfolioIdentityForm
