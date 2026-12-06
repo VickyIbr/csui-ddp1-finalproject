@@ -9,10 +9,10 @@ class CampuMatchSecurityAndAuthMiddleware:
     """Enforce SSO login on private routes and hardening headers on public portfolios."""
 
     PRIVATE_PREFIXES = (
-        '/projects/',
         '/talents/',
         '/execution/',
         '/portfolio/edit/',
+        '/manage/',
     )
 
     def __init__(self, get_response):
