@@ -14,6 +14,7 @@ class ProjectState(models.TextChoices):
     DRAFT = 'DRAFT', 'Draf'
     OPEN_RECRUITMENT = 'OPEN_RECRUITMENT', 'Rekrutmen Terbuka'
     CLOSED_RECRUITMENT = 'CLOSED_RECRUITMENT', 'Rekrutmen Ditutup'
+    COMPLETED = 'COMPLETED', 'Proyek Selesai'
 
 
 class ProjectCategory(models.TextChoices):
@@ -58,7 +59,7 @@ class CategoryRecommendation(models.Model):
 
 
 class Project(models.Model):
-    """Cross-faculty collaboration project governed by a 3-state FSM."""
+    """Cross-faculty collaboration project governed by a 4-state FSM."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     initiator = models.ForeignKey(
@@ -83,7 +84,6 @@ class Project(models.Model):
     is_work_finished = models.BooleanField(default=False)
     work_finished_at = models.DateTimeField(null=True, blank=True)
     peer_review_opened_at = models.DateTimeField(null=True, blank=True)
-    peer_review_closes_at = models.DateTimeField(null=True, blank=True)
     is_taken_down = models.BooleanField(default=False, db_index=True)
     takedown_reason = models.CharField(max_length=255, blank=True, default='')
     taken_down_at = models.DateTimeField(null=True, blank=True)

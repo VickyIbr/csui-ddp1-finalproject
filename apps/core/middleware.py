@@ -10,7 +10,6 @@ class CampuMatchSecurityAndAuthMiddleware:
 
     PRIVATE_PREFIXES = (
         '/talents/',
-        '/execution/',
         '/portfolio/edit/',
         '/manage/',
         '/notifications/',
