@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.decorators import user_role_required
@@ -15,6 +16,7 @@ from apps.projects.models import (
     ProjectApplication,
     ProjectInvitation,
     ProjectRole,
+    ProjectState,
 )
 from apps.projects.recruitment import (
     apply_to_role,
@@ -39,7 +41,7 @@ def apply_to_role_view(request, role_id: uuid.UUID):
         return HttpResponseForbidden(str(exc))
     except ProjectDomainError as exc:
         messages.error(request, str(exc))
-    return redirect('projects:detail', pk=role.project_id)
+    return redirect(f"{reverse('projects:detail', kwargs={'pk': role.project_id})}?section=overview")
 
 
 @login_required
@@ -68,9 +70,10 @@ def decide_application_view(request, app_id: uuid.UUID):
         pk=app_id,
     )
     decision = request.POST.get('decision', '').strip().lower()
+    applicants_url = f"{reverse('projects:detail', kwargs={'pk': application.role.project_id})}?section=applicants"
     if decision not in {'accept', 'decline'}:
         messages.error(request, 'Keputusan lamaran tidak valid.')
-        return redirect('projects:detail', pk=application.role.project_id)
+        return redirect(applicants_url)
 
     try:
         decide_application(application, request.user, accept=(decision == 'accept'))
@@ -79,17 +82,19 @@ def decide_application_view(request, app_id: uuid.UUID):
         return HttpResponseForbidden(str(exc))
     except ProjectDomainError as exc:
         messages.error(request, str(exc))
-    return redirect('projects:detail', pk=application.role.project_id)
+    return redirect(applicants_url)
 
 
 @login_required
 @user_role_required
 @require_GET
 def role_matches_view(request, role_id: uuid.UUID):
-    """Return ranked candidate matches for a ProjectRole as initiator."""
+    """Return ranked candidate matches for a ProjectRole as initiator while recruitment is open."""
     role = get_object_or_404(ProjectRole.objects.select_related('project'), pk=role_id)
     if role.project.initiator_id != request.user.id:
         return HttpResponseForbidden('Hanya inisiator yang dapat melihat rekomendasi kandidat.')
+    if role.project.state != ProjectState.OPEN_RECRUITMENT:
+        return HttpResponseForbidden('Rekomendasi kandidat hanya tersedia saat rekrutmen terbuka.')
 
     matches = rank_candidates_for_role(role)
     return render(
@@ -123,7 +128,7 @@ def invite_to_role_view(request, role_id: uuid.UUID):
         return HttpResponseForbidden(str(exc))
     except ProjectDomainError as exc:
         messages.error(request, str(exc))
-    return redirect('projects:detail', pk=role.project_id)
+    return redirect(f"{reverse('projects:detail', kwargs={'pk': role.project_id})}?section=overview")
 
 
 @login_required

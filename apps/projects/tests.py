@@ -20,10 +20,14 @@ from apps.projects.models import (
     ProjectState,
     ProjectStateAudit,
 )
+from apps.core.models import Notification, NotificationType
+from apps.execution.models import PeerReview
+from apps.portfolio.models import PortfolioProject
 from apps.projects.services import (
     ProjectDomainError,
     ProjectPermissionError,
     close_recruitment,
+    complete_project,
     delete_project,
     get_user_verified_projects,
     publish_project,
@@ -122,7 +126,7 @@ class ProjectFSMServicesTests(TestCase):
         self.member.profile.refresh_from_db()
         self.assertEqual(self.member.profile.weekly_available_hours, 15)
 
-    def test_reopen_recruitment_requires_unfinished_and_open_slot(self):
+    def test_reopen_recruitment_succeeds_even_with_full_slots_and_blocks_completed(self):
         role = ProjectRole.objects.create(project=self.project, title='Designer', slots=1, min_hours_per_week=5)
         publish_project(self.project, self.initiator)
         ProjectMembership.objects.create(
@@ -132,27 +136,52 @@ class ProjectFSMServicesTests(TestCase):
         )
         close_recruitment(self.project, self.initiator)
 
-        # No open slots (1/1 filled)
-        with self.assertRaises(ProjectDomainError):
-            reopen_recruitment(self.project, self.initiator)
-
-        # Member leaves -> opens 1 slot
-        remove_or_leave_member(self.project, self.member, self.member)
+        # Even when all slots are filled (1/1), initiator can reopen to add new roles
         reopen_recruitment(self.project, self.initiator)
         self.project.refresh_from_db()
         self.assertEqual(self.project.state, ProjectState.OPEN_RECRUITMENT)
 
-        # If work finished, cannot reopen
-        membership2 = ProjectMembership.objects.create(project=self.project, role=role, user=self.outsider)
-        close_recruitment(self.project, self.initiator)
-        membership2.is_active = False
-        membership2.save()
-        self.project.is_work_finished = True
-        self.project.work_finished_at = timezone.now()
-        self.project.save()
+        # Complete directly from OPEN_RECRUITMENT -> terminal state, cannot reopen
+        complete_project(self.project, self.initiator)
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.state, ProjectState.COMPLETED)
+        self.assertTrue(self.project.is_work_finished)
 
         with self.assertRaises(ProjectDomainError):
             reopen_recruitment(self.project, self.initiator)
+
+    def test_complete_project_from_open_and_closed_declines_pending_and_syncs_portfolio(self):
+        role = ProjectRole.objects.create(project=self.project, title='Researcher', slots=2, min_hours_per_week=6)
+        publish_project(self.project, self.initiator)
+        ProjectMembership.objects.create(project=self.project, role=role, user=self.member)
+        pending_app = ProjectApplication.objects.create(role=role, applicant=self.outsider, pitch='Siap riset')
+        pending_inv = ProjectInvitation.objects.create(
+            role=role,
+            invitee=self.outsider,
+            invited_by=self.initiator,
+            message='Gabung',
+        )
+
+        complete_project(self.project, self.initiator)
+        self.project.refresh_from_db()
+        pending_app.refresh_from_db()
+        pending_inv.refresh_from_db()
+
+        self.assertEqual(self.project.state, ProjectState.COMPLETED)
+        self.assertIsNotNone(self.project.peer_review_opened_at)
+        self.assertEqual(pending_app.status, ApplicationStatus.DECLINED)
+        self.assertEqual(pending_inv.status, InvitationStatus.DECLINED)
+        self.assertTrue(PortfolioProject.objects.filter(user=self.initiator, source_project=self.project).exists())
+        self.assertTrue(PortfolioProject.objects.filter(user=self.member, source_project=self.project).exists())
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.member,
+                notification_type=NotificationType.PEER_REVIEW_OPEN,
+                target_url=f"{reverse('projects:detail', kwargs={'pk': self.project.id})}?section=reviews",
+            ).exists()
+        )
+        with self.assertRaises(ProjectDomainError):
+            complete_project(self.project, self.initiator)
 
     def test_reopen_recruitment_blocked_when_taken_down(self):
         role = ProjectRole.objects.create(project=self.project, title='QA', slots=1, min_hours_per_week=4)
@@ -183,20 +212,17 @@ class ProjectFSMServicesTests(TestCase):
         with self.assertRaises(ProjectDomainError):
             delete_project(self.project, self.initiator)
 
-        # Removing member and reopening leaves 0 active members -> deletable
-        remove_or_leave_member(self.project, self.member, self.initiator)
+        # Reopening (even with full slots), removing member leaves 0 active members -> deletable
         reopen_recruitment(self.project, self.initiator)
+        remove_or_leave_member(self.project, self.member, self.initiator)
         project_id = self.project.id
         delete_project(self.project, self.initiator)
         self.assertFalse(Project.objects.filter(id=project_id).exists())
 
-    def test_member_departure_preserves_static_hours_and_verified_projects(self):
+    def test_member_departure_locked_when_closed_and_verified_projects(self):
         role = ProjectRole.objects.create(project=self.project, title='Researcher', slots=2, min_hours_per_week=7)
         publish_project(self.project, self.initiator)
         ProjectMembership.objects.create(project=self.project, role=role, user=self.member)
-        close_recruitment(self.project, self.initiator)
-        self.member.profile.refresh_from_db()
-        self.assertEqual(self.member.profile.weekly_available_hours, 15)
 
         # Outsider cannot remove member
         with self.assertRaises(ProjectPermissionError):
@@ -204,14 +230,15 @@ class ProjectFSMServicesTests(TestCase):
 
         membership = remove_or_leave_member(self.project, self.member, self.member)
         self.assertFalse(membership.is_active)
-        self.member.profile.refresh_from_db()
-        self.assertEqual(self.member.profile.weekly_available_hours, 15)
+
+        # Leaving/removing blocked once recruitment is closed
+        ProjectMembership.objects.create(project=self.project, role=role, user=self.outsider, is_active=True)
+        close_recruitment(self.project, self.initiator)
+        with self.assertRaises(ProjectDomainError):
+            remove_or_leave_member(self.project, self.outsider, self.outsider)
 
         # Completed projects show up for active members and initiator
-        ProjectMembership.objects.create(project=self.project, role=role, user=self.outsider, is_active=True)
-        self.project.is_work_finished = True
-        self.project.work_finished_at = timezone.now()
-        self.project.save()
+        complete_project(self.project, self.initiator)
         self.assertEqual(list(get_user_verified_projects(self.initiator)), [self.project])
         self.assertEqual(list(get_user_verified_projects(self.outsider)), [self.project])
         self.assertEqual(list(get_user_verified_projects(self.member)), [])
@@ -304,7 +331,7 @@ class ProjectViewsTests(TestCase):
         project = Project.objects.get(title='Platform Smart Kampus')
         self.assertEqual(project.category, 'Inovasi IoT Kampus')
         self.assertTrue(CategoryRecommendation.objects.filter(is_active=True).exists())
-        self.assertRedirects(create_res, reverse('projects:detail', args=[project.id]))
+        self.assertRedirects(create_res, f"{reverse('projects:detail', args=[project.id])}?section=settings")
 
         # Non-initiator cannot inspect DRAFT or mutate it
         self.client.force_login(self.other)
@@ -356,7 +383,7 @@ class ProjectViewsTests(TestCase):
             reverse('projects:transition', args=[project.id]),
             {'action': 'publish'},
         )
-        self.assertRedirects(pub_res, reverse('projects:detail', args=[project.id]))
+        self.assertRedirects(pub_res, f"{reverse('projects:detail', args=[project.id])}?section=settings")
         project.refresh_from_db()
         self.assertEqual(project.state, ProjectState.OPEN_RECRUITMENT)
 
@@ -484,13 +511,132 @@ class ProjectViewsTests(TestCase):
         member_detail = self.client.get(reverse('projects:detail', args=[proj.id]))
         self.assertNotContains(member_detail, 'other.v@ui.ac.id')
 
-        # Leader sees accepted member's contact_email AND sees "Rekrutmen yang Dibuat Sendiri" on /recruitments/
+        # Leader sees accepted member's contact_email on ?section=members AND sees "Rekrutmen yang Dibuat Sendiri" on /recruitments/
         self.client.force_login(self.initiator)
-        leader_detail = self.client.get(reverse('projects:detail', args=[proj.id]))
+        leader_detail = self.client.get(f"{reverse('projects:detail', args=[proj.id])}?section=members")
         self.assertContains(leader_detail, 'other.v@ui.ac.id')
 
         list_res = self.client.get(reverse('projects:list'))
         self.assertContains(list_res, 'Rekrutmen yang Dibuat Sendiri')
         self.assertContains(list_res, 'Proyek Tim V3')
+
+    def test_closed_and_completed_lock_mutations_and_section_auth(self):
+        proj = Project.objects.create(
+            initiator=self.initiator,
+            title='Proyek Lock V31',
+            category=ProjectCategory.STARTUP_PRODUCT,
+            problem_statement='Uji penguncian state.',
+            target_output='Produk',
+        )
+        role = ProjectRole.objects.create(project=proj, title='Backend', slots=1, min_hours_per_week=5)
+        publish_project(proj, self.initiator)
+        ProjectMembership.objects.create(project=proj, role=role, user=self.other, is_active=True)
+
+        # Section authorization checks
+        outsider = get_user_model().objects.create_user(username='outsider_lock.ui')
+        UserProfile.objects.create(
+            user=outsider,
+            display_name='Outsider Lock',
+            slug='outsider.lock',
+            contact_email='outsider.lock@ui.ac.id',
+            faculty='Fakultas Teknik',
+            study_program='Teknik Sipil',
+        )
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(f"{reverse('projects:detail', args=[proj.id])}?section=applicants").status_code, 403)
+        self.assertEqual(self.client.get(f"{reverse('projects:detail', args=[proj.id])}?section=settings").status_code, 403)
+        self.assertEqual(self.client.get(f"{reverse('projects:detail', args=[proj.id])}?section=reviews").status_code, 200)
+
+        self.client.force_login(outsider)
+        self.assertEqual(self.client.get(f"{reverse('projects:detail', args=[proj.id])}?section=reviews").status_code, 403)
+
+        # Close recruitment -> mutations locked at backend
+        self.client.force_login(self.initiator)
+        self.client.post(reverse('projects:transition', args=[proj.id]), {'action': 'close'})
+        proj.refresh_from_db()
+        self.assertEqual(proj.state, ProjectState.CLOSED_RECRUITMENT)
+
+        self.assertEqual(self.client.get(reverse('projects:edit', args=[proj.id])).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse('projects:role_add', args=[proj.id]),
+                {'title': 'Extra', 'slots': 1, 'min_hours_per_week': 5},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse('projects:role_delete', args=[proj.id, role.id])).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get(reverse('projects:role_matches', args=[role.id])).status_code, 403)
+
+        # Reopen with full slots (1/1 filled), then complete project -> peer review direct publish
+        reopen_res = self.client.post(reverse('projects:transition', args=[proj.id]), {'action': 'reopen'})
+        self.assertRedirects(reopen_res, f"{reverse('projects:detail', args=[proj.id])}?section=settings")
+        proj.refresh_from_db()
+        self.assertEqual(proj.state, ProjectState.OPEN_RECRUITMENT)
+
+        complete_res = self.client.post(reverse('projects:transition', args=[proj.id]), {'action': 'complete'})
+        self.assertRedirects(complete_res, f"{reverse('projects:detail', args=[proj.id])}?section=reviews")
+        proj.refresh_from_db()
+        self.assertEqual(proj.state, ProjectState.COMPLETED)
+
+        # Completed remains locked for role_add / edit / reopen
+        self.assertEqual(
+            self.client.post(
+                reverse('projects:role_add', args=[proj.id]),
+                {'title': 'Locked', 'slots': 1, 'min_hours_per_week': 5},
+            ).status_code,
+            403,
+        )
+        # Submit direct-publish peer review via project route
+        rev_res = self.client.post(
+            reverse('projects:peer_review_submit', args=[proj.id]),
+            {
+                'reviewee_id': self.other.id,
+                'comment': 'Rekan tim yang sangat andal dalam pengembangan backend.',
+            },
+        )
+        self.assertRedirects(rev_res, f"{reverse('projects:detail', args=[proj.id])}?section=reviews")
+        self.assertTrue(
+            PeerReview.objects.filter(project=proj, reviewer=self.initiator, reviewee=self.other, is_revealed=True).exists()
+        )
+
+    def test_project_list_prioritizes_open_recruitment_and_filters_completed(self):
+        closed_new = Project.objects.create(
+            initiator=self.initiator,
+            title='Proyek Ditutup Baru',
+            category='Riset',
+            problem_statement='Ditutup.',
+            target_output='Paper',
+            state=ProjectState.CLOSED_RECRUITMENT,
+        )
+        completed_new = Project.objects.create(
+            initiator=self.initiator,
+            title='Proyek Selesai Baru',
+            category='Kompetisi',
+            problem_statement='Selesai.',
+            target_output='Juara',
+            state=ProjectState.COMPLETED,
+            is_work_finished=True,
+        )
+        open_old = Project.objects.create(
+            initiator=self.initiator,
+            title='Proyek Terbuka Prioritas',
+            category='Startup',
+            problem_statement='Terbuka.',
+            target_output='MVP',
+            state=ProjectState.OPEN_RECRUITMENT,
+        )
+
+        res = self.client.get(reverse('projects:list'))
+        listed_ids = [p.id for p in res.context['projects']]
+        self.assertEqual(listed_ids[0], open_old.id)
+        self.assertIn(closed_new.id, listed_ids)
+        self.assertIn(completed_new.id, listed_ids)
+
+        completed_res = self.client.get(reverse('projects:list'), {'state': ProjectState.COMPLETED})
+        self.assertContains(completed_res, 'Proyek Selesai Baru')
+        self.assertNotContains(completed_res, 'Proyek Terbuka Prioritas')
 
 

@@ -158,15 +158,18 @@ class RecruitmentServicesTests(TestCase):
         self.student2.profile.refresh_from_db()
         self.assertEqual(self.student2.profile.weekly_available_hours, 20)
 
+        remove_or_leave_member(self.project, self.student2, self.student2)
+        membership2.refresh_from_db()
+        self.assertFalse(membership2.is_active)
+
         close_recruitment(self.project, self.initiator)
         self.student1.profile.refresh_from_db()
         self.student2.profile.refresh_from_db()
         self.assertEqual(self.student1.profile.weekly_available_hours, 20)
         self.assertEqual(self.student2.profile.weekly_available_hours, 20)
 
-        remove_or_leave_member(self.project, self.student2, self.student2)
-        membership2.refresh_from_db()
-        self.assertFalse(membership2.is_active)
+        with self.assertRaises(ProjectDomainError):
+            remove_or_leave_member(self.project, self.student1, self.student1)
 
 
 class RecruitmentViewsTests(TestCase):
@@ -230,7 +233,7 @@ class RecruitmentViewsTests(TestCase):
         # Student1 applies, student2 also applies for overflow check
         self.client.force_login(self.student1)
         res_apply = self.client.post(reverse('projects:apply', args=[self.role.id]), {'pitch': 'Siap'})
-        self.assertRedirects(res_apply, reverse('projects:detail', args=[self.project.id]))
+        self.assertRedirects(res_apply, f"{reverse('projects:detail', args=[self.project.id])}?section=overview")
         app1 = ProjectApplication.objects.get(role=self.role, applicant=self.student1)
 
         self.client.force_login(self.student2)
@@ -244,9 +247,9 @@ class RecruitmentViewsTests(TestCase):
             403,
         )
 
-        # Initiator views candidate matches (excludes dosen), sees applicant portfolio link, accepts student1
+        # Initiator views candidate matches (excludes dosen), sees applicant portfolio link in applicants section, accepts student1
         self.client.force_login(self.initiator)
-        detail_res = self.client.get(reverse('projects:detail', args=[self.project.id]))
+        detail_res = self.client.get(f"{reverse('projects:detail', args=[self.project.id])}?section=applicants")
         self.assertContains(detail_res, '/@stud.r1/')
         self.assertTrue(
             Notification.objects.filter(
@@ -263,7 +266,7 @@ class RecruitmentViewsTests(TestCase):
             reverse('projects:decide_application', args=[app1.id]),
             {'decision': 'accept'},
         )
-        self.assertRedirects(accept_res, reverse('projects:detail', args=[self.project.id]))
+        self.assertRedirects(accept_res, f"{reverse('projects:detail', args=[self.project.id])}?section=applicants")
         app1.refresh_from_db()
         self.assertEqual(app1.status, ApplicationStatus.ACCEPTED)
         self.assertTrue(
@@ -289,7 +292,7 @@ class RecruitmentViewsTests(TestCase):
             reverse('projects:invite', args=[role2.id]),
             {'invitee_id': self.student2.id, 'message': 'Mari bergabung'},
         )
-        self.assertRedirects(inv_res, reverse('projects:detail', args=[self.project.id]))
+        self.assertRedirects(inv_res, f"{reverse('projects:detail', args=[self.project.id])}?section=overview")
         inv = ProjectInvitation.objects.get(role=role2, invitee=self.student2)
 
         self.client.force_login(self.student2)
