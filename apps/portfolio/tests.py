@@ -1,17 +1,15 @@
 import io
 import os
 import tempfile
-from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 from PIL import Image
 
 from apps.accounts.models import AccountRole, UserProfile
-from apps.execution.services import open_peer_review_window, submit_peer_review, try_reveal_peer_reviews
+from apps.execution.services import submit_peer_review
 from apps.portfolio.models import (
     MAX_PORTFOLIO_PROJECT_IMAGES,
     PortfolioMode,
@@ -19,9 +17,8 @@ from apps.portfolio.models import (
     PortfolioProject,
     PortfolioProjectImage,
 )
-from apps.portfolio.services import sync_finished_project_to_portfolios
 from apps.projects.models import Project, ProjectMembership, ProjectRole
-from apps.projects.services import close_recruitment, publish_project
+from apps.projects.services import close_recruitment, complete_project, publish_project
 from apps.talents.models import Skill, SkillCategory, UserSkill
 
 
@@ -312,9 +309,9 @@ class PortfolioViewsAndSecurityTests(TestCase):
         publish_project(proj, leader)
         ProjectMembership.objects.create(project=proj, role=role, user=self.user)
         close_recruitment(proj, leader)
+        complete_project(proj, leader)
         proj.refresh_from_db()
 
-        open_peer_review_window(proj, leader)
         submit_peer_review(
             proj,
             leader,
@@ -322,31 +319,39 @@ class PortfolioViewsAndSecurityTests(TestCase):
             'Komponen UI dibuat sangat rapi, responsif, dan tepat waktu.',
         )
 
-        proj.is_work_finished = True
-        proj.work_finished_at = timezone.now()
-        proj.save(update_fields=['is_work_finished', 'work_finished_at', 'updated_at'])
-        sync_finished_project_to_portfolios(proj)
-
         synced_item = PortfolioProject.objects.get(user=self.user, source_project=proj)
         self.assertTrue(synced_item.is_synced)
 
-        # Unrevealed peer review must stay hidden publicly
-        pub_hidden = self.client.get(reverse('public_profile', args=['tirta']))
-        self.assertContains(pub_hidden, 'Proyek Sinkron Kampus')
-        self.assertContains(pub_hidden, 'Terverifikasi CampuMatch')
-        self.assertNotContains(pub_hidden, 'Komponen UI dibuat sangat rapi')
-
-        # Reveal peer review via expired deadline -> public profile displays review + attribution
-        proj.peer_review_closes_at = timezone.now() - timedelta(minutes=1)
-        proj.save(update_fields=['peer_review_closes_at'])
-        try_reveal_peer_reviews(proj)
-
+        # Direct Publish peer review appears immediately on public profile
         pub_revealed = self.client.get(reverse('public_profile', args=['tirta']))
+        self.assertContains(pub_revealed, 'Proyek Sinkron Kampus')
+        self.assertContains(pub_revealed, 'Terverifikasi CampuMatch')
         self.assertContains(pub_revealed, 'Komponen UI dibuat sangat rapi, responsif, dan tepat waktu.')
         self.assertContains(pub_revealed, 'Leader Reviewer')
 
-        # Owner cannot delete synced project (403), but can hide it from public profile
+        # Owner cannot edit or delete synced project (403), and Edit button is hidden
         self.client.force_login(self.user)
+        manual_item = PortfolioProject.objects.create(
+            user=self.user,
+            title='Proyek Manual Uji',
+            description='Karya manual.',
+        )
+        editor_res = self.client.get(reverse('portfolio:editor'))
+        self.assertNotContains(editor_res, f'?edit_project={synced_item.id}')
+        self.assertContains(editor_res, f'?edit_project={manual_item.id}#portfolio-project-form')
+
+        edit_banner_res = self.client.get(f"{reverse('portfolio:editor')}?edit_project={manual_item.id}")
+        self.assertContains(edit_banner_res, 'Sedang mengedit:')
+
+        ignored_synced_edit = self.client.get(f"{reverse('portfolio:editor')}?edit_project={synced_item.id}")
+        self.assertNotContains(ignored_synced_edit, 'Sedang mengedit:')
+
+        edit_synced_post = self.client.post(
+            reverse('portfolio:project_edit', args=[synced_item.id]),
+            {'title': 'Judul Diubah', 'description': 'Deskripsi diubah.'},
+        )
+        self.assertEqual(edit_synced_post.status_code, 403)
+
         del_synced_res = self.client.post(reverse('portfolio:project_delete', args=[synced_item.id]))
         self.assertEqual(del_synced_res.status_code, 403)
         self.assertTrue(PortfolioProject.objects.filter(pk=synced_item.id).exists())

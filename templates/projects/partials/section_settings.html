@@ -1,0 +1,333 @@
+<div class="space-y-6">
+  <section class="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-subtle">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="space-y-1">
+        <h2 class="font-heading text-xl font-semibold text-card-foreground">Status &amp; Siklus Rekrutmen</h2>
+        <p class="text-sm text-muted-foreground">
+          {% if project.state == 'DRAFT' %}
+          Proyek masih berstatus Draf dan belum tampil di direktori publik. Tambahkan minimal 1 peran sebelum mempublikasikan.
+          {% elif project.state == 'OPEN_RECRUITMENT' %}
+          Rekrutmen sedang dibuka. Pelamar dapat mendaftar, peran masih dapat ditambah atau dihapus, dan kamu dapat mengundang kandidat.
+          {% elif project.state == 'CLOSED_RECRUITMENT' %}
+          Rekrutmen sedang ditutup dan seluruh pengaturan peran terkunci. Buka kembali rekrutmen jika ingin menambah peran atau menerima anggota baru.
+          {% else %}
+          Proyek telah ditandai selesai secara permanen. Entri karya telah disinkronkan ke portofolio tim dan Peer Review kini aktif tanpa batas waktu.
+          {% endif %}
+        </p>
+      </div>
+      {% if can_mutate_recruitment %}
+      <a
+        href="{% url 'projects:edit' project.id %}"
+        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Edit Informasi Proyek
+      </a>
+      {% endif %}
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+      {% if project.state == 'DRAFT' %}
+      <form method="post" action="{% url 'projects:transition' project.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="publish">
+        <button
+          type="submit"
+          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Publikasikan Rekrutmen
+        </button>
+      </form>
+      {% elif project.state == 'OPEN_RECRUITMENT' %}
+      <form
+        method="post"
+        action="{% url 'projects:transition' project.id %}"
+        @submit.prevent="askConfirm($el, 'Tutup Rekrutmen?', 'Seluruh lamaran dan undangan yang masih menunggu akan otomatis ditolak, serta fitur tambah atau hapus peran akan dikunci.', 'Tutup Rekrutmen', 'primary')"
+      >
+        {% csrf_token %}
+        <input type="hidden" name="action" value="close">
+        <button
+          type="submit"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-secondary px-5 py-2 text-sm font-semibold text-on-secondary transition-colors hover:bg-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Tutup Rekrutmen
+        </button>
+      </form>
+      <form
+        method="post"
+        action="{% url 'projects:transition' project.id %}"
+        @submit.prevent="askConfirm($el, 'Tandai Proyek Selesai?', 'Aksi ini bersifat permanen. Proyek akan masuk ke portofolio seluruh anggota tim, lamaran menunggu ditolak, dan Peer Review langsung terbuka.', 'Tandai Proyek Selesai', 'primary')"
+      >
+        {% csrf_token %}
+        <input type="hidden" name="action" value="complete">
+        <button
+          type="submit"
+          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Tandai Proyek Selesai
+        </button>
+      </form>
+      {% elif project.state == 'CLOSED_RECRUITMENT' %}
+      <form method="post" action="{% url 'projects:transition' project.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reopen">
+        <button
+          type="submit"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Buka Rekrutmen Kembali
+        </button>
+      </form>
+      <form
+        method="post"
+        action="{% url 'projects:transition' project.id %}"
+        @submit.prevent="askConfirm($el, 'Tandai Proyek Selesai?', 'Aksi ini bersifat permanen. Proyek akan masuk ke portofolio seluruh anggota tim dan Peer Review langsung terbuka tanpa batas waktu.', 'Tandai Proyek Selesai', 'primary')"
+      >
+        {% csrf_token %}
+        <input type="hidden" name="action" value="complete">
+        <button
+          type="submit"
+          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Tandai Proyek Selesai
+        </button>
+      </form>
+      {% else %}
+      <span class="inline-flex min-h-11 items-center rounded-xl border border-sky-200 bg-sky-50 px-4 text-xs font-semibold text-sky-800">
+        Status Final: Proyek Selesai
+      </span>
+      <a
+        href="{% url 'projects:detail' project.id %}?section=reviews"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-secondary-text hover:bg-secondary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Buka Bagian Peer Review
+      </a>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if project.state == 'CLOSED_RECRUITMENT' %}
+  <div role="status" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-secondary/25 bg-secondary-tint p-5 text-sm text-secondary-text">
+    <div class="space-y-0.5">
+      <p class="font-semibold text-foreground">Pengaturan Peran &amp; Informasi Terkunci</p>
+      <p class="text-xs text-muted-foreground">
+        Saat rekrutmen ditutup, penambahan atau penghapusan peran serta perubahan informasi proyek dinonaktifkan sepenuhnya.
+      </p>
+    </div>
+    <form method="post" action="{% url 'projects:transition' project.id %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="reopen">
+      <button
+        type="submit"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-secondary px-4 text-xs font-semibold text-on-secondary hover:bg-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Buka Rekrutmen Kembali
+      </button>
+    </form>
+  </div>
+  {% elif project.state == 'COMPLETED' %}
+  <div role="status" class="rounded-2xl border border-border bg-surface p-5 text-sm text-muted-foreground">
+    <p class="font-semibold text-foreground">Proyek Sudah Selesai &amp; Terkunci Permanen</p>
+    <p class="mt-0.5 text-xs">Daftar peran, anggota, dan detail proyek tidak dapat diubah lagi agar riwayat portofolio tim tetap konsisten.</p>
+  </div>
+  {% endif %}
+
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="font-heading text-xl font-semibold text-foreground">Daftar Peran</h2>
+      <span class="font-mono text-xs font-medium text-muted-foreground">{{ roles|length }} peran</span>
+    </div>
+    {% include "projects/partials/role_list.html" %}
+  </div>
+
+  {% if can_mutate_recruitment %}
+  <section
+    class="rounded-2xl border border-border bg-surface p-6 shadow-subtle"
+    x-data="{
+      skills: ('{{ role_form.skills_input.value|default:''|escapejs }}').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3),
+      skillQuery: '',
+      openSkillRecs: false,
+      recs: [{% for sk in curated_skills %}'{{ sk.name|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
+      filteredRecs() {
+        const q = this.skillQuery.trim().toLowerCase();
+        const available = this.recs.filter((r) => !this.skills.some((s) => s.toLowerCase() === r.toLowerCase()));
+        if (!q) return available.slice(0, 10);
+        return available.filter((r) => r.toLowerCase().includes(q)).slice(0, 10);
+      },
+      addSkill(name) {
+        const cleaned = (name || this.skillQuery || '').trim().replace(/,/g, '');
+        if (!cleaned) return;
+        if (this.skills.length >= 3) return;
+        if (!this.skills.some((s) => s.toLowerCase() === cleaned.toLowerCase())) {
+          this.skills.push(cleaned);
+        }
+        this.skillQuery = '';
+        this.openSkillRecs = false;
+      },
+      removeSkill(idx) {
+        this.skills.splice(idx, 1);
+      }
+    }"
+  >
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-heading text-lg font-semibold text-foreground">Tambah Peran Baru</h3>
+      <span class="rounded-full border border-border bg-card px-3 py-1 font-mono text-xs font-semibold text-secondary-text">
+        <span x-text="skills.length"></span>/3 Key Skills
+      </span>
+    </div>
+
+    <form
+      method="post"
+      action="{% url 'projects:role_add' project.id %}"
+      hx-post="{% url 'projects:role_add' project.id %}"
+      hx-target="#role-list"
+      hx-swap="outerHTML"
+      hx-indicator="#role-add-loading"
+      class="space-y-4"
+    >
+      {% csrf_token %}
+      <input type="hidden" name="{{ role_form.skills_input.html_name }}" :value="skills.join(', ')">
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="space-y-1.5 sm:col-span-2">
+          <label for="{{ role_form.title.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+            Nama Peran
+          </label>
+          <input
+            id="{{ role_form.title.id_for_label }}"
+            name="{{ role_form.title.html_name }}"
+            type="text"
+            required
+            placeholder="Mis. Backend Engineer / Desainer UI"
+            class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+          >
+        </div>
+        <div class="space-y-1.5">
+          <label for="{{ role_form.slots.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+            Jumlah Slot
+          </label>
+          <input
+            id="{{ role_form.slots.id_for_label }}"
+            name="{{ role_form.slots.html_name }}"
+            type="number"
+            min="1"
+            value="{{ role_form.slots.value|default:1 }}"
+            class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+          >
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="space-y-1.5">
+          <label for="{{ role_form.min_hours_per_week.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+            Estimasi Komitmen (jam/minggu)
+          </label>
+          <input
+            id="{{ role_form.min_hours_per_week.id_for_label }}"
+            name="{{ role_form.min_hours_per_week.html_name }}"
+            type="number"
+            min="0"
+            max="40"
+            value="{{ role_form.min_hours_per_week.value|default_if_none:5 }}"
+            class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+          >
+          <p class="text-xs text-muted-foreground">Hanya informasi referensi bagi calon pelamar.</p>
+        </div>
+
+        <div class="relative space-y-1.5" @click.outside="openSkillRecs = false">
+          <label for="role-skill-picker" class="block cursor-pointer text-sm font-medium text-foreground">
+            Key Skills Dibutuhkan (maks. 3)
+          </label>
+          <div class="flex gap-2">
+            <input
+              id="role-skill-picker"
+              type="text"
+              x-model="skillQuery"
+              @focus="openSkillRecs = true"
+              @input="openSkillRecs = true"
+              @keydown.enter.prevent="addSkill()"
+              @keydown.escape="openSkillRecs = false"
+              :disabled="skills.length >= 3"
+              autocomplete="off"
+              placeholder="Pilih atau ketik skill lalu Enter"
+              class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring disabled:cursor-not-allowed disabled:bg-muted"
+            >
+            <button
+              type="button"
+              @click="addSkill()"
+              :disabled="skills.length >= 3 || !skillQuery.trim()"
+              class="inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Tambah
+            </button>
+          </div>
+          <div
+            x-show="openSkillRecs && skills.length < 3 && filteredRecs().length > 0"
+            x-cloak
+            class="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-medium"
+          >
+            <template x-for="rec in filteredRecs()" :key="rec">
+              <button
+                type="button"
+                @click="addSkill(rec)"
+                class="flex min-h-11 w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-surface"
+                x-text="rec"
+              ></button>
+            </template>
+          </div>
+          <div x-show="skills.length > 0" class="flex flex-wrap gap-1.5 pt-1">
+            <template x-for="(sk, idx) in skills" :key="sk">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-secondary/30 bg-secondary-tint px-3 py-1 text-xs font-semibold text-secondary-text">
+                <span x-text="sk"></span>
+                <button
+                  type="button"
+                  @click="removeSkill(idx)"
+                  :aria-label="'Hapus skill ' + sk"
+                  class="cursor-pointer rounded-full p-0.5 text-secondary-text hover:bg-white/70"
+                >
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                  </svg>
+                </button>
+              </span>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 pt-1">
+        <button
+          type="submit"
+          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Tambah Peran
+        </button>
+        <span id="role-add-loading" class="htmx-indicator text-xs text-muted-foreground">Menyimpan peran...</span>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if can_delete_project %}
+  <section class="flex flex-col gap-4 rounded-2xl border border-tertiary/30 bg-tertiary-tint/50 p-6 sm:flex-row sm:items-center sm:justify-between">
+    <div class="space-y-1">
+      <h3 class="font-heading text-base font-semibold text-tertiary-press">Zona Berbahaya</h3>
+      <p class="text-xs text-muted-foreground">
+        Proyek hanya dapat dihapus permanen selama masih berstatus Draf atau Rekrutmen Terbuka tanpa anggota aktif.
+      </p>
+    </div>
+    <form
+      method="post"
+      action="{% url 'projects:delete' project.id %}"
+      @submit.prevent="askConfirm($el, 'Hapus Proyek Permanen?', 'Proyek beserta seluruh peran dan daftar lamaran terkait akan dihapus permanen dan tidak dapat dipulihkan.', 'Hapus Proyek', 'danger')"
+    >
+      {% csrf_token %}
+      <button
+        type="submit"
+        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-tertiary/40 bg-card px-4 py-2 text-sm font-semibold text-tertiary-press transition-colors hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Hapus Proyek
+      </button>
+    </form>
+  </section>
+  {% endif %}
+</div>

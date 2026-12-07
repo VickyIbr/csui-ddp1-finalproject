@@ -1,0 +1,33 @@
+<div
+  x-show="confirmModal.open"
+  x-cloak
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="cm-confirm-modal-title"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-foreground/60 p-4 backdrop-blur-xs"
+  @keydown.escape.window="if (confirmModal.open) closeModal()"
+  @click.self="closeModal()"
+>
+  <div class="w-full max-w-md space-y-5 rounded-2xl border border-border bg-card p-6 shadow-large">
+    <div class="space-y-2">
+      <h2 id="cm-confirm-modal-title" class="font-heading text-lg font-bold text-foreground" x-text="confirmModal.title"></h2>
+      <p class="text-sm leading-relaxed text-muted-foreground" x-text="confirmModal.body"></p>
+    </div>
+    <div class="flex flex-wrap items-center justify-end gap-2.5">
+      <button
+        type="button"
+        @click="closeModal()"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Batal
+      </button>
+      <button
+        type="button"
+        @click="proceed()"
+        :class="confirmModal.tone === 'danger' ? 'bg-tertiary text-on-tertiary hover:bg-tertiary-press' : 'bg-primary text-on-primary hover:bg-primary-press'"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-5 text-sm font-semibold shadow-subtle transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        x-text="confirmModal.confirmLabel"
+      ></button>
+    </div>
+  </div>
+</div>

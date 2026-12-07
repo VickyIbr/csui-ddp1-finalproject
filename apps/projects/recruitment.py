@@ -102,7 +102,7 @@ def apply_to_role(role: ProjectRole, applicant, pitch: str = '') -> ProjectAppli
         NotificationType.APPLICATION_NEW,
         f'Lamaran baru untuk {role.title}',
         body=f'{applicant_name} melamar pada proyek "{role.project.title}".',
-        target_url=reverse('projects:detail', kwargs={'pk': role.project_id}),
+        target_url=f"{reverse('projects:detail', kwargs={'pk': role.project_id})}?section=applicants",
     )
     return application
 
@@ -223,7 +223,7 @@ def respond_to_invitation(invitation: ProjectInvitation, actor, accept: bool) ->
             NotificationType.INVITATION_RESPONDED,
             f'Undangan untuk {invitation.role.title} ditolak',
             body=f'{invitee_name} menolak undangan pada "{invitation.role.project.title}".',
-            target_url=reverse('projects:detail', kwargs={'pk': invitation.role.project_id}),
+            target_url=f"{reverse('projects:detail', kwargs={'pk': invitation.role.project_id})}?section=members",
         )
         return None
 
@@ -236,6 +236,6 @@ def respond_to_invitation(invitation: ProjectInvitation, actor, accept: bool) ->
         NotificationType.INVITATION_RESPONDED,
         f'Undangan untuk {invitation.role.title} diterima',
         body=f'{invitee_name} menerima undangan dan bergabung di "{invitation.role.project.title}".',
-        target_url=reverse('projects:detail', kwargs={'pk': invitation.role.project_id}),
+        target_url=f"{reverse('projects:detail', kwargs={'pk': invitation.role.project_id})}?section=members",
     )
     return membership

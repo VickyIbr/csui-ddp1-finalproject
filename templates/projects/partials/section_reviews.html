@@ -1,0 +1,130 @@
+<div class="space-y-6">
+  <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5">
+    <div class="space-y-1">
+      <h2 class="font-heading text-xl font-semibold text-card-foreground">Peer Review Rekan Tim</h2>
+      <p class="text-sm text-muted-foreground">
+        Ulasan kolaborasi bersifat terbuka tanpa batas waktu pengisian setelah proyek selesai, dan langsung tampil di portofolio publik rekan yang kamu nilai.
+      </p>
+    </div>
+
+    {% if project.state != 'COMPLETED' %}
+    <div class="rounded-2xl border border-dashed border-border bg-surface p-6 space-y-3">
+      <p class="text-sm font-semibold text-foreground">Peer Review Belum Terbuka</p>
+      <p class="text-sm text-muted-foreground">
+        Evaluasi rekan tim otomatis terbuka tanpa tenggat waktu setelah proyek ditandai selesai oleh Leader.
+      </p>
+      {% if is_initiator %}
+      <div>
+        <a
+          href="{% url 'projects:detail' project.id %}?section=settings"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Kelola Status di Pengaturan Rekrutmen
+        </a>
+      </div>
+      {% endif %}
+    </div>
+    {% elif team_size < 2 %}
+    <div class="rounded-2xl border border-dashed border-border bg-surface p-6 space-y-1">
+      <p class="text-sm font-semibold text-foreground">Belum Ada Rekan Tim untuk Diulas</p>
+      <p class="text-sm text-muted-foreground">
+        Peer Review membutuhkan minimal 2 anggota tim (Leader dan minimal 1 anggota aktif). Proyek ini diselesaikan tanpa anggota tim tambahan.
+      </p>
+    </div>
+    {% else %}
+      {% if review_targets %}
+      <div class="space-y-4">
+        <h3 class="font-heading text-base font-semibold text-foreground">Tulis Ulasan untuk Rekan Tim</h3>
+        {% for target in review_targets %}
+        <form method="post" action="{% url 'projects:peer_review_submit' project.id %}" class="space-y-3 rounded-xl border border-border bg-surface p-4">
+          {% csrf_token %}
+          <input type="hidden" name="reviewee_id" value="{{ target.id }}">
+          <div class="flex items-center gap-2.5">
+            <img
+              src="{{ target.profile.avatar_url }}"
+              alt="Avatar {{ target.profile.display_name|default:target.username }}"
+              width="32"
+              height="32"
+              class="h-8 w-8 shrink-0 rounded-full border border-border bg-card object-cover"
+            >
+            <p class="font-heading text-base font-semibold text-foreground">
+              {{ target.profile.display_name|default:target.get_full_name|default:target.username }}
+            </p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="comment-{{ target.id }}" class="block cursor-pointer text-xs font-medium text-foreground">
+              Ulasan Kolaborasi &amp; Kontribusi
+            </label>
+            <textarea
+              id="comment-{{ target.id }}"
+              name="comment"
+              rows="3"
+              minlength="10"
+              maxlength="1000"
+              required
+              placeholder="Ceritakan pengalaman bekerja sama, ketepatan waktu, komunikasi, dan kontribusinya di proyek ini."
+              class="w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+            ></textarea>
+            <p class="text-xs text-muted-foreground">Minimal 10 karakter, maksimal 1000 karakter. Langsung tampil setelah dikirim.</p>
+          </div>
+
+          <button
+            type="submit"
+            class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Kirim Ulasan
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+        Kamu sudah mengirim ulasan untuk seluruh anggota tim pada proyek ini.
+      </div>
+      {% endif %}
+
+      <div class="space-y-3 border-t border-border pt-5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-heading text-base font-semibold text-foreground">Ulasan Terkumpul</h3>
+          <span class="font-mono text-xs font-medium text-muted-foreground">{{ project_reviews|length }} ulasan</span>
+        </div>
+        {% if project_reviews %}
+        <ul class="space-y-3">
+          {% for rev in project_reviews %}
+          <li class="space-y-2 rounded-xl border border-border bg-surface p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs text-muted-foreground">
+                <img
+                  src="{{ rev.reviewer.profile.avatar_url }}"
+                  alt="Avatar {{ rev.reviewer.profile.display_name|default:rev.reviewer.username }}"
+                  width="32"
+                  height="32"
+                  class="h-8 w-8 shrink-0 rounded-full border border-border bg-card object-cover"
+                >
+                <span>
+                  Dari
+                  {% if rev.reviewer.profile.slug %}
+                  <a href="{% url 'public_profile' rev.reviewer.profile.slug %}" class="font-semibold text-foreground hover:text-secondary-text hover:underline">
+                    {{ rev.reviewer.profile.display_name|default:rev.reviewer.get_full_name|default:rev.reviewer.username }}
+                  </a>
+                  {% else %}
+                  <strong class="font-semibold text-foreground">{{ rev.reviewer.profile.display_name|default:rev.reviewer.get_full_name|default:rev.reviewer.username }}</strong>
+                  {% endif %}
+                  untuk
+                  <strong class="font-semibold text-foreground">{{ rev.reviewee.profile.display_name|default:rev.reviewee.get_full_name|default:rev.reviewee.username }}</strong>
+                </span>
+              </div>
+              <span class="font-mono text-xs text-muted-foreground">{{ rev.submitted_at|date:"d M Y" }}</span>
+            </div>
+            <p class="text-sm leading-relaxed text-card-foreground">{{ rev.comment }}</p>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-sm text-muted-foreground">Belum ada ulasan yang dikirim untuk proyek ini.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+</div>

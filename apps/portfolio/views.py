@@ -147,7 +147,7 @@ def portfolio_editor_view(request):
             edit_uuid = uuid.UUID(raw_edit_id)
             editing_project = (
                 PortfolioProject.objects.prefetch_related('images')
-                .filter(pk=edit_uuid, user=request.user)
+                .filter(pk=edit_uuid, user=request.user, source_project__isnull=True)
                 .first()
             )
         except ValueError:
@@ -222,8 +222,10 @@ def portfolio_project_add_view(request):
 @user_role_required
 @require_POST
 def portfolio_project_edit_view(request, pk: uuid.UUID):
-    """Update an owned PortfolioProject item."""
+    """Update an owned manual PortfolioProject item (synced CampuMatch projects forbidden)."""
     item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
+    if item.is_synced:
+        return HttpResponseForbidden('Proyek terverifikasi CampuMatch tidak dapat diedit.')
     project_form = PortfolioProjectForm(request.POST, instance=item)
     if project_form.is_valid():
         project_form.save()

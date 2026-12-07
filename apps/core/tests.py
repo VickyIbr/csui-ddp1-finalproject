@@ -21,7 +21,6 @@ from apps.accounts.models import AccountRole, UserProfile
 from apps.accounts.services import authenticate_internal_admin, sync_sso_user
 from apps.core.models import Announcement, Notification, NotificationType, SiteConfig
 from apps.core.notifications import notify_user
-from apps.execution.models import Milestone
 from apps.portfolio.models import PortfolioMode, PortfolioPage
 from apps.projects.models import (
     Project,
@@ -413,29 +412,29 @@ class CampuMatchEndToEndFlowTests(TestCase):
         contributor.profile.refresh_from_db()
         self.assertEqual(contributor.profile.weekly_available_hours, 15)
 
-        # 5. Execution: HTMX milestone create/toggle, open review, 360 double-blind reveal, mark finished -> synced portfolio
-        ws_res = self.client.get(reverse('execution:workspace', args=[project.id]))
-        self.assertEqual(ws_res.status_code, 200)
-        ws_html = ws_res.content.decode('utf-8')
-
-        ms_res = self.client.post(
-            reverse('execution:milestone_create', args=[project.id]),
-            {'title': 'Rilis MVP v1'},
-            HTTP_HX_REQUEST='true',
-        )
-        self.assertEqual(ms_res.status_code, 200)
-        milestone = Milestone.objects.get(project=project, title='Rilis MVP v1')
-        self.client.post(
-            reverse('execution:milestone_toggle', args=[milestone.id]),
-            HTTP_HX_REQUEST='true',
-        )
-        milestone.refresh_from_db()
-        self.assertTrue(milestone.is_done)
-
+        # 5. Closed recruitment locks edits & role additions; reopen unlocks; complete enables unbounded Direct Publish peer review
+        self.assertEqual(self.client.get(f'/execution/{project.id}/').status_code, 404)
         self.client.force_login(initiator)
-        self.client.post(reverse('execution:open_review', args=[project.id]))
+        self.assertEqual(self.client.get(reverse('projects:edit', args=[project.id])).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse('projects:role_add', args=[project.id]),
+                {'title': 'Locked Role', 'slots': 1, 'min_hours_per_week': 5},
+            ).status_code,
+            403,
+        )
+
+        self.client.post(reverse('projects:transition', args=[project.id]), {'action': 'reopen'})
+        self.client.post(reverse('projects:transition', args=[project.id]), {'action': 'complete'})
+        project.refresh_from_db()
+        self.assertEqual(project.state, ProjectState.COMPLETED)
+
+        reviews_res = self.client.get(f"{reverse('projects:detail', args=[project.id])}?section=reviews")
+        self.assertEqual(reviews_res.status_code, 200)
+        reviews_html = reviews_res.content.decode('utf-8')
+
         self.client.post(
-            reverse('execution:peer_review_submit', args=[project.id]),
+            reverse('projects:peer_review_submit', args=[project.id]),
             {
                 'reviewee_id': contributor.id,
                 'comment': 'Analisis data mendalam dan komunikasi lintas fakultas sangat baik.',
@@ -443,27 +442,25 @@ class CampuMatchEndToEndFlowTests(TestCase):
         )
         self.client.force_login(contributor)
         self.client.post(
-            reverse('execution:peer_review_submit', args=[project.id]),
+            reverse('projects:peer_review_submit', args=[project.id]),
             {
                 'reviewee_id': initiator.id,
                 'comment': 'Kepemimpinan proyek sangat terstruktur dan selalu responsif.',
             },
         )
 
-        self.client.force_login(initiator)
-        self.client.post(reverse('execution:mark_finished', args=[project.id]))
-
-        self.client.force_login(contributor)
         contributor.profile.refresh_from_db()
         self.assertEqual(contributor.profile.weekly_available_hours, 15)
 
         editor_html = self.client.get(reverse('portfolio:editor')).content.decode('utf-8')
         self.client.logout()
 
-        # 6. Anonymous public /community/ and /@kontributor.feb/ render unified projects & revealed peer review (zero S_rep/contact_email)
+        # 6. Anonymous public /community/ and /@kontributor.feb/ render unified projects & revealed peer review (zero jam/mgg, zero S_rep/contact_email)
         community_res = self.client.get(reverse('community'))
         self.assertEqual(community_res.status_code, 200)
         self.assertContains(community_res, '@kontributor.feb')
+        self.assertContains(community_res, 'Kunjungi')
+        self.assertNotContains(community_res, 'jam/mgg')
 
         pub_res = self.client.get(reverse('public_profile', args=['kontributor.feb']))
         self.assertEqual(pub_res.status_code, 200)
@@ -475,7 +472,7 @@ class CampuMatchEndToEndFlowTests(TestCase):
         self.assertNotIn('e2e.feb@ui.ac.id', pub_html)
 
         bad_hover_pair = re.compile(r'class="[^"]*\bbg-primary\b[^"]*\bhover:bg-secondary\b[^"]*"')
-        for html in (ws_html, editor_html, pub_html):
+        for html in (reviews_html, editor_html, pub_html):
             for forbidden in ('from-purple-', 'to-pink-', 'z-[9999]', '✨', 'text-[', '—'):
                 self.assertNotIn(forbidden, html)
             self.assertIsNone(bad_hover_pair.search(html))

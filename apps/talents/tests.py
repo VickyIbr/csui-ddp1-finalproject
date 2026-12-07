@@ -147,6 +147,9 @@ class TalentsViewsTests(TestCase):
         self.assertContains(community_res, 'Komunitas')
         self.assertContains(community_res, 'Budi UI')
         self.assertContains(community_res, '@budi.ui')
+        self.assertContains(community_res, 'Kunjungi')
+        self.assertNotContains(community_res, 'jam/mgg')
+        self.assertNotContains(community_res, 'Lihat Portofolio')
         self.assertNotContains(community_res, 'Terapkan Filter')
 
     def test_mandatory_profile_edit_locks_display_name_saves_contact_email_and_avatar(self):

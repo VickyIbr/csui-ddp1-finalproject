@@ -12,6 +12,7 @@ urlpatterns = [
     path('<uuid:pk>/edit/', views.project_edit_view, name='edit'),
     path('<uuid:pk>/delete/', views.project_delete_view, name='delete'),
     path('<uuid:pk>/transition/', views.project_transition_view, name='transition'),
+    path('<uuid:pk>/reviews/submit/', views.peer_review_submit_view, name='peer_review_submit'),
     path('<uuid:pk>/roles/add/', views.role_add_view, name='role_add'),
     path('<uuid:pk>/roles/<uuid:role_id>/delete/', views.role_delete_view, name='role_delete'),
     path('<uuid:pk>/leave/', views.leave_project_view, name='leave'),

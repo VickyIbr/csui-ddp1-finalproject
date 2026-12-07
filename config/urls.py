@@ -25,7 +25,6 @@ urlpatterns = [
     path('accounts/', include('apps.accounts.urls')),
     path('talents/', include('apps.talents.urls')),
     path('recruitments/', include('apps.projects.urls')),
-    path('execution/', include('apps.execution.urls')),
     path('portfolio/', include('apps.portfolio.urls')),
     path('manage/', include('apps.core.manage_urls')),
     path('community/', community_directory_view, name='community'),
