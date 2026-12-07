@@ -3,8 +3,55 @@
 {% block title %}{{ project.title }} | CampuMatch{% endblock %}
 
 {% block content %}
-<section class="py-10 sm:py-14">
-  <div class="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
+<section
+  class="py-8 sm:py-12"
+  x-data="{
+    confirmModal: {
+      open: false,
+      title: '',
+      body: '',
+      confirmLabel: 'Konfirmasi',
+      tone: 'primary',
+      targetForm: null
+    },
+    askConfirm(formEl, title, body, confirmLabel, tone) {
+      this.confirmModal = {
+        open: true,
+        title: title || 'Konfirmasi Aksi',
+        body: body || 'Apakah kamu yakin ingin melanjutkan?',
+        confirmLabel: confirmLabel || 'Lanjutkan',
+        tone: tone || 'primary',
+        targetForm: formEl
+      };
+    },
+    closeModal() {
+      this.confirmModal.open = false;
+      this.confirmModal.targetForm = null;
+    },
+    proceed() {
+      const form = this.confirmModal.targetForm;
+      this.confirmModal.open = false;
+      this.confirmModal.targetForm = null;
+      if (!form) return;
+      if (form.hasAttribute('hx-post') && window.htmx) {
+        window.htmx.trigger(form, 'confirmed');
+      } else {
+        form.submit();
+      }
+    }
+  }"
+>
+  <div class="mx-auto max-w-6xl space-y-6 px-4 sm:px-6 lg:px-8">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <a href="{% url 'projects:list' %}" class="font-medium hover:text-foreground hover:underline">Rekrutmen</a>
+      <span aria-hidden="true">/</span>
+      <a href="{% url 'projects:detail' project.id %}?section=overview" class="max-w-xs truncate font-medium hover:text-foreground hover:underline">
+        {{ project.title }}
+      </a>
+      <span aria-hidden="true">/</span>
+      <span class="font-semibold text-foreground">{{ active_section_label }}</span>
+    </nav>
+
     {% if project.is_taken_down %}
     <div role="alert" class="rounded-2xl border border-tertiary/30 bg-tertiary-tint px-5 py-4 text-sm font-medium text-tertiary-press">
       Proyek ini sedang ditangguhkan oleh pengelola sehingga sementara tidak tampil di direktori publik.
@@ -24,7 +71,7 @@
     </div>
     {% endif %}
 
-    <div class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8">
+    <header class="rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8">
       <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
         <div class="space-y-3">
           <div class="flex flex-wrap items-center gap-2">
@@ -36,6 +83,10 @@
             <span class="inline-flex rounded-full border border-primary/40 bg-primary-tint px-3 py-1 text-xs font-semibold text-accent">
               {{ project.get_state_display }}
             </span>
+            {% elif project.state == 'COMPLETED' %}
+            <span class="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">
+              {{ project.get_state_display }}
+            </span>
             {% else %}
             <span class="inline-flex rounded-full border border-secondary/20 bg-secondary-tint px-3 py-1 text-xs font-semibold text-secondary-text">
               {{ project.get_state_display }}
@@ -44,29 +95,22 @@
             <span class="inline-flex rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-foreground">
               {{ project.category }}
             </span>
-            {% if project.is_work_finished %}
-            <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              Pekerjaan Selesai
-            </span>
-            {% endif %}
           </div>
 
           <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             {{ project.title }}
           </h1>
-          <p class="max-w-3xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {{ project.problem_statement }}
-          </p>
-          <div class="flex flex-wrap gap-4 text-sm text-muted-foreground">
+
+          <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
             <span>Target luaran: <strong class="font-medium text-foreground">{{ project.target_output }}</strong></span>
             {% if project.target_end_date %}
             <span>Target selesai: <strong class="font-mono font-medium text-foreground">{{ project.target_end_date|date:"Y-m-d" }}</strong></span>
             {% endif %}
-            <span>Inisiator: <strong class="font-medium text-foreground">{{ project.initiator.get_full_name|default:project.initiator.username }}</strong></span>
+            <span>Inisiator: <strong class="font-medium text-foreground">{{ project.initiator.profile.full_name|default:project.initiator.get_full_name|default:project.initiator.username }}</strong></span>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex shrink-0 flex-wrap items-center gap-2.5">
           {% if not request.user.is_authenticated and project.state == 'OPEN_RECRUITMENT' %}
           <a
             href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}"
@@ -74,274 +118,121 @@
           >
             Masuk untuk Melamar
           </a>
-          {% endif %}
-          {% if project.state == 'CLOSED_RECRUITMENT' %}
-            {% if is_initiator or is_member %}
-            <a
-              href="{% url 'execution:workspace' project.id %}"
-              class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Buka Ruang Eksekusi
-            </a>
-            {% endif %}
-          {% endif %}
-
-          {% if is_initiator %}
-            <a
-              href="{% url 'projects:edit' project.id %}"
-              class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Edit Proyek
-            </a>
-
-            {% if project.state == 'DRAFT' %}
-            <form method="post" action="{% url 'projects:transition' project.id %}">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="publish">
-              <button
-                type="submit"
-                class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Publikasikan
-              </button>
-            </form>
-            {% elif project.state == 'OPEN_RECRUITMENT' %}
-            <form method="post" action="{% url 'projects:transition' project.id %}">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="close">
-              <button
-                type="submit"
-                class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-secondary px-5 py-2 text-sm font-semibold text-on-secondary transition-colors hover:bg-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Tutup Rekrutmen
-              </button>
-            </form>
-            {% elif project.state == 'CLOSED_RECRUITMENT' and not project.is_work_finished %}
-            <form method="post" action="{% url 'projects:transition' project.id %}">
-              {% csrf_token %}
-              <input type="hidden" name="action" value="reopen">
-              <button
-                type="submit"
-                class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Buka Rekrutmen Kembali
-              </button>
-            </form>
-            {% endif %}
-
-            {% if project.state == 'DRAFT' or project.state == 'OPEN_RECRUITMENT' and not memberships %}
-            <form method="post" action="{% url 'projects:delete' project.id %}">
-              {% csrf_token %}
-              <button
-                type="submit"
-                class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-2 text-sm font-semibold text-tertiary-press transition-colors hover:bg-tertiary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Hapus Proyek
-              </button>
-            </form>
-            {% endif %}
-          {% elif is_member %}
-          <form method="post" action="{% url 'projects:leave' project.id %}">
-            {% csrf_token %}
-            <button
-              type="submit"
-              class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-2 text-sm font-semibold text-tertiary-press transition-colors hover:bg-tertiary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Keluar dari Proyek
-            </button>
-          </form>
+          {% elif is_team_member and project.state == 'COMPLETED' and active_section != 'reviews' %}
+          <a
+            href="{% url 'projects:detail' project.id %}?section=reviews"
+            class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Beri Peer Review
+          </a>
+          {% elif is_initiator and project.state == 'DRAFT' and active_section != 'settings' %}
+          <a
+            href="{% url 'projects:detail' project.id %}?section=settings"
+            class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Kelola &amp; Publikasikan
+          </a>
           {% endif %}
         </div>
       </div>
-    </div>
+    </header>
 
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
-      <div class="space-y-6 lg:col-span-7">
-        <div class="flex items-center justify-between">
-          <h2 class="font-heading text-xl font-semibold text-foreground">Peran &amp; Slot Tim</h2>
-          <span class="font-mono text-xs font-medium text-muted-foreground">{{ roles|length }} peran</span>
+      <aside class="cm-enter lg:col-span-3" aria-label="Navigasi Dashboard Rekrutmen">
+        <div class="cm-soft-gradient-panel rounded-2xl border border-border bg-card p-3 shadow-subtle lg:sticky lg:top-24">
+          <p class="hidden px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">
+            Dashboard Proyek
+          </p>
+          <nav class="flex flex-wrap gap-1.5 lg:flex-col">
+            <a
+              href="{% url 'projects:detail' project.id %}?section=overview"
+              {% if active_section == 'overview' %}aria-current="page"{% endif %}
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none {% if active_section == 'overview' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+            >
+              <span>Ringkasan &amp; Peran</span>
+              <span class="rounded-full bg-surface px-2 py-0.5 font-mono text-xs text-muted-foreground">{{ roles|length }}</span>
+            </a>
+
+            <a
+              href="{% url 'projects:detail' project.id %}?section=members"
+              {% if active_section == 'members' %}aria-current="page"{% endif %}
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none {% if active_section == 'members' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+            >
+              <span>Anggota Aktif</span>
+              <span class="rounded-full bg-surface px-2 py-0.5 font-mono text-xs text-muted-foreground">{{ team_size }}</span>
+            </a>
+
+            {% if is_initiator %}
+            <a
+              href="{% url 'projects:detail' project.id %}?section=applicants"
+              {% if active_section == 'applicants' %}aria-current="page"{% endif %}
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none {% if active_section == 'applicants' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+            >
+              <span>Pelamar</span>
+              {% if pending_applicant_count %}
+              <span class="rounded-full bg-primary px-2 py-0.5 font-mono text-xs font-semibold text-on-primary">{{ pending_applicant_count }}</span>
+              {% else %}
+              <span class="rounded-full bg-surface px-2 py-0.5 font-mono text-xs text-muted-foreground">0</span>
+              {% endif %}
+            </a>
+            {% endif %}
+
+            {% if is_team_member %}
+            <a
+              href="{% url 'projects:detail' project.id %}?section=reviews"
+              {% if active_section == 'reviews' %}aria-current="page"{% endif %}
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none {% if active_section == 'reviews' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+            >
+              <span>Peer Review</span>
+              {% if project.state == 'COMPLETED' and review_targets %}
+              <span class="rounded-full bg-secondary px-2 py-0.5 font-mono text-xs font-semibold text-on-secondary">{{ review_targets|length }}</span>
+              {% endif %}
+            </a>
+            {% endif %}
+
+            {% if is_initiator %}
+            <a
+              href="{% url 'projects:detail' project.id %}?section=settings"
+              {% if active_section == 'settings' %}aria-current="page"{% endif %}
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none {% if active_section == 'settings' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+            >
+              <span>Pengaturan Rekrutmen</span>
+            </a>
+            {% endif %}
+          </nav>
         </div>
+      </aside>
 
-        {% include "projects/partials/role_list.html" %}
-
-        {% if is_initiator %}
-        <section
-          class="rounded-2xl border border-border bg-surface p-6 shadow-subtle"
-          x-data="{
-            skills: ('{{ role_form.skills_input.value|default:''|escapejs }}').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3),
-            skillQuery: '',
-            openSkillRecs: false,
-            recs: [{% for sk in curated_skills %}'{{ sk.name|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
-            filteredRecs() {
-              const q = this.skillQuery.trim().toLowerCase();
-              const available = this.recs.filter((r) => !this.skills.some((s) => s.toLowerCase() === r.toLowerCase()));
-              if (!q) return available.slice(0, 10);
-              return available.filter((r) => r.toLowerCase().includes(q)).slice(0, 10);
-            },
-            addSkill(name) {
-              const cleaned = (name || this.skillQuery || '').trim().replace(/,/g, '');
-              if (!cleaned) return;
-              if (this.skills.length >= 3) return;
-              if (!this.skills.some((s) => s.toLowerCase() === cleaned.toLowerCase())) {
-                this.skills.push(cleaned);
-              }
-              this.skillQuery = '';
-              this.openSkillRecs = false;
-            },
-            removeSkill(idx) {
-              this.skills.splice(idx, 1);
-            }
-          }"
-        >
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-heading text-lg font-semibold text-foreground">Tambah Peran Baru</h3>
-            <span class="rounded-full border border-border bg-card px-3 py-1 font-mono text-xs font-semibold text-secondary-text">
-              <span x-text="skills.length"></span>/3 Key Skills
-            </span>
-          </div>
-
-          <form
-            method="post"
-            action="{% url 'projects:role_add' project.id %}"
-            hx-post="{% url 'projects:role_add' project.id %}"
-            hx-target="#role-list"
-            hx-swap="outerHTML"
-            hx-indicator="#role-add-loading"
-            class="space-y-4"
-          >
-            {% csrf_token %}
-            <input type="hidden" name="{{ role_form.skills_input.html_name }}" :value="skills.join(', ')">
-
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div class="space-y-1.5 sm:col-span-2">
-                <label for="{{ role_form.title.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-                  Nama Peran
-                </label>
-                <input
-                  id="{{ role_form.title.id_for_label }}"
-                  name="{{ role_form.title.html_name }}"
-                  type="text"
-                  required
-                  placeholder="Mis. Backend Engineer / Desainer UI"
-                  class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-                >
-              </div>
-              <div class="space-y-1.5">
-                <label for="{{ role_form.slots.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-                  Jumlah Slot
-                </label>
-                <input
-                  id="{{ role_form.slots.id_for_label }}"
-                  name="{{ role_form.slots.html_name }}"
-                  type="number"
-                  min="1"
-                  value="{{ role_form.slots.value|default:1 }}"
-                  class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-                >
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div class="space-y-1.5">
-                <label for="{{ role_form.min_hours_per_week.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-                  Estimasi Komitmen (jam/minggu)
-                </label>
-                <input
-                  id="{{ role_form.min_hours_per_week.id_for_label }}"
-                  name="{{ role_form.min_hours_per_week.html_name }}"
-                  type="number"
-                  min="0"
-                  max="40"
-                  value="{{ role_form.min_hours_per_week.value|default_if_none:5 }}"
-                  class="min-h-12 w-full rounded-xl border border-border bg-card px-4 font-mono text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-                >
-                <p class="text-xs text-muted-foreground">Hanya informasi referensi bagi calon pelamar.</p>
-              </div>
-
-              <div class="relative space-y-1.5" @click.outside="openSkillRecs = false">
-                <label for="role-skill-picker" class="block cursor-pointer text-sm font-medium text-foreground">
-                  Key Skills Dibutuhkan (maks. 3)
-                </label>
-                <div class="flex gap-2">
-                  <input
-                    id="role-skill-picker"
-                    type="text"
-                    x-model="skillQuery"
-                    @focus="openSkillRecs = true"
-                    @input="openSkillRecs = true"
-                    @keydown.enter.prevent="addSkill()"
-                    @keydown.escape="openSkillRecs = false"
-                    :disabled="skills.length >= 3"
-                    autocomplete="off"
-                    placeholder="Pilih atau ketik skill lalu Enter"
-                    class="min-h-12 w-full rounded-xl border border-border bg-card px-4 text-sm text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring disabled:cursor-not-allowed disabled:bg-muted"
-                  >
-                  <button
-                    type="button"
-                    @click="addSkill()"
-                    :disabled="skills.length >= 3 || !skillQuery.trim()"
-                    class="inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Tambah
-                  </button>
-                </div>
-                <div
-                  x-show="openSkillRecs && skills.length < 3 && filteredRecs().length > 0"
-                  x-cloak
-                  class="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-medium"
-                >
-                  <template x-for="rec in filteredRecs()" :key="rec">
-                    <button
-                      type="button"
-                      @click="addSkill(rec)"
-                      class="flex min-h-11 w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-surface"
-                      x-text="rec"
-                    ></button>
-                  </template>
-                </div>
-                <div x-show="skills.length > 0" class="flex flex-wrap gap-1.5 pt-1">
-                  <template x-for="(sk, idx) in skills" :key="sk">
-                    <span class="inline-flex items-center gap-1.5 rounded-full border border-secondary/30 bg-secondary-tint px-3 py-1 text-xs font-semibold text-secondary-text">
-                      <span x-text="sk"></span>
-                      <button
-                        type="button"
-                        @click="removeSkill(idx)"
-                        :aria-label="'Hapus skill ' + sk"
-                        class="cursor-pointer rounded-full p-0.5 text-secondary-text hover:bg-white/70"
-                      >
-                        <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                          <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-                        </svg>
-                      </button>
-                    </span>
-                  </template>
-                </div>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-3 pt-1">
-              <button
-                type="submit"
-                class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                Tambah Peran
-              </button>
-              <span id="role-add-loading" class="htmx-indicator text-xs text-muted-foreground">Menyimpan peran...</span>
-            </div>
-          </form>
+      <div class="cm-enter cm-delay-1 space-y-6 lg:col-span-9">
+        {% if active_section == 'overview' %}
+        <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-3">
+          <h2 class="font-heading text-xl font-semibold text-card-foreground">Deskripsi Proyek</h2>
+          <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {{ project.problem_statement }}
+          </p>
         </section>
-        {% endif %}
-      </div>
 
-      <aside class="space-y-6 lg:col-span-5">
-        <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="font-heading text-lg font-semibold text-card-foreground">Anggota Tim Aktif</h2>
-            <span class="font-mono text-xs font-medium text-secondary-text">{{ memberships|length|add:1 }} orang</span>
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-heading text-xl font-semibold text-foreground">Peran &amp; Slot Tim</h2>
+            <span class="font-mono text-xs font-medium text-muted-foreground">{{ roles|length }} peran</span>
           </div>
-          <ul class="space-y-2.5">
-            <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary-tint/50 px-4 py-3">
-              <div class="min-w-0">
+          {% include "projects/partials/role_list.html" %}
+        </section>
+
+        {% elif active_section == 'members' %}
+        <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="space-y-0.5">
+              <h2 class="font-heading text-xl font-semibold text-card-foreground">Anggota Tim Aktif</h2>
+              <p class="text-xs text-muted-foreground">Daftar inisiator dan seluruh anggota yang tergabung dalam proyek ini.</p>
+            </div>
+            <span class="font-mono text-xs font-medium text-secondary-text">{{ team_size }} orang</span>
+          </div>
+
+          <ul class="space-y-3">
+            <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary-tint/50 px-4 py-3.5">
+              <div class="min-w-0 space-y-0.5">
                 <div class="flex flex-wrap items-center gap-2">
                   <p class="truncate text-sm font-semibold text-foreground">
                     {{ project.initiator.profile.full_name|default:project.initiator.username }}
@@ -357,7 +248,7 @@
               {% if project.initiator.profile.slug %}
               <a
                 href="{% url 'public_profile' project.initiator.profile.slug %}"
-                class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Profil
               </a>
@@ -365,8 +256,8 @@
             </li>
 
             {% for membership in memberships %}
-            <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3">
-              <div class="min-w-0">
+            <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3.5">
+              <div class="min-w-0 space-y-0.5">
                 <p class="truncate text-sm font-semibold text-foreground">
                   {{ membership.user.profile.full_name|default:membership.user.username }}
                 </p>
@@ -382,39 +273,71 @@
                 </p>
                 {% endif %}
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 {% if membership.user.profile.slug %}
                 <a
                   href="{% url 'public_profile' membership.user.profile.slug %}"
-                  class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted"
+                  class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   Profil
                 </a>
                 {% endif %}
-                {% if is_initiator %}
-                <form method="post" action="{% url 'projects:leave' project.id %}">
+                {% if is_initiator and can_manage_members %}
+                <form
+                  method="post"
+                  action="{% url 'projects:leave' project.id %}"
+                  @submit.prevent="askConfirm($el, 'Keluarkan Anggota?', '{{ membership.user.profile.full_name|default:membership.user.username|escapejs }} akan dikeluarkan dari tim proyek ini.', 'Keluarkan', 'danger')"
+                >
                   {% csrf_token %}
                   <input type="hidden" name="member_id" value="{{ membership.user_id }}">
                   <button
                     type="submit"
-                    class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/30 bg-tertiary-tint px-3 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15"
+                    class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/30 bg-tertiary-tint px-3.5 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     Keluarkan
+                  </button>
+                </form>
+                {% elif is_member and membership.user_id == request.user.id and can_manage_members %}
+                <form
+                  method="post"
+                  action="{% url 'projects:leave' project.id %}"
+                  @submit.prevent="askConfirm($el, 'Keluar dari Proyek?', 'Keanggotaanmu di proyek ini akan dinonaktifkan dan slot peran kembali tersedia.', 'Keluar dari Proyek', 'danger')"
+                >
+                  {% csrf_token %}
+                  <button
+                    type="submit"
+                    class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/30 bg-tertiary-tint px-3.5 text-xs font-semibold text-tertiary-press hover:bg-tertiary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    Keluar dari Proyek
                   </button>
                 </form>
                 {% endif %}
               </div>
             </li>
+            {% empty %}
+            <li class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
+              Belum ada anggota tambahan selain Leader.
+            </li>
             {% endfor %}
           </ul>
         </section>
 
-        {% if is_initiator %}
-        <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="font-heading text-lg font-semibold text-card-foreground">Lamaran Masuk</h2>
+        {% elif active_section == 'applicants' %}
+        <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="space-y-0.5">
+              <h2 class="font-heading text-xl font-semibold text-card-foreground">Pelamar Masuk</h2>
+              <p class="text-xs text-muted-foreground">Tinjau profil dan pitch calon anggota tim sebelum menerima atau menolak lamaran.</p>
+            </div>
             <span class="font-mono text-xs font-medium text-accent">{{ pending_applications|length }} menunggu</span>
           </div>
+
+          {% if project.state != 'OPEN_RECRUITMENT' %}
+          <div role="status" class="rounded-xl border border-border bg-surface px-4 py-3 text-xs font-medium text-muted-foreground">
+            Rekrutmen tidak sedang dibuka. Penerimaan atau penolakan lamaran hanya aktif saat status Rekrutmen Terbuka.
+          </div>
+          {% endif %}
+
           {% if pending_applications %}
           <ul class="space-y-3">
             {% for app in pending_applications %}
@@ -432,7 +355,7 @@
                   href="{% url 'public_profile' app.applicant.profile.slug %}"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-secondary-text hover:bg-secondary-tint"
+                  class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-secondary-text hover:bg-secondary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   Lihat Portofolio
                 </a>
@@ -441,6 +364,7 @@
               {% if app.pitch %}
               <p class="text-sm text-muted-foreground">{{ app.pitch }}</p>
               {% endif %}
+              {% if project.state == 'OPEN_RECRUITMENT' %}
               <div class="flex flex-wrap gap-2">
                 <form method="post" action="{% url 'projects:decide_application' app.id %}">
                   {% csrf_token %}
@@ -463,16 +387,27 @@
                   </button>
                 </form>
               </div>
+              {% endif %}
             </li>
             {% endfor %}
           </ul>
           {% else %}
-          <p class="text-sm text-muted-foreground">Tidak ada lamaran yang menunggu keputusan.</p>
+          <div class="rounded-2xl border border-dashed border-border bg-surface p-6 text-sm text-muted-foreground">
+            Tidak ada lamaran yang menunggu keputusan saat ini.
+          </div>
           {% endif %}
         </section>
+
+        {% elif active_section == 'reviews' %}
+          {% include "projects/partials/section_reviews.html" %}
+
+        {% elif active_section == 'settings' %}
+          {% include "projects/partials/section_settings.html" %}
         {% endif %}
-      </aside>
+      </div>
     </div>
   </div>
+
+  {% include "projects/partials/confirm_modal.html" %}
 </section>
 {% endblock %}

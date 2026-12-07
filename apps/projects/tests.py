@@ -430,7 +430,11 @@ class ProjectViewsTests(TestCase):
         html_pages = [
             self.client.get(reverse('projects:list')).content.decode('utf-8'),
             self.client.get(reverse('projects:create')).content.decode('utf-8'),
-            self.client.get(reverse('projects:detail', args=[project.id])).content.decode('utf-8'),
+            self.client.get(f"{reverse('projects:detail', args=[project.id])}?section=overview").content.decode('utf-8'),
+            self.client.get(f"{reverse('projects:detail', args=[project.id])}?section=members").content.decode('utf-8'),
+            self.client.get(f"{reverse('projects:detail', args=[project.id])}?section=applicants").content.decode('utf-8'),
+            self.client.get(f"{reverse('projects:detail', args=[project.id])}?section=reviews").content.decode('utf-8'),
+            self.client.get(f"{reverse('projects:detail', args=[project.id])}?section=settings").content.decode('utf-8'),
             self.client.get(reverse('projects:my_recruitment')).content.decode('utf-8'),
         ]
         bad_hover_pair = re.compile(r'class="[^"]*\bbg-primary\b[^"]*\bhover:bg-secondary\b[^"]*"')
@@ -499,8 +503,8 @@ class ProjectViewsTests(TestCase):
         role = ProjectRole.objects.create(project=proj, title='Engineer', slots=2, min_hours_per_week=4)
         ProjectMembership.objects.create(project=proj, role=role, user=self.other, is_active=True)
 
-        # Public view shows Initiator with Leader badge, but NEVER exposes member contact_email
-        anon_detail = self.client.get(reverse('projects:detail', args=[proj.id]))
+        # Public ?section=members shows Initiator with Leader badge, but NEVER exposes member contact_email
+        anon_detail = self.client.get(f"{reverse('projects:detail', args=[proj.id])}?section=members")
         self.assertEqual(anon_detail.status_code, 200)
         self.assertContains(anon_detail, 'Inisiator V')
         self.assertContains(anon_detail, 'Leader')
@@ -508,7 +512,7 @@ class ProjectViewsTests(TestCase):
 
         # Non-leader authenticated user also must NOT see other member's contact_email
         self.client.force_login(self.other)
-        member_detail = self.client.get(reverse('projects:detail', args=[proj.id]))
+        member_detail = self.client.get(f"{reverse('projects:detail', args=[proj.id])}?section=members")
         self.assertNotContains(member_detail, 'other.v@ui.ac.id')
 
         # Leader sees accepted member's contact_email on ?section=members AND sees "Rekrutmen yang Dibuat Sendiri" on /recruitments/
