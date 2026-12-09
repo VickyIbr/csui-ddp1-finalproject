@@ -6,6 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import AccountRole, UserProfile
+from apps.execution.models import PeerReview
 from apps.portfolio.forms import PortfolioProjectForm
 from apps.portfolio.models import PortfolioProject
 from apps.portfolio.services import get_public_showcase_queryset
@@ -330,6 +331,20 @@ class PortfolioStudioShowcaseToggleTests(TestCase):
         other_res = self.client.post(url)
         self.assertEqual(other_res.status_code, 404)
 
+        admin_user = get_user_model().objects.create_user(username='studio.admin')
+        UserProfile.objects.create(
+            user=admin_user,
+            account_role=AccountRole.ADMIN,
+            display_name='Admin',
+            contact_email='adm.studio@ui.ac.id',
+        )
+        self.client.force_login(admin_user)
+        admin_res = self.client.post(url)
+        self.assertEqual(admin_res.status_code, 403)
+
+        bad_uuid_res = self.client.post('/portfolio/projects/not-a-uuid/showcase-visibility/')
+        self.assertEqual(bad_uuid_res.status_code, 404)
+
 
 class PortfolioStudioTemplateTests(TestCase):
     def setUp(self):
@@ -399,6 +414,21 @@ class PortfolioStudioTemplateTests(TestCase):
             'Aktifkan tampilan di profil publik terlebih dahulu untuk mengubah opsi Pameran.',
         )
         self.assertContains(res, '<input type="hidden" name="hide_from_showcase" value="on">')
+
+        # If a tampered POST omits hide_from_showcase while is_visible=False, error alert renders
+        err_res = self.client.post(
+            reverse('portfolio:project_edit', args=[self.manual_hidden.id]),
+            {
+                'title': 'Proyek Tersembunyi',
+                'description': 'Mencoba aktifkan pameran.',
+            },
+        )
+        self.assertEqual(err_res.status_code, 400)
+        self.assertContains(
+            err_res,
+            'Aktifkan visibilitas portofolio terlebih dahulu sebelum menampilkan proyek di Pameran.',
+            status_code=400,
+        )
 
 
 class ShowcaseQueryServiceTests(TestCase):
@@ -681,6 +711,43 @@ class ShowcasePublicViewTests(TestCase):
         self.assertContains(empty_res, 'Tidak ada karya yang cocok dengan')
         self.assertContains(empty_res, 'Reset Pencarian')
 
+    def test_showcase_list_history_restore_and_boosted_return_full_document(self):
+        restore_res = self.client.get(
+            reverse('showcase_list'),
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_HISTORY_RESTORE_REQUEST='true',
+        )
+        self.assertEqual(restore_res.status_code, 200)
+        self.assertContains(restore_res, '<!DOCTYPE html>')
+
+        boosted_res = self.client.get(
+            reverse('showcase_list'),
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_BOOSTED='true',
+        )
+        self.assertEqual(boosted_res.status_code, 200)
+        self.assertContains(boosted_res, '<!DOCTYPE html>')
+
+    def test_showcase_list_pagination_and_first_run_empty_state(self):
+        for idx in range(13):
+            PortfolioProject.objects.create(
+                user=self.user_a,
+                title=f'Extra Showcase #{idx}',
+                description='Deskripsi tambahan.',
+            )
+        page2_res = self.client.get(
+            f"{reverse('showcase_list')}?page=2",
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(page2_res.status_code, 200)
+        self.assertEqual(page2_res['HX-Push-Url'], '/showcase/?page=2')
+        self.assertContains(page2_res, 'Halaman 2 dari 2')
+
+        PortfolioProject.objects.all().delete()
+        first_run_res = self.client.get(reverse('showcase_list'))
+        self.assertEqual(first_run_res.status_code, 200)
+        self.assertContains(first_run_res, 'Belum ada karya yang tampil di Pameran')
+
 
 class ShowcaseDetailViewTests(TestCase):
     def setUp(self):
@@ -790,16 +857,75 @@ class ShowcaseDetailViewTests(TestCase):
         UserProfile.objects.create(user=user_inact, display_name='Inact', contact_email='i@ui.ac.id')
         inact_item = PortfolioProject.objects.create(user=user_inact, title='Inact', description='Desc')
 
+        user_adm = get_user_model().objects.create_user(username='det.adm')
+        UserProfile.objects.create(
+            user=user_adm,
+            account_role=AccountRole.ADMIN,
+            display_name='Adm',
+            contact_email='adm.det@ui.ac.id',
+        )
+        adm_item = PortfolioProject.objects.create(user=user_adm, title='Adm Item', description='Desc')
+
         for blocked_id in (
             self.hidden_opt_out.id,
             self.hidden_portfolio.id,
             td_item.id,
             td_source_item.id,
             inact_item.id,
+            adm_item.id,
             uuid.uuid4(),
         ):
             res = self.client.get(reverse('showcase_detail', args=[blocked_id]))
             self.assertEqual(res.status_code, 404, f'Expected 404 for {blocked_id}')
+
+        self.assertEqual(self.client.get('/showcase/not-a-uuid/').status_code, 404)
+
+    def test_showcase_detail_history_restore_boosted_and_synced_reviews(self):
+        project = Project.objects.create(
+            initiator=self.user_a,
+            title='Kolaborasi Lintas Fakultas',
+            problem_statement='Masalah',
+            target_output='Output',
+            state=ProjectState.COMPLETED,
+            is_work_finished=True,
+        )
+        synced_item = PortfolioProject.objects.create(
+            user=self.user_a,
+            source_project=project,
+            title='Kolaborasi Lintas Fakultas',
+            description='Proyek kolaborasi selesai.',
+            role_title='Leader',
+        )
+        PeerReview.objects.create(
+            project=project,
+            reviewer=self.user_no_slug,
+            reviewee=self.user_a,
+            comment='Sangat kolaboratif dan tepat waktu.',
+            is_revealed=True,
+        )
+        url = reverse('showcase_detail', args=[synced_item.id])
+
+        restore_res = self.client.get(
+            url,
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_HISTORY_RESTORE_REQUEST='true',
+        )
+        self.assertEqual(restore_res.status_code, 200)
+        self.assertContains(restore_res, '<!DOCTYPE html>')
+        self.assertContains(restore_res, 'Sangat kolaboratif dan tepat waktu.')
+
+        boosted_res = self.client.get(
+            url,
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_BOOSTED='true',
+        )
+        self.assertEqual(boosted_res.status_code, 200)
+        self.assertContains(boosted_res, '<!DOCTYPE html>')
+
+        modal_res = self.client.get(url, HTTP_HX_REQUEST='true')
+        self.assertEqual(modal_res.status_code, 200)
+        self.assertNotContains(modal_res, '<!DOCTYPE html>')
+        self.assertContains(modal_res, 'Sangat kolaboratif dan tepat waktu.')
 
 
 class ShowcaseNavigationTests(TestCase):

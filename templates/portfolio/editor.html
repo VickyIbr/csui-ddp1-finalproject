@@ -355,6 +355,9 @@
           <p class="text-xs text-muted-foreground">
             Aktifkan tampilan di profil publik terlebih dahulu untuk mengubah opsi Pameran.
           </p>
+          {% if project_form.hide_from_showcase.errors %}
+          <p role="alert" class="text-xs font-medium text-tertiary-press">{{ project_form.hide_from_showcase.errors|join:", " }}</p>
+          {% endif %}
         </div>
         {% else %}
         <div class="space-y-1">
@@ -602,7 +605,7 @@
               <button
                 type="submit"
                 {% if not item.is_visible %}disabled title="Tampilkan di profil publik terlebih dahulu"{% endif %}
-                class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {% if not item.is_visible %}
                   Disembunyikan (Pameran)
