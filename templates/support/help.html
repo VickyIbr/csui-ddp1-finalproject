@@ -1,0 +1,224 @@
+{% extends "partials/user_dashboard_shell.html" %}
+
+{% block title %}Minta Bantuan | CampuMatch{% endblock %}
+
+{% block dashboard_content %}
+<header class="flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+  <div class="space-y-1">
+    <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      Minta Bantuan Tim CampuMatch
+    </h1>
+    <p class="text-sm leading-relaxed text-muted-foreground">
+      Laporkan kendala akun, profil, rekrutmen, atau portofolio agar tim pengelola dapat menindaklanjutinya.
+    </p>
+  </div>
+  <a
+    href="{% url 'support:feedback' %}"
+    class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
+    Kirim Feedback Umum
+  </a>
+</header>
+
+<form
+  id="support-help-form"
+  method="post"
+  action="{% url 'support:help' %}"
+  class="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8"
+  x-data='{ submitting: false, msgLen: {{ help_form.message.value|default:""|length }} }'
+  @submit="submitting = true"
+>
+  {% csrf_token %}
+
+  {% if help_form.errors %}
+  <div
+    role="alert"
+    tabindex="-1"
+    x-init="$el.focus()"
+    aria-labelledby="help-error-summary-title"
+    class="space-y-2 rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm text-tertiary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
+    <p id="help-error-summary-title" class="font-semibold">
+      Periksa kembali isian formulir berikut:
+    </p>
+    <ul class="list-disc space-y-1 pl-5">
+      {% for field in help_form %}
+        {% if field.errors %}
+        <li>
+          <a href="#{{ field.id_for_label }}" class="underline underline-offset-2 hover:text-foreground">
+            {{ field.label }}: {{ field.errors|join:", " }}
+          </a>
+        </li>
+        {% endif %}
+      {% endfor %}
+      {% for err in help_form.non_field_errors %}
+      <li>{{ err }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div class="space-y-1.5">
+      <label for="{{ help_form.contact_email.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        {{ help_form.contact_email.label }} <span class="text-tertiary">*</span>
+      </label>
+      <input
+        id="{{ help_form.contact_email.id_for_label }}"
+        name="{{ help_form.contact_email.html_name }}"
+        type="email"
+        autocomplete="email"
+        maxlength="254"
+        required
+        value="{{ help_form.contact_email.value|default:'' }}"
+        placeholder="nama@ui.ac.id atau email aktifmu"
+        aria-describedby="{{ help_form.contact_email.id_for_label }}-hint{% if help_form.contact_email.errors %} {{ help_form.contact_email.id_for_label }}-error{% endif %}"
+        {% if help_form.contact_email.errors %}aria-invalid="true"{% endif %}
+        class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 font-mono text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >
+      <p id="{{ help_form.contact_email.id_for_label }}-hint" class="text-xs text-muted-foreground">
+        {% if default_contact_email %}
+        Masukkan alamat email aktif yang bisa dihubungi tim kami, percakapan lanjutan akan dilakukan melalui email.
+        {% else %}
+        Akunmu belum memiliki email tersimpan. Masukkan alamat email aktif yang bisa dihubungi tim kami.
+        {% endif %}
+      </p>
+      {% if help_form.contact_email.errors %}
+      <p id="{{ help_form.contact_email.id_for_label }}-error" role="alert" class="text-xs font-medium text-tertiary-press">
+        {{ help_form.contact_email.errors|join:", " }}
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="{{ help_form.category.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        {{ help_form.category.label }} <span class="text-tertiary">*</span>
+      </label>
+      <select
+        id="{{ help_form.category.id_for_label }}"
+        name="{{ help_form.category.html_name }}"
+        required
+        {% if help_form.category.errors %}aria-invalid="true" aria-describedby="{{ help_form.category.id_for_label }}-error"{% endif %}
+        class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >
+        {% for val, label in help_form.category.field.choices %}
+        <option value="{{ val }}" {% if help_form.category.value|stringformat:"s" == val|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% if help_form.category.errors %}
+      <p id="{{ help_form.category.id_for_label }}-error" role="alert" class="text-xs font-medium text-tertiary-press">
+        {{ help_form.category.errors|join:", " }}
+      </p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="space-y-1.5">
+    <label for="{{ help_form.subject.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+      {{ help_form.subject.label }} <span class="text-tertiary">*</span>
+    </label>
+    <input
+      id="{{ help_form.subject.id_for_label }}"
+      name="{{ help_form.subject.html_name }}"
+      type="text"
+      maxlength="160"
+      required
+      value="{{ help_form.subject.value|default:'' }}"
+      placeholder="Contoh: Tidak bisa menyimpan username portofolio"
+      {% if help_form.subject.errors %}aria-invalid="true" aria-describedby="{{ help_form.subject.id_for_label }}-error"{% endif %}
+      class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+    >
+    {% if help_form.subject.errors %}
+    <p id="{{ help_form.subject.id_for_label }}-error" role="alert" class="text-xs font-medium text-tertiary-press">
+      {{ help_form.subject.errors|join:", " }}
+    </p>
+    {% endif %}
+  </div>
+
+  <div class="space-y-1.5">
+    <div class="flex items-center justify-between gap-2">
+      <label for="{{ help_form.message.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        {{ help_form.message.label }} <span class="text-tertiary">*</span>
+      </label>
+      <span class="font-mono text-xs text-muted-foreground" x-text="msgLen + ' / 3000'">0 / 3000</span>
+    </div>
+    <textarea
+      id="{{ help_form.message.id_for_label }}"
+      name="{{ help_form.message.html_name }}"
+      rows="5"
+      maxlength="3000"
+      required
+      @input="msgLen = $el.value.length"
+      placeholder="Jelaskan kronologi kendala, halaman yang diakses, dan pesan kesalahan yang muncul..."
+      {% if help_form.message.errors %}aria-invalid="true" aria-describedby="{{ help_form.message.id_for_label }}-error"{% endif %}
+      class="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm leading-relaxed text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+    >{{ help_form.message.value|default:'' }}</textarea>
+    {% if help_form.message.errors %}
+    <p id="{{ help_form.message.id_for_label }}-error" role="alert" class="text-xs font-medium text-tertiary-press">
+      {{ help_form.message.errors|join:", " }}
+    </p>
+    {% endif %}
+  </div>
+
+  <div class="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+    <button
+      type="submit"
+      :disabled="submitting"
+      class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <span x-show="!submitting">Kirim Permintaan Bantuan</span>
+      <span x-show="submitting" x-cloak>Mengirim...</span>
+    </button>
+  </div>
+</form>
+
+<section class="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8" aria-labelledby="recent-help-heading">
+  <div class="space-y-1">
+    <h2 id="recent-help-heading" class="font-heading text-lg font-semibold text-card-foreground">
+      Riwayat Permintaan Bantuanmu
+    </h2>
+    <p class="text-xs text-muted-foreground">
+      Pantau status penanganan tiket sebelum balasan dikirim ke emailmu.
+    </p>
+  </div>
+
+  {% if recent_requests %}
+  <ul class="space-y-3">
+    {% for item in recent_requests %}
+    <li class="space-y-2 rounded-xl border border-border bg-surface p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          {% if item.status == 'RESOLVED' %}
+          <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+            {{ item.get_status_display }}
+          </span>
+          {% elif item.status == 'IN_PROGRESS' %}
+          <span class="inline-flex rounded-full bg-primary-tint px-2.5 py-0.5 text-xs font-semibold text-accent">
+            {{ item.get_status_display }}
+          </span>
+          {% else %}
+          <span class="inline-flex rounded-full bg-tertiary-tint px-2.5 py-0.5 text-xs font-semibold text-tertiary-press">
+            {{ item.get_status_display }}
+          </span>
+          {% endif %}
+          <span class="inline-flex rounded-full bg-secondary-tint px-2.5 py-0.5 text-xs font-semibold text-secondary-text">
+            {{ item.get_category_display }}
+          </span>
+        </div>
+        <time datetime="{{ item.created_at|date:'c' }}" class="text-xs text-muted-foreground">
+          {{ item.created_at|date:"d M Y H:i" }}
+        </time>
+      </div>
+      <h3 class="font-heading text-sm font-semibold text-foreground">{{ item.subject }}</h3>
+      <p class="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{{ item.message }}</p>
+      <p class="font-mono text-xs text-muted-foreground">Kontak (Alamat Email): {{ item.contact_email }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
+    Belum ada permintaan bantuan yang dikirim. Jika ada kendala, gunakan formulir di atas.
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

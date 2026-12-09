@@ -12,7 +12,14 @@ class CampuMatchMiddlewareTests(SimpleTestCase):
         self.middleware = CampuMatchSecurityAndAuthMiddleware(lambda req: HttpResponse('ok'))
 
     def test_private_prefixes_redirect_anonymous_users_to_login(self):
-        for path in ('/talents/edit/', '/portfolio/edit/', '/manage/', '/notifications/'):
+        for path in (
+            '/talents/edit/',
+            '/portfolio/edit/',
+            '/manage/',
+            '/notifications/',
+            '/support/feedback/',
+            '/support/help/',
+        ):
             request = self.factory.get(path)
             request.user = AnonymousUser()
             response = self.middleware(request)
@@ -21,7 +28,14 @@ class CampuMatchMiddlewareTests(SimpleTestCase):
 
     def test_private_prefixes_allow_authenticated_users(self):
         user = User(username='tirta')
-        for path in ('/talents/edit/', '/portfolio/edit/', '/manage/', '/notifications/'):
+        for path in (
+            '/talents/edit/',
+            '/portfolio/edit/',
+            '/manage/',
+            '/notifications/',
+            '/support/feedback/',
+            '/support/help/',
+        ):
             request = self.factory.get(path)
             request.user = user
             response = self.middleware(request)

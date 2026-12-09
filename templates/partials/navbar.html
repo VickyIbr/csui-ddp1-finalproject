@@ -143,6 +143,20 @@
           >
             Rekrutmen Saya
           </a>
+          <a
+            href="{% url 'support:feedback' %}"
+            role="menuitem"
+            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+          >
+            Beri Feedback
+          </a>
+          <a
+            href="{% url 'support:help' %}"
+            role="menuitem"
+            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+          >
+            Minta Bantuan
+          </a>
           {% endif %}
 
           <div class="my-1 border-t border-border"></div>
@@ -309,6 +323,20 @@
           class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
         >
           Rekrutmen Saya
+        </a>
+        <a
+          href="{% url 'support:feedback' %}"
+          @click="mobileMenuOpen = false"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
+        >
+          Beri Feedback
+        </a>
+        <a
+          href="{% url 'support:help' %}"
+          @click="mobileMenuOpen = false"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
+        >
+          Minta Bantuan
         </a>
         {% endif %}
 

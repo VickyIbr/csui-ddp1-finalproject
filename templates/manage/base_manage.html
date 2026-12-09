@@ -71,6 +71,26 @@
             </nav>
           </div>
 
+          <div class="space-y-1 border-t border-border pt-4">
+            <p class="px-3 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dukungan</p>
+            <nav class="flex flex-col gap-1">
+              <a
+                href="{% url 'manage:help_list' %}"
+                {% if request.resolver_match.url_name == 'help_list' %}aria-current="page"{% endif %}
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 py-2 text-sm transition-colors {% if request.resolver_match.url_name == 'help_list' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              >
+                Permintaan Bantuan
+              </a>
+              <a
+                href="{% url 'manage:feedback_list' %}"
+                {% if request.resolver_match.url_name == 'feedback_list' %}aria-current="page"{% endif %}
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 py-2 text-sm transition-colors {% if request.resolver_match.url_name == 'feedback_list' %}border border-primary/50 bg-primary-tint font-semibold text-foreground{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              >
+                Feedback Pengguna
+              </a>
+            </nav>
+          </div>
+
           {% if viewer_is_superadmin %}
           <div class="space-y-1 border-t border-border pt-4">
             <p class="px-3 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">Super Admin</p>

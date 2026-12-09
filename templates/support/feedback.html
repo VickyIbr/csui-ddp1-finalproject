@@ -1,0 +1,161 @@
+{% extends "partials/user_dashboard_shell.html" %}
+
+{% block title %}Kirim Kritik &amp; Saran | CampuMatch{% endblock %}
+
+{% block dashboard_content %}
+<header class="flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+  <div class="space-y-1">
+    <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      Kirim Kritik &amp; Saran
+    </h1>
+    <p class="text-sm leading-relaxed text-muted-foreground">
+      Masukan membantu meningkatkan fitur dan kenyamanan platform.
+    </p>
+  </div>
+  <a
+    href="{% url 'support:help' %}"
+    class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
+    Butuh Balasan? Minta Bantuan
+  </a>
+</header>
+
+<div role="note" class="rounded-2xl border border-primary/40 bg-primary-tint px-5 py-4 text-sm font-medium text-accent">
+  Kritik dan saran yang dikirim melalui halaman ini tidak memicu balasan langsung. Jika kamu mengalami kendala akun atau butuh tindak lanjut dua arah, gunakan halaman
+  <a href="{% url 'support:help' %}" class="font-semibold underline underline-offset-2 hover:text-foreground">Minta Bantuan</a>.
+</div>
+
+<form
+  id="support-feedback-form"
+  method="post"
+  action="{% url 'support:feedback' %}"
+  class="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8"
+  x-data='{ submitting: false, msgLen: {{ feedback_form.message.value|default:""|length }} }'
+  @submit="submitting = true"
+>
+  {% csrf_token %}
+
+  {% if feedback_form.errors %}
+  <div
+    role="alert"
+    tabindex="-1"
+    x-init="$el.focus()"
+    aria-labelledby="feedback-error-summary-title"
+    class="space-y-2 rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-sm text-tertiary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
+    <p id="feedback-error-summary-title" class="font-semibold">
+      Periksa kembali isian formulir berikut:
+    </p>
+    <ul class="list-disc space-y-1 pl-5">
+      {% for field in feedback_form %}
+        {% if field.errors %}
+        <li>
+          <a href="#{{ field.id_for_label }}" class="underline underline-offset-2 hover:text-foreground">
+            {{ field.label }}: {{ field.errors|join:", " }}
+          </a>
+        </li>
+        {% endif %}
+      {% endfor %}
+      {% for err in feedback_form.non_field_errors %}
+      <li>{{ err }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="space-y-1.5">
+    <label for="{{ feedback_form.category.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+      {{ feedback_form.category.label }} <span class="text-tertiary">*</span>
+    </label>
+    <select
+      id="{{ feedback_form.category.id_for_label }}"
+      name="{{ feedback_form.category.html_name }}"
+      required
+      {% if feedback_form.category.errors %}aria-invalid="true" aria-describedby="{{ feedback_form.category.id_for_label }}-error"{% endif %}
+      class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+    >
+      {% for val, label in feedback_form.category.field.choices %}
+      <option value="{{ val }}" {% if feedback_form.category.value|stringformat:"s" == val|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    {% if feedback_form.category.errors %}
+    <p id="{{ feedback_form.category.id_for_label }}-error" role="alert" class="text-xs font-medium text-tertiary-press">
+      {{ feedback_form.category.errors|join:", " }}
+    </p>
+    {% endif %}
+  </div>
+
+  <div class="space-y-1.5">
+    <div class="flex items-center justify-between gap-2">
+      <label for="{{ feedback_form.message.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
+        {{ feedback_form.message.label }} <span class="text-tertiary">*</span>
+      </label>
+      <span class="font-mono text-xs text-muted-foreground" x-text="msgLen + ' / 2000'">0 / 2000</span>
+    </div>
+    <textarea
+      id="{{ feedback_form.message.id_for_label }}"
+      name="{{ feedback_form.message.html_name }}"
+      rows="5"
+      maxlength="2000"
+      required
+      @input="msgLen = $el.value.length"
+      placeholder="Tuliskan kritik, usulan fitur baru, atau kendala yang kamu temui. Jika terkait tampilan tertentu, sertakan detail halaman tautan nya (misal: /projects/ atau /talents/edit/)."
+      aria-describedby="{{ feedback_form.message.id_for_label }}-hint{% if feedback_form.message.errors %} {{ feedback_form.message.id_for_label }}-error{% endif %}"
+      {% if feedback_form.message.errors %}aria-invalid="true"{% endif %}
+      class="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm leading-relaxed text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+    >{{ feedback_form.message.value|default:'' }}</textarea>
+    <p id="{{ feedback_form.message.id_for_label }}-hint" class="text-xs text-muted-foreground">
+      Untuk masukan terkait bug atau tampilan tertentu, lampirkan nama halaman atau tautan agar tim mudah menelusurinya.
+    </p>
+    {% if feedback_form.message.errors %}
+    <p id="{{ feedback_form.message.id_for_label }}-error" role="alert" class="text-xs font-medium text-tertiary-press">
+      {{ feedback_form.message.errors|join:", " }}
+    </p>
+    {% endif %}
+  </div>
+
+  <div class="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+    <button
+      type="submit"
+      :disabled="submitting"
+      class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      <span x-show="!submitting">Kirim Feedback</span>
+      <span x-show="submitting" x-cloak>Mengirim...</span>
+    </button>
+  </div>
+</form>
+
+<section class="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8" aria-labelledby="recent-feedbacks-heading">
+  <div class="space-y-1">
+    <h2 id="recent-feedbacks-heading" class="font-heading text-lg font-semibold text-card-foreground">
+      Riwayat Masukanmu
+    </h2>
+    <p class="text-xs text-muted-foreground">
+      Menampilkan hingga 10 masukan terakhir yang kamu kirimkan.
+    </p>
+  </div>
+
+  {% if recent_feedbacks %}
+  <ul class="space-y-3">
+    {% for item in recent_feedbacks %}
+    <li class="space-y-2 rounded-xl border border-border bg-surface p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="inline-flex rounded-full bg-secondary-tint px-2.5 py-0.5 text-xs font-semibold text-secondary-text">
+          {{ item.get_category_display }}
+        </span>
+        <time datetime="{{ item.created_at|date:'c' }}" class="font-mono text-xs text-muted-foreground">
+          {{ item.created_at|date:"d M Y H:i" }}
+        </time>
+      </div>
+      <p class="whitespace-pre-line text-sm leading-relaxed text-foreground">{{ item.message }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
+    Kamu belum pernah mengirim kritik atau saran.
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

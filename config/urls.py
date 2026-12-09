@@ -28,6 +28,7 @@ urlpatterns = [
     path('recruitments/', include('apps.projects.urls')),
     path('portfolio/', include('apps.portfolio.urls')),
     path('manage/', include('apps.core.manage_urls')),
+    path('support/', include('apps.support.urls')),
     path('community/', community_directory_view, name='community'),
     path('showcase/', showcase_list_view, name='showcase_list'),
     path('showcase/<uuid:pk>/', showcase_detail_view, name='showcase_detail'),
