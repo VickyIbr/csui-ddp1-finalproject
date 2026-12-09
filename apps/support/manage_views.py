@@ -37,7 +37,6 @@ def manage_feedback_list_view(request):
     if search_query:
         qs = qs.filter(
             Q(message__icontains=search_query)
-            | Q(page_url__icontains=search_query)
             | Q(user__username__icontains=search_query)
             | Q(user__email__icontains=search_query)
         )
