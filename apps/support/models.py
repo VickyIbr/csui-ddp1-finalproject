@@ -2,7 +2,6 @@ import urllib.parse
 import uuid
 
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -28,13 +27,7 @@ class Feedback(models.Model):
         choices=FeedbackCategory.choices,
         db_index=True,
     )
-    rating = models.PositiveSmallIntegerField(
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(5)],
-    )
     message = models.TextField(max_length=2000)
-    page_url = models.CharField(max_length=300, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
