@@ -113,11 +113,27 @@ class PortfolioProject(models.Model):
                     'Proyek yang disembunyikan dari portofolio tidak dapat ditampilkan di Pameran.'
                 )
             })
+        if not self._state.adding and not self.hide_from_showcase and not self.images.exists():
+            raise ValidationError({
+                'hide_from_showcase': (
+                    'Unggah minimal 1 foto dokumentasi karya agar proyek dapat ditampilkan di Halaman Pameran.'
+                )
+            })
+
+    @property
+    def has_documentation(self) -> bool:
+        """Return True if at least 1 documentation image is attached (prefetch-safe)."""
+        prefetched = getattr(self, '_prefetched_objects_cache', None)
+        if prefetched and 'images' in prefetched:
+            return len(prefetched['images']) > 0
+        if self._state.adding or not self.pk:
+            return False
+        return self.images.exists()
 
     @property
     def is_shown_in_showcase(self) -> bool:
-        """Return True only when visible on portfolio and not opted out of Showcase."""
-        return bool(self.is_visible and not self.hide_from_showcase)
+        """Return True only when visible, opted in, and has at least 1 documentation image."""
+        return bool(self.is_visible and not self.hide_from_showcase and self.has_documentation)
 
     @property
     def project_url_label(self) -> str:
