@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 
-from apps.support.forms import FeedbackForm, HelpRequestForm
-from apps.support.models import FeedbackCategory, HelpCategory
+from apps.support.forms import FeedbackForm, HelpRequestAdminUpdateForm, HelpRequestForm
+from apps.support.models import FeedbackCategory, HelpCategory, HelpRequestStatus
 
 
 class FeedbackFormTests(SimpleTestCase):
@@ -80,3 +80,24 @@ class HelpRequestFormTests(SimpleTestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('contact_email', form.errors)
         self.assertIn('subject', form.errors)
+
+
+class HelpRequestAdminUpdateFormTests(SimpleTestCase):
+    def test_admin_update_form_accepts_valid_status_and_rejects_unknown_status(self):
+        ok_form = HelpRequestAdminUpdateForm(
+            data={
+                'status': HelpRequestStatus.RESOLVED,
+                'admin_notes': '  Sudah dibalas melalui email resmi.  ',
+            }
+        )
+        self.assertTrue(ok_form.is_valid(), ok_form.errors)
+        self.assertEqual(ok_form.cleaned_data['admin_notes'], 'Sudah dibalas melalui email resmi.')
+
+        bad_form = HelpRequestAdminUpdateForm(
+            data={
+                'status': 'INVALID',
+                'admin_notes': '',
+            }
+        )
+        self.assertFalse(bad_form.is_valid())
+        self.assertIn('status', bad_form.errors)

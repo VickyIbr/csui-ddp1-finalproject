@@ -2,7 +2,7 @@ import urllib.parse
 
 from django import forms
 
-from apps.support.models import FeedbackCategory, HelpCategory
+from apps.support.models import FeedbackCategory, HelpCategory, HelpRequestStatus
 
 
 def _require_non_blank(value: str, label: str) -> str:
@@ -110,3 +110,22 @@ class HelpRequestForm(forms.Form):
 
     def clean_message(self) -> str:
         return _require_non_blank(self.cleaned_data.get('message', ''), 'Detail kendala')
+
+
+class HelpRequestAdminUpdateForm(forms.Form):
+    """Admin triage form for updating HelpRequest status and internal notes."""
+
+    status = forms.ChoiceField(
+        label='Status',
+        choices=HelpRequestStatus.choices,
+        error_messages={'required': 'Status wajib dipilih.'},
+    )
+    admin_notes = forms.CharField(
+        label='Catatan Internal Admin',
+        max_length=2000,
+        required=False,
+        widget=forms.Textarea(attrs={'rows': 2}),
+    )
+
+    def clean_admin_notes(self) -> str:
+        return (self.cleaned_data.get('admin_notes') or '').strip()
