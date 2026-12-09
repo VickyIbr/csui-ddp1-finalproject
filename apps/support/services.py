@@ -30,16 +30,12 @@ def create_feedback(
     user,
     category: str,
     message: str,
-    rating: int | None = None,
-    page_url: str = '',
 ) -> Feedback:
     """Persist one-way Feedback submitted by an authenticated user."""
     return Feedback.objects.create(
         user=user,
         category=category,
-        rating=rating,
         message=message.strip(),
-        page_url=page_url.strip(),
     )
 
 

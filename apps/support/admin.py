@@ -5,9 +5,9 @@ from apps.support.models import Feedback, HelpRequest
 
 @admin.register(Feedback)
 class FeedbackAdmin(admin.ModelAdmin):
-    list_display = ('category', 'rating', 'user', 'page_url', 'created_at')
-    list_filter = ('category', 'rating')
-    search_fields = ('message', 'page_url', 'user__username', 'user__email')
+    list_display = ('category', 'user', 'created_at')
+    list_filter = ('category',)
+    search_fields = ('message', 'user__username', 'user__email')
     readonly_fields = ('id', 'created_at')
     raw_id_fields = ('user',)
 
