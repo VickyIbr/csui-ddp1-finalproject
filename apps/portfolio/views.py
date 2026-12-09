@@ -298,14 +298,18 @@ def portfolio_project_reorder_view(request):
 @user_role_required
 @require_POST
 def portfolio_project_visibility_view(request, pk: uuid.UUID):
-    """Toggle public visibility on an owned PortfolioProject (used to hide synced projects)."""
+    """Toggle public visibility on an owned PortfolioProject (cascades showcase opt-out when hidden)."""
     item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
     item.is_visible = not item.is_visible
-    item.save(update_fields=['is_visible', 'updated_at'])
+    update_fields = ['is_visible', 'updated_at']
+    if not item.is_visible and not item.hide_from_showcase:
+        item.hide_from_showcase = True
+        update_fields.append('hide_from_showcase')
+    item.save(update_fields=update_fields)
     if item.is_visible:
         messages.success(request, 'Proyek kembali ditampilkan di profil publik.')
     else:
-        messages.info(request, 'Proyek disembunyikan dari profil publik.')
+        messages.info(request, 'Proyek disembunyikan dari profil publik dan Pameran.')
     return redirect('portfolio:editor')
 
 

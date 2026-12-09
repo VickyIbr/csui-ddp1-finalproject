@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.urls import reverse
 
 from apps.accounts.models import UserProfile
 from apps.portfolio.forms import PortfolioProjectForm
@@ -130,3 +131,44 @@ class PortfolioProjectFormShowcaseTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('hide_from_showcase', form.errors)
         self.assertIn('visibilitas portofolio', form.errors['hide_from_showcase'][0])
+
+
+class PortfolioVisibilityCascadeTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='showcase.cascade')
+        UserProfile.objects.create(
+            user=self.user,
+            display_name='Cascade User',
+            contact_email='cascade@ui.ac.id',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            slug='cascade.user',
+        )
+        self.project = PortfolioProject.objects.create(
+            user=self.user,
+            title='Proyek Cascade',
+            description='Visibilitas berantai.',
+            is_visible=True,
+            hide_from_showcase=False,
+        )
+
+    def test_hiding_from_portfolio_also_hides_from_showcase(self):
+        self.client.force_login(self.user)
+        res = self.client.post(reverse('portfolio:project_visibility', args=[self.project.id]))
+        self.assertRedirects(res, reverse('portfolio:editor'))
+        self.project.refresh_from_db()
+        self.assertFalse(self.project.is_visible)
+        self.assertTrue(self.project.hide_from_showcase)
+
+    def test_restoring_portfolio_visibility_keeps_showcase_opt_out_safe(self):
+        self.project.is_visible = False
+        self.project.hide_from_showcase = True
+        self.project.save(update_fields=['is_visible', 'hide_from_showcase'])
+
+        self.client.force_login(self.user)
+        res = self.client.post(reverse('portfolio:project_visibility', args=[self.project.id]))
+        self.assertRedirects(res, reverse('portfolio:editor'))
+        self.project.refresh_from_db()
+        self.assertTrue(self.project.is_visible)
+        self.assertTrue(self.project.hide_from_showcase)
