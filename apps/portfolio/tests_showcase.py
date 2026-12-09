@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -528,3 +530,273 @@ class ShowcaseQueryServiceTests(TestCase):
             list(get_public_showcase_queryset('TidakAdaHasil').values_list('id', flat=True)),
             [],
         )
+
+
+class ShowcasePublicViewTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user_a = User.objects.create_user(username='pub.a')
+        UserProfile.objects.create(
+            user=self.user_a,
+            display_name='Citra Lestari',
+            contact_email='citra.rahasia@ui.ac.id',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            slug='citra.ui',
+        )
+        self.user_no_slug = User.objects.create_user(username='pub.noslug')
+        UserProfile.objects.create(
+            user=self.user_no_slug,
+            display_name='Deni Tanpa Slug',
+            contact_email='deni.rahasia@ui.ac.id',
+            faculty='Fakultas Ekonomi dan Bisnis',
+            study_program='Manajemen',
+            slug=None,
+        )
+        self.user_takedown = User.objects.create_user(username='pub.td')
+        UserProfile.objects.create(
+            user=self.user_takedown,
+            display_name='Takedown Creator',
+            contact_email='td.rahasia@ui.ac.id',
+            slug='td.creator',
+            is_portfolio_taken_down=True,
+        )
+        self.user_inactive = User.objects.create_user(username='pub.inact', is_active=False)
+        UserProfile.objects.create(
+            user=self.user_inactive,
+            display_name='Inactive Creator',
+            contact_email='inact@ui.ac.id',
+            slug='inact.creator',
+        )
+        self.user_admin = User.objects.create_user(username='pub.adm')
+        UserProfile.objects.create(
+            user=self.user_admin,
+            account_role=AccountRole.ADMIN,
+            display_name='Admin Creator',
+            contact_email='adm@ui.ac.id',
+        )
+
+        self.visible_repo = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='Aplikasi Jadwal Kuliah',
+            description='Sinkronisasi jadwal SIAK.',
+            role_title='Lead Engineer',
+            project_url='https://github.com/citra/jadwal',
+        )
+        self.visible_no_slug = PortfolioProject.objects.create(
+            user=self.user_no_slug,
+            title='Analisis UMKM Kampus',
+            description='Riset UMKM sekitar Depok.',
+            project_url='https://umkm.example.id',
+        )
+        self.hidden_opt_out = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='Proyek Rahasia Opt-Out',
+            description='Disembunyikan dari pameran.',
+            hide_from_showcase=True,
+        )
+        self.hidden_portfolio = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='Proyek Portofolio Nonaktif',
+            description='Tidak tampil di portofolio.',
+            is_visible=False,
+            hide_from_showcase=True,
+        )
+        self.takedown_portfolio_item = PortfolioProject.objects.create(
+            user=self.user_takedown,
+            title='Karya Portofolio Takedown',
+            description='Harus tersembunyi.',
+        )
+        taken_down_proj = Project.objects.create(
+            initiator=self.user_a,
+            title='Proyek Rekrutmen Takedown',
+            problem_statement='Masalah',
+            target_output='Output',
+            state=ProjectState.COMPLETED,
+            is_work_finished=True,
+            is_taken_down=True,
+        )
+        self.takedown_source_item = PortfolioProject.objects.create(
+            user=self.user_a,
+            source_project=taken_down_proj,
+            title='Karya Sumber Takedown',
+            description='Harus tersembunyi.',
+        )
+        self.inactive_item = PortfolioProject.objects.create(
+            user=self.user_inactive,
+            title='Karya Akun Nonaktif',
+            description='Harus tersembunyi.',
+        )
+        self.admin_item = PortfolioProject.objects.create(
+            user=self.user_admin,
+            title='Karya Akun Admin',
+            description='Harus tersembunyi.',
+        )
+
+    def test_anonymous_can_access_showcase_list_without_redirect(self):
+        res = self.client.get(reverse('showcase_list'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Aplikasi Jadwal Kuliah')
+        self.assertContains(res, 'Analisis UMKM Kampus')
+        self.assertNotContains(res, 'Proyek Rahasia Opt-Out')
+        self.assertNotContains(res, 'Proyek Portofolio Nonaktif')
+        self.assertNotContains(res, 'Karya Portofolio Takedown')
+        self.assertNotContains(res, 'Karya Sumber Takedown')
+        self.assertNotContains(res, 'Karya Akun Nonaktif')
+        self.assertNotContains(res, 'Karya Akun Admin')
+        self.assertNotContains(res, 'citra.rahasia@ui.ac.id')
+        self.assertNotContains(res, 'deni.rahasia@ui.ac.id')
+
+    def test_showcase_list_renders_column_and_grid_view_controls(self):
+        res = self.client.get(reverse('showcase_list'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'cm_showcase_view')
+        self.assertContains(res, "setView('list')")
+        self.assertContains(res, "setView('grid')")
+        self.assertContains(res, 'Tampilan kolom')
+        self.assertContains(res, 'Tampilan grid')
+
+    def test_showcase_list_handles_creator_without_slug(self):
+        res = self.client.get(reverse('showcase_list'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Deni Tanpa Slug')
+        self.assertContains(res, 'Fakultas Ekonomi dan Bisnis')
+
+    def test_showcase_list_htmx_search_and_empty_state(self):
+        res = self.client.get(
+            f"{reverse('showcase_list')}?q=Jadwal",
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, '<!DOCTYPE html>')
+        self.assertContains(res, 'Aplikasi Jadwal Kuliah')
+        self.assertNotContains(res, 'Analisis UMKM Kampus')
+        self.assertEqual(res['HX-Push-Url'], '/showcase/?q=Jadwal')
+
+        empty_res = self.client.get(
+            f"{reverse('showcase_list')}?q=KataKunciTidakAda",
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(empty_res.status_code, 200)
+        self.assertContains(empty_res, 'Tidak ada karya yang cocok dengan')
+        self.assertContains(empty_res, 'Reset Pencarian')
+
+
+class ShowcaseDetailViewTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user_a = User.objects.create_user(username='det.a')
+        UserProfile.objects.create(
+            user=self.user_a,
+            display_name='Dewi Anggraini',
+            contact_email='dewi.rahasia@ui.ac.id',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            slug='dewi.ui',
+        )
+        self.user_no_slug = User.objects.create_user(username='det.noslug')
+        UserProfile.objects.create(
+            user=self.user_no_slug,
+            display_name='Eka Tanpa Slug',
+            contact_email='eka.rahasia@ui.ac.id',
+            faculty='Fakultas Teknik',
+            study_program='Teknik Sipil',
+            slug=None,
+        )
+        self.repo_project = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='UI Route Optimizer',
+            description='Optimasi rute pejalan kaki di kampus.',
+            role_title='Algorithm Lead',
+            project_url='https://github.com/dewi/route-opt',
+        )
+        self.demo_no_slug_project = PortfolioProject.objects.create(
+            user=self.user_no_slug,
+            title='Jembatan Pintar Depok',
+            description='Monitoring getaran jembatan.',
+            project_url='https://jembatan.ui.ac.id',
+        )
+        self.hidden_opt_out = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='Hidden Opt Out',
+            description='Tidak boleh dibuka.',
+            hide_from_showcase=True,
+        )
+        self.hidden_portfolio = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='Hidden Portfolio',
+            description='Tidak boleh dibuka.',
+            is_visible=False,
+            hide_from_showcase=True,
+        )
+
+    def test_showcase_detail_renders_full_page_and_htmx_modal(self):
+        url = reverse('showcase_detail', args=[self.repo_project.id])
+        page_res = self.client.get(url)
+        self.assertEqual(page_res.status_code, 200)
+        self.assertContains(page_res, '<!DOCTYPE html>')
+        self.assertContains(page_res, 'UI Route Optimizer')
+        self.assertContains(page_res, 'Optimasi rute pejalan kaki di kampus.')
+        self.assertContains(page_res, 'Dewi Anggraini')
+        self.assertContains(page_res, 'Lihat Repository')
+        self.assertNotContains(page_res, 'dewi.rahasia@ui.ac.id')
+
+        modal_res = self.client.get(url, HTTP_HX_REQUEST='true')
+        self.assertEqual(modal_res.status_code, 200)
+        self.assertNotContains(modal_res, '<!DOCTYPE html>')
+        self.assertContains(modal_res, 'role="dialog"')
+        self.assertContains(modal_res, 'UI Route Optimizer')
+        self.assertContains(modal_res, 'Lihat Repository')
+        self.assertContains(modal_res, 'Buka Halaman Penuh')
+        self.assertNotContains(modal_res, 'dewi.rahasia@ui.ac.id')
+
+    def test_showcase_detail_renders_demo_label_and_creator_without_slug(self):
+        url = reverse('showcase_detail', args=[self.demo_no_slug_project.id])
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Eka Tanpa Slug')
+        self.assertContains(res, 'Lihat Demo / Tautan')
+        self.assertNotContains(res, 'eka.rahasia@ui.ac.id')
+
+    def test_showcase_detail_returns_404_for_hidden_moderated_or_missing(self):
+        user_td = get_user_model().objects.create_user(username='det.td')
+        UserProfile.objects.create(
+            user=user_td,
+            display_name='TD',
+            contact_email='td@ui.ac.id',
+            is_portfolio_taken_down=True,
+        )
+        td_item = PortfolioProject.objects.create(
+            user=user_td,
+            title='TD Item',
+            description='Desc',
+        )
+        td_source = Project.objects.create(
+            initiator=self.user_a,
+            title='TD Source',
+            problem_statement='P',
+            target_output='O',
+            state=ProjectState.COMPLETED,
+            is_work_finished=True,
+            is_taken_down=True,
+        )
+        td_source_item = PortfolioProject.objects.create(
+            user=self.user_a,
+            source_project=td_source,
+            title='TD Source Item',
+            description='Desc',
+        )
+        user_inact = get_user_model().objects.create_user(username='det.inact', is_active=False)
+        UserProfile.objects.create(user=user_inact, display_name='Inact', contact_email='i@ui.ac.id')
+        inact_item = PortfolioProject.objects.create(user=user_inact, title='Inact', description='Desc')
+
+        for blocked_id in (
+            self.hidden_opt_out.id,
+            self.hidden_portfolio.id,
+            td_item.id,
+            td_source_item.id,
+            inact_item.id,
+            uuid.uuid4(),
+        ):
+            res = self.client.get(reverse('showcase_detail', args=[blocked_id]))
+            self.assertEqual(res.status_code, 404, f'Expected 404 for {blocked_id}')
