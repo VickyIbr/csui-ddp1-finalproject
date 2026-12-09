@@ -233,3 +233,42 @@ class HelpRequestViewTests(TestCase):
         self.assertNotContains(res, '<script>alert(1)</script>')
         self.assertContains(res, '&lt;script&gt;alert(1)&lt;/script&gt;')
         self.assertNotContains(res, 'Tiket rahasia Eko')
+
+
+class NavigationSupportLinksVisibilityTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='rika',
+            email='rika@ui.ac.id',
+            password='password123',
+        )
+        UserProfile.objects.create(user=self.user, account_role=AccountRole.USER)
+        self.admin = User.objects.create_user(
+            username='admin_nav',
+            email='admin_nav@ui.ac.id',
+            password='password123',
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=self.admin, account_role=AccountRole.ADMIN)
+
+    def test_support_links_visible_only_to_regular_users_including_footer(self):
+        feedback_url = reverse('support:feedback')
+        help_url = reverse('support:help')
+        landing_url = reverse('core:landing')
+
+        anon_html = self.client.get(landing_url).content.decode('utf-8')
+        self.assertNotIn(feedback_url, anon_html)
+        self.assertNotIn(help_url, anon_html)
+
+        self.client.force_login(self.admin)
+        admin_html = self.client.get(landing_url).content.decode('utf-8')
+        self.assertNotIn(feedback_url, admin_html)
+        self.assertNotIn(help_url, admin_html)
+
+        self.client.force_login(self.user)
+        user_html = self.client.get(landing_url).content.decode('utf-8')
+        self.assertIn(feedback_url, user_html)
+        self.assertIn(help_url, user_html)
+        footer_html = user_html.split('<footer', 1)[1]
+        self.assertIn(feedback_url, footer_html)
+        self.assertIn(help_url, footer_html)
