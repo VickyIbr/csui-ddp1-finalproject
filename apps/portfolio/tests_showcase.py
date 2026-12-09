@@ -800,3 +800,16 @@ class ShowcaseDetailViewTests(TestCase):
         ):
             res = self.client.get(reverse('showcase_detail', args=[blocked_id]))
             self.assertEqual(res.status_code, 404, f'Expected 404 for {blocked_id}')
+
+
+class ShowcaseNavigationTests(TestCase):
+    def test_landing_and_showcase_include_pameran_navigation_links(self):
+        landing_res = self.client.get(reverse('core:landing'))
+        self.assertEqual(landing_res.status_code, 200)
+        self.assertContains(landing_res, 'href="/showcase/"')
+        self.assertContains(landing_res, 'Pameran')
+
+        showcase_res = self.client.get(reverse('showcase_list'))
+        self.assertEqual(showcase_res.status_code, 200)
+        self.assertContains(showcase_res, 'href="/showcase/"')
+        self.assertContains(showcase_res, 'aria-current="page"')
