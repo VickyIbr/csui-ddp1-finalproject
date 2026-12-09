@@ -52,6 +52,18 @@ class FeedbackFormTests(SimpleTestCase):
             self.assertFalse(form.is_valid(), f'{bad_url} should fail')
             self.assertIn('page_url', form.errors)
 
+    def test_feedback_form_rejects_malformed_bracketed_page_url_without_crashing(self):
+        for bad_url in ('https://[invalid', 'http://foo]bar'):
+            form = FeedbackForm(
+                data={
+                    'category': FeedbackCategory.BUG,
+                    'page_url': bad_url,
+                    'message': 'Coba URL kurung siku tidak valid.',
+                }
+            )
+            self.assertFalse(form.is_valid(), f'{bad_url} should fail cleanly')
+            self.assertIn('page_url', form.errors)
+
 
 class HelpRequestFormTests(SimpleTestCase):
     def test_help_request_form_valid_and_normalizes_email_whitespace(self):

@@ -59,7 +59,12 @@ class FeedbackForm(forms.Form):
             raise forms.ValidationError('URL halaman harus diawali "/" atau http(s)://.')
         if raw.startswith('/'):
             return raw
-        parsed = urllib.parse.urlsplit(raw)
+        try:
+            parsed = urllib.parse.urlsplit(raw)
+        except ValueError as exc:
+            raise forms.ValidationError(
+                'URL halaman harus berupa path relatif ("/...") atau tautan http(s) yang valid.'
+            ) from exc
         if parsed.scheme.lower() in {'http', 'https'} and parsed.netloc:
             return raw
         raise forms.ValidationError('URL halaman harus berupa path relatif ("/...") atau tautan http(s) yang valid.')
