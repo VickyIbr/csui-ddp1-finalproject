@@ -18,6 +18,7 @@
     openShowcaseModal(detailUrl, triggerEl) {
       this.lastTriggerEl = triggerEl || null;
       this.listUrl = window.location.pathname + window.location.search;
+      document.body.classList.add('overflow-hidden');
       if (window.location.pathname !== detailUrl) {
         window.history.pushState({ showcaseModalUrl: detailUrl }, '', detailUrl);
       }
@@ -25,6 +26,7 @@
     closeShowcaseModal(restoreHistory = true) {
       const root = document.getElementById('showcase-modal-root');
       if (root) root.innerHTML = '';
+      document.body.classList.remove('overflow-hidden');
       if (restoreHistory && window.history.state && window.history.state.showcaseModalUrl) {
         window.history.back();
       } else if (restoreHistory && window.location.pathname !== '{% url "showcase_list" %}') {
@@ -37,6 +39,7 @@
     handlePopState() {
       const state = window.history.state;
       if (state && state.showcaseModalUrl && window.htmx) {
+        document.body.classList.add('overflow-hidden');
         window.htmx.ajax('GET', state.showcaseModalUrl, { target: '#showcase-modal-root', swap: 'innerHTML' });
         return;
       }
