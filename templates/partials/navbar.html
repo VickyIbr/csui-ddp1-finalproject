@@ -39,6 +39,13 @@
       >
         Komunitas
       </a>
+      <a
+        href="{% url 'showcase_list' %}"
+        {% if request.resolver_match.url_name == 'showcase_list' or request.resolver_match.url_name == 'showcase_detail' %}aria-current="page"{% endif %}
+        class="inline-flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring {% if request.resolver_match.url_name == 'showcase_list' or request.resolver_match.url_name == 'showcase_detail' %}bg-white/75 font-semibold text-foreground{% else %}text-muted-foreground hover:text-foreground{% endif %}"
+      >
+        Pameran
+      </a>
     </div>
 
     <span class="hidden h-5 w-px bg-border/80 md:block" aria-hidden="true"></span>
@@ -231,6 +238,14 @@
         class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
       >
         Komunitas
+      </a>
+      <a
+        href="{% url 'showcase_list' %}"
+        @click="mobileMenuOpen = false"
+        {% if request.resolver_match.url_name == 'showcase_list' or request.resolver_match.url_name == 'showcase_detail' %}aria-current="page"{% endif %}
+        class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
+      >
+        Pameran
       </a>
       {% if request.user.is_authenticated %}
       <a
