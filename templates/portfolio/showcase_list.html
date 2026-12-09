@@ -57,24 +57,10 @@
           Pameran Karya Mahasiswa
         </h1>
         <p class="text-sm text-muted-foreground">
-          Jelajahi proyek portofolio dan hasil kolaborasi lintas fakultas mahasiswa UI.
+          Jelajahi proyek portofolio dan hasil kolaborasi.
         </p>
       </div>
-      {% if viewer_is_regular_user %}
-      <a
-        href="{% url 'portfolio:editor' %}"
-        class="cm-btn-sheen inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        Kelola Karya di Studio
-      </a>
-      {% elif not request.user.is_authenticated %}
-      <a
-        href="{% url 'accounts:login' %}"
-        class="cm-btn-sheen inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        Masuk untuk Pamerkan Karya
-      </a>
-      {% endif %}
+      
     </header>
 
     <form
