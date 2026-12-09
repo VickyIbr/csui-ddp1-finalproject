@@ -99,13 +99,13 @@
       maxlength="2000"
       required
       @input="msgLen = $el.value.length"
-      placeholder="Tuliskan kritik, usulan fitur baru, atau kendala yang kamu temui. Jika terkait tampilan tertentu, sertakan detail halaman atau route-nya (misal: /projects/ atau /talents/edit/)."
+      placeholder="Tuliskan kritik, usulan fitur baru, atau kendala yang kamu temui. Jika terkait tampilan tertentu, sertakan detail halaman tautan nya (misal: /projects/ atau /talents/edit/)."
       aria-describedby="{{ feedback_form.message.id_for_label }}-hint{% if feedback_form.message.errors %} {{ feedback_form.message.id_for_label }}-error{% endif %}"
       {% if feedback_form.message.errors %}aria-invalid="true"{% endif %}
       class="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm leading-relaxed text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
     >{{ feedback_form.message.value|default:'' }}</textarea>
     <p id="{{ feedback_form.message.id_for_label }}-hint" class="text-xs text-muted-foreground">
-      Untuk masukan terkait bug atau tampilan tertentu, lampirkan nama halaman atau route agar tim mudah menelusurinya.
+      Untuk masukan terkait bug atau tampilan tertentu, lampirkan nama halaman atau tautan agar tim mudah menelusurinya.
     </p>
     {% if feedback_form.message.errors %}
     <p id="{{ feedback_form.message.id_for_label }}-error" role="alert" class="text-xs font-medium text-tertiary-press">
@@ -154,7 +154,7 @@
   </ul>
   {% else %}
   <p class="rounded-xl border border-dashed border-border bg-surface p-5 text-sm text-muted-foreground">
-    Kamu belum pernah mengirim kritik atau saran. Masukan pertamamu akan tercatat di sini.
+    Kamu belum pernah mengirim kritik atau saran.
   </p>
   {% endif %}
 </section>
