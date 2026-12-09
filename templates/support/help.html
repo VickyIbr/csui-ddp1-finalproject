@@ -20,10 +20,6 @@
   </a>
 </header>
 
-<div role="note" class="rounded-2xl border border-secondary/25 bg-secondary-tint px-5 py-4 text-sm font-medium text-secondary-text">
-  Percakapan lanjutan dilakukan di luar aplikasi melalui email. Kami mengisi email balasan secara otomatis dari akunmu, tetapi kamu bebas mengubahnya ke alamat email lain sebelum mengirim.
-</div>
-
 <form
   id="support-help-form"
   method="post"
@@ -82,7 +78,7 @@
       >
       <p id="{{ help_form.contact_email.id_for_label }}-hint" class="text-xs text-muted-foreground">
         {% if default_contact_email %}
-        Terisi otomatis dari akunmu ({{ default_contact_email }}). Kamu dapat menggantinya tanpa mengubah profilmu.
+        Masukkan alamat email aktif yang bisa dihubungi tim kami, percakapan lanjutan akan dilakukan melalui email.
         {% else %}
         Akunmu belum memiliki email tersimpan. Masukkan alamat email aktif yang bisa dihubungi tim kami.
         {% endif %}
@@ -215,7 +211,7 @@
       </div>
       <h3 class="font-heading text-sm font-semibold text-foreground">{{ item.subject }}</h3>
       <p class="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{{ item.message }}</p>
-      <p class="font-mono text-xs text-muted-foreground">Email balasan: {{ item.contact_email }}</p>
+      <p class="font-mono text-xs text-muted-foreground">Kontak (Alamat Email): {{ item.contact_email }}</p>
     </li>
     {% endfor %}
   </ul>
