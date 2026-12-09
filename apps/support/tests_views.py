@@ -3,7 +3,13 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import AccountRole, UserProfile
-from apps.support.models import Feedback, FeedbackCategory
+from apps.support.models import (
+    Feedback,
+    FeedbackCategory,
+    HelpCategory,
+    HelpRequest,
+    HelpRequestStatus,
+)
 
 User = get_user_model()
 
@@ -104,3 +110,126 @@ class FeedbackViewTests(TestCase):
         self.assertContains(response, 'role="alert"')
         self.assertContains(response, 'Periksa kembali isian formulir berikut:')
         self.assertEqual(Feedback.objects.count(), 0)
+
+
+class HelpRequestViewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='dina',
+            email='sso.dina@ui.ac.id',
+            password='password123',
+        )
+        self.profile = UserProfile.objects.create(
+            user=self.user,
+            account_role=AccountRole.USER,
+            contact_email='kontak.dina@ui.ac.id',
+        )
+        self.other_user = User.objects.create_user(
+            username='eko',
+            email='eko@ui.ac.id',
+            password='password123',
+        )
+        UserProfile.objects.create(user=self.other_user, account_role=AccountRole.USER)
+        self.admin = User.objects.create_user(
+            username='admin2',
+            email='admin2@ui.ac.id',
+            password='password123',
+            is_staff=True,
+        )
+        UserProfile.objects.create(user=self.admin, account_role=AccountRole.ADMIN)
+        self.superadmin = User.objects.create_user(
+            username='super2',
+            email='super2@ui.ac.id',
+            password='password123',
+            is_staff=True,
+            is_superuser=True,
+        )
+        UserProfile.objects.create(user=self.superadmin, account_role=AccountRole.SUPER_ADMIN)
+
+    def test_anonymous_redirected_and_admin_forbidden(self):
+        url = reverse('support:help')
+        anon_res = self.client.get(url)
+        self.assertEqual(anon_res.status_code, 302)
+        self.assertEqual(anon_res['Location'], f'/accounts/login/?next={url}')
+
+        for actor in (self.admin, self.superadmin):
+            self.client.force_login(actor)
+            self.assertEqual(self.client.get(url).status_code, 403)
+            self.assertEqual(
+                self.client.post(
+                    url,
+                    {
+                        'contact_email': 'admin@ui.ac.id',
+                        'category': HelpCategory.OTHER,
+                        'subject': 'Tes',
+                        'message': 'Tes',
+                    },
+                ).status_code,
+                403,
+            )
+
+    def test_email_autofill_priority_and_override_does_not_mutate_profile(self):
+        url = reverse('support:help')
+        self.client.force_login(self.user)
+        res1 = self.client.get(url)
+        self.assertEqual(res1.status_code, 200)
+        self.assertContains(res1, 'value="kontak.dina@ui.ac.id"')
+
+        self.profile.contact_email = ''
+        self.profile.save(update_fields=['contact_email'])
+        res2 = self.client.get(url)
+        self.assertContains(res2, 'value="sso.dina@ui.ac.id"')
+
+        orphan = User.objects.create_user(
+            username='orphan2',
+            email='orphan2@ui.ac.id',
+            password='password123',
+        )
+        self.client.force_login(orphan)
+        res3 = self.client.get(url)
+        self.assertEqual(res3.status_code, 200)
+        self.assertContains(res3, 'value="orphan2@ui.ac.id"')
+
+        self.profile.contact_email = 'kontak.dina@ui.ac.id'
+        self.profile.save(update_fields=['contact_email'])
+        self.client.force_login(self.user)
+        post_res = self.client.post(
+            url,
+            {
+                'contact_email': 'pribadi@gmail.com',
+                'category': HelpCategory.PROFILE,
+                'subject': 'Ganti username',
+                'message': 'Mohon bantu ubah username portofolio.',
+            },
+        )
+        self.assertEqual(post_res.status_code, 302)
+        ticket = HelpRequest.objects.get(user=self.user)
+        self.assertEqual(ticket.contact_email, 'pribadi@gmail.com')
+        self.assertEqual(ticket.status, HelpRequestStatus.OPEN)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.contact_email, 'kontak.dina@ui.ac.id')
+
+    def test_help_request_escapes_script_payload_and_isolates_user_history(self):
+        HelpRequest.objects.create(
+            user=self.other_user,
+            contact_email='eko@ui.ac.id',
+            category=HelpCategory.ACCOUNT,
+            subject='Tiket rahasia Eko',
+            message='Detail rahasia Eko.',
+        )
+        self.client.force_login(self.user)
+        url = reverse('support:help')
+        self.client.post(
+            url,
+            {
+                'contact_email': 'kontak.dina@ui.ac.id',
+                'category': HelpCategory.OTHER,
+                'subject': '<script>alert(1)</script>',
+                'message': 'Isi dengan <b>tag</b> dan <script>alert(2)</script>',
+            },
+        )
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, '<script>alert(1)</script>')
+        self.assertContains(res, '&lt;script&gt;alert(1)&lt;/script&gt;')
+        self.assertNotContains(res, 'Tiket rahasia Eko')
