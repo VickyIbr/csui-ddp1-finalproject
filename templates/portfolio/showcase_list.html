@@ -15,22 +15,40 @@
       this.viewMode = mode;
       localStorage.setItem('cm_showcase_view', mode);
     },
+    openShowcaseModal(detailUrl, triggerEl) {
+      this.lastTriggerEl = triggerEl || null;
+      this.listUrl = window.location.pathname + window.location.search;
+      if (window.location.pathname !== detailUrl) {
+        window.history.pushState({ showcaseModalUrl: detailUrl }, '', detailUrl);
+      }
+    },
     closeShowcaseModal(restoreHistory = true) {
       const root = document.getElementById('showcase-modal-root');
       if (root) root.innerHTML = '';
-      if (restoreHistory && window.location.pathname !== '{% url "showcase_list" %}') {
-        window.history.pushState({}, '', this.listUrl || '{% url "showcase_list" %}');
+      if (restoreHistory && window.history.state && window.history.state.showcaseModalUrl) {
+        window.history.back();
+      } else if (restoreHistory && window.location.pathname !== '{% url "showcase_list" %}') {
+        window.history.replaceState({}, '', this.listUrl || '{% url "showcase_list" %}');
       }
       if (this.lastTriggerEl && typeof this.lastTriggerEl.focus === 'function') {
         this.lastTriggerEl.focus();
       }
+    },
+    handlePopState() {
+      const state = window.history.state;
+      if (state && state.showcaseModalUrl && window.htmx) {
+        window.htmx.ajax('GET', state.showcaseModalUrl, { target: '#showcase-modal-root', swap: 'innerHTML' });
+        return;
+      }
+      this.listUrl = window.location.pathname + window.location.search;
+      this.closeShowcaseModal(false);
     }
   }"
   @htmx:before-request.window="htmxError = false; loading = true"
   @htmx:after-request.window="loading = false"
   @htmx:response-error.window="loading = false; htmxError = true"
   @htmx:send-error.window="loading = false; htmxError = true"
-  @popstate.window="if (window.location.pathname === '{% url "showcase_list" %}') { listUrl = window.location.pathname + window.location.search; closeShowcaseModal(false); }"
+  @popstate.window="handlePopState()"
 >
   <div class="mx-auto max-w-6xl space-y-8 px-4 sm:px-6 lg:px-8">
     <header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
@@ -65,7 +83,7 @@
       action="{% url 'showcase_list' %}"
       class="cm-soft-gradient-panel flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-subtle"
     >
-      <div class="relative flex-1">
+      <div class="relative min-w-0 flex-1">
         <label for="showcase-q" class="sr-only">Cari Pameran Karya</label>
         <input
           id="showcase-q"

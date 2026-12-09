@@ -11,9 +11,8 @@
         hx-get="{% url 'showcase_detail' item.id %}"
         hx-target="#showcase-modal-root"
         hx-swap="innerHTML"
-        hx-push-url="true"
         hx-indicator="#showcase-loading"
-        @click="lastTriggerEl = $el; listUrl = window.location.pathname + window.location.search"
+        @click="openShowcaseModal('{% url 'showcase_detail' item.id %}', $el)"
         :class="viewMode === 'list' ? 'aspect-4/3 w-full md:w-64 md:shrink-0' : 'aspect-4/3 w-full'"
         class="group relative block shrink-0 overflow-hidden border-b border-border bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:border-b-0"
         aria-label="Lihat detail karya {{ item.title }}"
@@ -55,10 +54,9 @@
               hx-get="{% url 'showcase_detail' item.id %}"
               hx-target="#showcase-modal-root"
               hx-swap="innerHTML"
-              hx-push-url="true"
               hx-indicator="#showcase-loading"
-              @click="lastTriggerEl = $el; listUrl = window.location.pathname + window.location.search"
-              class="cursor-pointer hover:text-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              @click="openShowcaseModal('{% url 'showcase_detail' item.id %}', $el)"
+              class="inline-flex min-h-11 cursor-pointer items-center hover:text-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {{ item.title }}
             </a>
@@ -96,7 +94,7 @@
               {% if creator.slug %}
               <a
                 href="{% url 'public_profile' creator.slug %}"
-                class="block truncate font-mono text-xs text-secondary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                class="inline-flex min-h-11 max-w-full items-center truncate font-mono text-xs text-secondary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 @{{ creator.slug }}
               </a>
@@ -112,9 +110,8 @@
               hx-get="{% url 'showcase_detail' item.id %}"
               hx-target="#showcase-modal-root"
               hx-swap="innerHTML"
-              hx-push-url="true"
               hx-indicator="#showcase-loading"
-              @click="lastTriggerEl = $el; listUrl = window.location.pathname + window.location.search"
+              @click="openShowcaseModal('{% url 'showcase_detail' item.id %}', $el)"
               class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Lihat Detail
