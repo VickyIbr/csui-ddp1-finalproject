@@ -10,6 +10,7 @@
     lightboxImages: [],
     lightboxTitle: '',
     lightboxIdx: 0,
+    lastGalleryTriggerEl: null,
     openLightbox(btnEl, title) {
       const container = btnEl.closest('[data-gallery]');
       if (!container) return;
@@ -17,7 +18,31 @@
       this.lightboxImages = buttons.map((b) => b.dataset.lightboxSrc);
       this.lightboxIdx = Math.max(0, buttons.indexOf(btnEl));
       this.lightboxTitle = title || 'Dokumentasi Proyek';
+      this.lastGalleryTriggerEl = btnEl;
       this.lightboxOpen = true;
+      this.$nextTick(() => this.$refs.lightboxCloseBtn && this.$refs.lightboxCloseBtn.focus());
+    },
+    closeLightbox() {
+      this.lightboxOpen = false;
+      if (this.lastGalleryTriggerEl && typeof this.lastGalleryTriggerEl.focus === 'function') {
+        this.$nextTick(() => this.lastGalleryTriggerEl.focus());
+      }
+    },
+    trapLightboxTab(e) {
+      if (!this.lightboxOpen || !this.$refs.lightboxDialog) return;
+      const focusables = Array.from(
+        this.$refs.lightboxDialog.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex=&quot;-1&quot;])')
+      );
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !this.$refs.lightboxDialog.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !this.$refs.lightboxDialog.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
     },
     prevImg() {
       if (!this.lightboxImages.length) return;
@@ -28,7 +53,8 @@
       this.lightboxIdx = (this.lightboxIdx + 1) % this.lightboxImages.length;
     }
   }"
-  @keydown.escape.window="lightboxOpen = false"
+  @keydown.escape.window="if (lightboxOpen) closeLightbox()"
+  @keydown.tab.window="trapLightboxTab($event)"
   @keydown.arrow-left.window="if (lightboxOpen) prevImg()"
   @keydown.arrow-right.window="if (lightboxOpen) nextImg()"
 >
@@ -136,7 +162,7 @@
                 >
                 <p class="text-xs font-semibold text-foreground">
                   {% if rev.reviewer.profile.slug %}
-                  <a href="{% url 'public_profile' rev.reviewer.profile.slug %}" class="hover:text-secondary-text hover:underline">
+                  <a href="{% url 'public_profile' rev.reviewer.profile.slug %}" class="inline-flex min-h-11 items-center hover:text-secondary-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                     {{ rev.reviewer.profile.full_name|default:rev.reviewer.username }}
                   </a>
                   {% else %}
@@ -196,13 +222,14 @@
 
   <!-- Lightbox Modal for 4:3 Documentation -->
   <div
+    x-ref="lightboxDialog"
     x-show="lightboxOpen"
     x-cloak
     class="fixed inset-0 z-50 flex items-center justify-center bg-foreground/85 p-4 backdrop-blur-xs"
     role="dialog"
     aria-modal="true"
     aria-label="Galeri dokumentasi proyek"
-    @click.self="lightboxOpen = false"
+    @click.self="closeLightbox()"
   >
     <div class="relative w-full max-w-4xl space-y-3">
       <div class="flex items-center justify-between gap-3 text-white">
@@ -211,7 +238,8 @@
           <span class="font-mono text-xs" x-text="(lightboxIdx + 1) + ' / ' + lightboxImages.length"></span>
           <button
             type="button"
-            @click="lightboxOpen = false"
+            x-ref="lightboxCloseBtn"
+            @click="closeLightbox()"
             class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             aria-label="Tutup galeri"
           >
