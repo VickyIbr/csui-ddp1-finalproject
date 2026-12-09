@@ -6,6 +6,7 @@ from django.urls import reverse
 from apps.accounts.models import UserProfile
 from apps.portfolio.forms import PortfolioProjectForm
 from apps.portfolio.models import PortfolioProject
+from apps.projects.models import Project, ProjectState
 
 
 class PortfolioProjectShowcaseModelTests(TestCase):
@@ -172,3 +173,156 @@ class PortfolioVisibilityCascadeTests(TestCase):
         self.project.refresh_from_db()
         self.assertTrue(self.project.is_visible)
         self.assertTrue(self.project.hide_from_showcase)
+
+
+class PortfolioStudioShowcaseToggleTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='studio.owner')
+        UserProfile.objects.create(
+            user=self.user,
+            display_name='Studio Owner',
+            contact_email='owner@ui.ac.id',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Sistem Informasi',
+            slug='studio.owner',
+        )
+        self.other = User.objects.create_user(username='studio.other')
+        UserProfile.objects.create(
+            user=self.other,
+            display_name='Other User',
+            contact_email='other@ui.ac.id',
+            faculty='Fakultas Teknik',
+            study_program='Teknik Elektro',
+            slug='studio.other',
+        )
+        self.manual_project = PortfolioProject.objects.create(
+            user=self.user,
+            title='Manual Project',
+            description='Proyek manual.',
+        )
+        self.source_project = Project.objects.create(
+            initiator=self.user,
+            title='Synced CampuMatch Project',
+            problem_statement='Masalah kolaborasi lintas fakultas.',
+            target_output='Aplikasi web.',
+            state=ProjectState.COMPLETED,
+            is_work_finished=True,
+        )
+        self.synced_project = PortfolioProject.objects.create(
+            user=self.user,
+            source_project=self.source_project,
+            title='Synced CampuMatch Project',
+            description='Proyek tersinkronisasi.',
+            role_title='Leader',
+        )
+
+    def test_create_project_via_view_defaults_to_showcase_visible(self):
+        self.client.force_login(self.user)
+        res = self.client.post(
+            reverse('portfolio:project_add'),
+            {
+                'title': 'Proyek Baru Opt-Out',
+                'description': 'Harus otomatis muncul di pameran.',
+            },
+        )
+        self.assertRedirects(res, reverse('portfolio:editor'))
+        created = PortfolioProject.objects.get(title='Proyek Baru Opt-Out')
+        self.assertFalse(created.hide_from_showcase)
+
+    def test_create_project_via_view_with_hide_from_showcase(self):
+        self.client.force_login(self.user)
+        res = self.client.post(
+            reverse('portfolio:project_add'),
+            {
+                'title': 'Proyek Baru Disembunyikan',
+                'description': 'Opt-out dicentang saat buat.',
+                'hide_from_showcase': 'on',
+            },
+        )
+        self.assertRedirects(res, reverse('portfolio:editor'))
+        created = PortfolioProject.objects.get(title='Proyek Baru Disembunyikan')
+        self.assertTrue(created.hide_from_showcase)
+
+    def test_edit_project_can_toggle_hide_from_showcase(self):
+        self.client.force_login(self.user)
+        res = self.client.post(
+            reverse('portfolio:project_edit', args=[self.manual_project.id]),
+            {
+                'title': 'Manual Project Edited',
+                'description': 'Sekarang disembunyikan dari pameran.',
+                'hide_from_showcase': 'on',
+            },
+        )
+        self.assertRedirects(res, reverse('portfolio:editor'))
+        self.manual_project.refresh_from_db()
+        self.assertTrue(self.manual_project.hide_from_showcase)
+
+        res2 = self.client.post(
+            reverse('portfolio:project_edit', args=[self.manual_project.id]),
+            {
+                'title': 'Manual Project Edited',
+                'description': 'Ditampilkan kembali di pameran.',
+            },
+        )
+        self.assertRedirects(res2, reverse('portfolio:editor'))
+        self.manual_project.refresh_from_db()
+        self.assertFalse(self.manual_project.hide_from_showcase)
+
+    def test_edit_project_blocks_unhiding_showcase_when_portfolio_hidden(self):
+        self.manual_project.is_visible = False
+        self.manual_project.hide_from_showcase = True
+        self.manual_project.save(update_fields=['is_visible', 'hide_from_showcase'])
+
+        self.client.force_login(self.user)
+        res = self.client.post(
+            reverse('portfolio:project_edit', args=[self.manual_project.id]),
+            {
+                'title': 'Manual Project',
+                'description': 'Mencoba buka showcase saat portofolio sembunyi.',
+            },
+        )
+        self.assertEqual(res.status_code, 400)
+        self.manual_project.refresh_from_db()
+        self.assertTrue(self.manual_project.hide_from_showcase)
+
+    def test_quick_showcase_toggle_works_for_manual_and_synced_projects(self):
+        self.client.force_login(self.user)
+        for item in (self.manual_project, self.synced_project):
+            res = self.client.post(reverse('portfolio:project_showcase_visibility', args=[item.id]))
+            self.assertRedirects(res, reverse('portfolio:editor'))
+            item.refresh_from_db()
+            self.assertTrue(item.hide_from_showcase)
+
+            res2 = self.client.post(reverse('portfolio:project_showcase_visibility', args=[item.id]))
+            self.assertRedirects(res2, reverse('portfolio:editor'))
+            item.refresh_from_db()
+            self.assertFalse(item.hide_from_showcase)
+
+        # Synced projects remain non-editable via edit form
+        edit_res = self.client.post(
+            reverse('portfolio:project_edit', args=[self.synced_project.id]),
+            {'title': 'Hack', 'description': 'Attempt'},
+        )
+        self.assertEqual(edit_res.status_code, 403)
+
+    def test_quick_showcase_toggle_rejects_showing_when_is_visible_false(self):
+        self.manual_project.is_visible = False
+        self.manual_project.hide_from_showcase = True
+        self.manual_project.save(update_fields=['is_visible', 'hide_from_showcase'])
+
+        self.client.force_login(self.user)
+        res = self.client.post(reverse('portfolio:project_showcase_visibility', args=[self.manual_project.id]))
+        self.assertRedirects(res, reverse('portfolio:editor'))
+        self.manual_project.refresh_from_db()
+        self.assertTrue(self.manual_project.hide_from_showcase)
+
+    def test_quick_showcase_toggle_blocks_non_owner_and_anonymous(self):
+        url = reverse('portfolio:project_showcase_visibility', args=[self.manual_project.id])
+        anon_res = self.client.post(url)
+        self.assertEqual(anon_res.status_code, 302)
+        self.assertIn('/accounts/login/', anon_res['Location'])
+
+        self.client.force_login(self.other)
+        other_res = self.client.post(url)
+        self.assertEqual(other_res.status_code, 404)
