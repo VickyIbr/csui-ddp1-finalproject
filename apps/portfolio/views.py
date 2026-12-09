@@ -316,6 +316,28 @@ def portfolio_project_visibility_view(request, pk: uuid.UUID):
 @login_required
 @user_role_required
 @require_POST
+def portfolio_project_showcase_visibility_view(request, pk: uuid.UUID):
+    """Toggle showcase opt-out on an owned PortfolioProject (manual or synced)."""
+    item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
+    if item.hide_from_showcase and not item.is_visible:
+        messages.error(
+            request,
+            'Tampilkan proyek di profil publik terlebih dahulu sebelum menampilkannya di Pameran.',
+        )
+        return redirect('portfolio:editor')
+
+    item.hide_from_showcase = not item.hide_from_showcase
+    item.save(update_fields=['hide_from_showcase', 'updated_at'])
+    if item.hide_from_showcase:
+        messages.info(request, 'Proyek disembunyikan dari Pameran.')
+    else:
+        messages.success(request, 'Proyek kembali ditampilkan di Pameran.')
+    return redirect('portfolio:editor')
+
+
+@login_required
+@user_role_required
+@require_POST
 def portfolio_project_image_add_view(request, pk: uuid.UUID):
     """Attach one 4:3 documentation image (max 5) to an owned PortfolioProject."""
     item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
