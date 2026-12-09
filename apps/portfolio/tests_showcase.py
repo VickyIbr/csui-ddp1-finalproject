@@ -3,9 +3,10 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import AccountRole, UserProfile
 from apps.portfolio.forms import PortfolioProjectForm
 from apps.portfolio.models import PortfolioProject
+from apps.portfolio.services import get_public_showcase_queryset
 from apps.projects.models import Project, ProjectState
 
 
@@ -396,3 +397,134 @@ class PortfolioStudioTemplateTests(TestCase):
             'Aktifkan tampilan di profil publik terlebih dahulu untuk mengubah opsi Pameran.',
         )
         self.assertContains(res, '<input type="hidden" name="hide_from_showcase" value="on">')
+
+
+class ShowcaseQueryServiceTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user_a = User.objects.create_user(username='svc.a')
+        UserProfile.objects.create(
+            user=self.user_a,
+            display_name='Andi Pratama',
+            contact_email='andi@ui.ac.id',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            slug='andi.pratama',
+        )
+        self.user_no_slug = User.objects.create_user(username='svc.noslug')
+        UserProfile.objects.create(
+            user=self.user_no_slug,
+            display_name='Budi Tanpa Slug',
+            contact_email='budi@ui.ac.id',
+            faculty='Fakultas Teknik',
+            study_program='Teknik Mesin',
+            slug=None,
+        )
+        self.user_takedown = User.objects.create_user(username='svc.takedown')
+        UserProfile.objects.create(
+            user=self.user_takedown,
+            display_name='Takedown User',
+            contact_email='td@ui.ac.id',
+            slug='td.user',
+            is_portfolio_taken_down=True,
+        )
+        self.user_inactive = User.objects.create_user(username='svc.inactive', is_active=False)
+        UserProfile.objects.create(
+            user=self.user_inactive,
+            display_name='Inactive User',
+            contact_email='inactive@ui.ac.id',
+            slug='inactive.user',
+        )
+        self.user_admin = User.objects.create_user(username='svc.admin')
+        UserProfile.objects.create(
+            user=self.user_admin,
+            account_role=AccountRole.ADMIN,
+            display_name='Admin Operator',
+            contact_email='admin@ui.ac.id',
+        )
+
+        self.visible_item = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='Campus Bus Tracker',
+            description='Pelacak bus kuning UI secara real-time.',
+            role_title='Backend Developer',
+            is_visible=True,
+            hide_from_showcase=False,
+        )
+        self.no_slug_item = PortfolioProject.objects.create(
+            user=self.user_no_slug,
+            title='Solar Microgrid UI',
+            description='Simulasi panel surya kampus.',
+            role_title='Researcher',
+            is_visible=True,
+            hide_from_showcase=False,
+        )
+        self.hidden_showcase = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='Hidden Showcase Item',
+            description='Disembunyikan dari pameran.',
+            is_visible=True,
+            hide_from_showcase=True,
+        )
+        self.hidden_portfolio = PortfolioProject.objects.create(
+            user=self.user_a,
+            title='Corrupted Hidden Portfolio',
+            description='Portofolio sembunyi.',
+            is_visible=False,
+            hide_from_showcase=False,
+        )
+        self.takedown_portfolio_item = PortfolioProject.objects.create(
+            user=self.user_takedown,
+            title='Portfolio Takedown Item',
+            description='Tidak boleh muncul.',
+        )
+        self.inactive_user_item = PortfolioProject.objects.create(
+            user=self.user_inactive,
+            title='Inactive User Item',
+            description='Tidak boleh muncul.',
+        )
+        self.admin_item = PortfolioProject.objects.create(
+            user=self.user_admin,
+            title='Admin Item',
+            description='Tidak boleh muncul.',
+        )
+        taken_down_proj = Project.objects.create(
+            initiator=self.user_a,
+            title='Taken Down Source Project',
+            problem_statement='Masalah',
+            target_output='Output',
+            state=ProjectState.COMPLETED,
+            is_work_finished=True,
+            is_taken_down=True,
+        )
+        self.taken_down_source_item = PortfolioProject.objects.create(
+            user=self.user_a,
+            source_project=taken_down_proj,
+            title='Synced Taken Down Item',
+            description='Sumber di-takedown.',
+        )
+
+    def test_queryset_filters_visibility_moderation_and_roles(self):
+        ids = list(get_public_showcase_queryset().values_list('id', flat=True))
+        self.assertEqual(set(ids), {self.no_slug_item.id, self.visible_item.id})
+        # Newest first
+        self.assertEqual(ids[0], self.no_slug_item.id)
+        self.assertEqual(ids[1], self.visible_item.id)
+
+    def test_queryset_search_matches_project_and_creator_fields(self):
+        self.assertEqual(
+            list(get_public_showcase_queryset('Kuning').values_list('id', flat=True)),
+            [self.visible_item.id],
+        )
+        self.assertEqual(
+            list(get_public_showcase_queryset('andi.pratama').values_list('id', flat=True)),
+            [self.visible_item.id],
+        )
+        self.assertEqual(
+            list(get_public_showcase_queryset('Teknik Mesin').values_list('id', flat=True)),
+            [self.no_slug_item.id],
+        )
+        self.assertEqual(
+            list(get_public_showcase_queryset('TidakAdaHasil').values_list('id', flat=True)),
+            [],
+        )

@@ -4,8 +4,10 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.models import AccountRole
 from apps.core.storage import delete_storage_file_safely, process_uploaded_image
 from apps.portfolio.models import (
     MAX_PORTFOLIO_PROJECT_IMAGES,
@@ -166,3 +168,31 @@ def get_public_peer_reviews_by_project(user) -> dict[uuid.UUID, list]:
     for review in reviews:
         grouped.setdefault(review.project_id, []).append(review)
     return grouped
+
+
+def get_public_showcase_queryset(search_query: str = ''):
+    """Return public Showcase PortfolioProject queryset enforcing visibility, role, and moderation."""
+    qs = (
+        PortfolioProject.objects.filter(
+            is_visible=True,
+            hide_from_showcase=False,
+            user__is_active=True,
+            user__profile__account_role=AccountRole.USER,
+            user__profile__is_portfolio_taken_down=False,
+        )
+        .filter(Q(source_project__isnull=True) | Q(source_project__is_taken_down=False))
+        .select_related('user', 'user__profile', 'source_project')
+        .prefetch_related('images')
+    )
+    query = (search_query or '').strip()
+    if query:
+        qs = qs.filter(
+            Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(role_title__icontains=query)
+            | Q(user__profile__display_name__icontains=query)
+            | Q(user__profile__faculty__icontains=query)
+            | Q(user__profile__study_program__icontains=query)
+            | Q(user__profile__slug__icontains=query)
+        )
+    return qs.distinct().order_by('-created_at', '-id')
