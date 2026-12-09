@@ -1,0 +1,142 @@
+{% extends "manage/base_manage.html" %}
+
+{% block title %}Feedback Pengguna | Pengelola CampuMatch{% endblock %}
+
+{% block manage_content %}
+<header class="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+  <div class="space-y-1">
+    <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      Feedback Pengguna
+    </h1>
+    <p class="text-sm text-muted-foreground">
+      Kotak masuk satu arah berisi kritik, laporan kendala tampilan, dan saran fitur dari pengguna kampus.
+    </p>
+  </div>
+  <a
+    href="{% url 'manage:help_list' %}"
+    class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
+    Buka Antrean Bantuan
+  </a>
+</header>
+
+<form
+  method="get"
+  action="{% url 'manage:feedback_list' %}"
+  class="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-card p-4 shadow-subtle sm:grid-cols-12 sm:items-end sm:p-5"
+>
+  <div class="space-y-1.5 sm:col-span-6">
+    <label for="feedback-search-q" class="block cursor-pointer text-xs font-medium text-foreground">
+      Cari isi masukan atau username
+    </label>
+    <input
+      id="feedback-search-q"
+      name="q"
+      type="search"
+      value="{{ search_query }}"
+      placeholder="Cari kata kunci masukan..."
+      class="min-h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+    >
+  </div>
+
+  <div class="space-y-1.5 sm:col-span-4">
+    <label for="feedback-filter-category" class="block cursor-pointer text-xs font-medium text-foreground">
+      Filter Kategori
+    </label>
+    <select
+      id="feedback-filter-category"
+      name="category"
+      class="min-h-11 w-full rounded-xl border border-border bg-surface px-3.5 text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+    >
+      <option value="">Semua Kategori</option>
+      {% for val, label in category_choices %}
+      <option value="{{ val }}" {% if selected_category == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="flex flex-wrap gap-2 sm:col-span-2 sm:justify-end">
+    <button
+      type="submit"
+      class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-none"
+    >
+      Terapkan
+    </button>
+    {% if selected_category or search_query %}
+    <a
+      href="{% url 'manage:feedback_list' %}"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Reset
+    </a>
+    {% endif %}
+  </div>
+</form>
+
+{% if feedbacks %}
+<section aria-label="Daftar feedback pengguna" class="space-y-4">
+  {% for item in feedbacks %}
+  <article class="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-subtle sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="inline-flex rounded-full bg-secondary-tint px-3 py-1 text-xs font-semibold text-secondary-text">
+        {{ item.get_category_display }}
+      </span>
+      <time datetime="{{ item.created_at|date:'c' }}" class="font-mono text-xs text-muted-foreground">
+        {{ item.created_at|date:"d M Y H:i" }}
+      </time>
+    </div>
+
+    <p class="whitespace-pre-line text-sm leading-relaxed text-foreground">{{ item.message }}</p>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+      <span>
+        Pengirim:
+        {% if item.user %}
+        <strong class="font-medium text-foreground">{{ item.user.get_full_name|default:item.user.username }}</strong>
+        (<span class="font-mono">{{ item.user.username }}</span>)
+        {% else %}
+        <span class="font-medium text-foreground">Pengguna terhapus</span>
+        {% endif %}
+      </span>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+{% if page_obj.has_other_pages %}
+<nav aria-label="Navigasi halaman feedback" class="flex flex-wrap items-center justify-between gap-3 pt-2">
+  <p class="font-mono text-xs text-muted-foreground">
+    Halaman {{ page_obj.number }} dari {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} masukan)
+  </p>
+  <div class="flex items-center gap-2">
+    {% if page_obj.has_previous %}
+    <a
+      href="?page={{ page_obj.previous_page_number }}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}"
+      class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Sebelumnya
+    </a>
+    {% endif %}
+    {% if page_obj.has_next %}
+    <a
+      href="?page={{ page_obj.next_page_number }}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}"
+      class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Berikutnya
+    </a>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}
+{% else %}
+<section class="rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
+  {% if selected_category or search_query %}
+  <p class="text-sm font-medium text-foreground">Tidak ada feedback yang cocok dengan filter saat ini.</p>
+  <p class="mt-1 text-xs text-muted-foreground">Coba ubah kata kunci pencarian atau reset filter kategori.</p>
+  {% else %}
+  <p class="text-sm font-medium text-foreground">Belum ada feedback masuk dari pengguna.</p>
+  <p class="mt-1 text-xs text-muted-foreground">Masukan satu arah dari mahasiswa akan otomatis muncul di daftar ini.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

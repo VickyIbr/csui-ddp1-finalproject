@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.core import manage_views
+from apps.support import manage_views as support_manage_views
 
 app_name = 'manage'
 
@@ -42,6 +43,9 @@ urlpatterns = [
     path('catalog/skills/<uuid:pk>/toggle-verified/', manage_views.manage_skill_toggle_verified_view, name='skill_toggle_verified'),
     path('catalog/skills/<uuid:pk>/delete/', manage_views.manage_skill_delete_view, name='skill_delete'),
     path('catalog/categories/<uuid:pk>/delete/', manage_views.manage_category_delete_view, name='category_delete'),
+    path('feedback/', support_manage_views.manage_feedback_list_view, name='feedback_list'),
+    path('help/', support_manage_views.manage_help_list_view, name='help_list'),
+    path('help/<uuid:pk>/update/', support_manage_views.manage_help_update_view, name='help_update'),
     path('admins/', manage_views.manage_admins_view, name='admins'),
     path('admins/<int:pk>/update/', manage_views.manage_admin_update_view, name='admin_update'),
     path(
