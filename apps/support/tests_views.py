@@ -74,17 +74,17 @@ class FeedbackViewTests(TestCase):
         )
         self.client.force_login(self.user)
         url = reverse('support:feedback')
-        get_res = self.client.get(f'{url}?from=/projects/')
+        get_res = self.client.get(url)
         self.assertEqual(get_res.status_code, 200)
-        self.assertContains(get_res, 'value="/projects/"')
+        self.assertContains(get_res, 'sertakan detail halaman atau route-nya')
+        self.assertNotContains(get_res, 'Penilaian Pengalaman')
+        self.assertNotContains(get_res, 'Halaman Terkait')
 
         post_res = self.client.post(
             url,
             {
                 'category': FeedbackCategory.UX,
-                'rating': '5',
-                'page_url': '/projects/',
-                'message': 'Navigasi sangat mudah dipahami.',
+                'message': 'Navigasi di halaman /projects/ sangat mudah dipahami.',
             },
         )
         self.assertEqual(post_res.status_code, 302)
@@ -92,7 +92,7 @@ class FeedbackViewTests(TestCase):
         self.assertEqual(Feedback.objects.filter(user=self.user).count(), 1)
 
         after_res = self.client.get(url)
-        self.assertContains(after_res, 'Navigasi sangat mudah dipahami.')
+        self.assertContains(after_res, 'Navigasi di halaman /projects/ sangat mudah dipahami.')
         self.assertNotContains(after_res, 'Masukan rahasia user lain.')
 
     def test_invalid_feedback_renders_error_summary_and_persists_nothing(self):
@@ -102,7 +102,6 @@ class FeedbackViewTests(TestCase):
             url,
             {
                 'category': FeedbackCategory.BUG,
-                'page_url': 'javascript:alert(1)',
                 'message': '   ',
             },
         )

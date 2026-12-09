@@ -36,8 +36,6 @@ class SupportManageTests(TestCase):
         self.feedback_bug = Feedback.objects.create(
             user=self.user,
             category=FeedbackCategory.BUG,
-            rating=3,
-            page_url='/projects/',
             message='Tombol filter agak sempit di mobile.',
         )
         self.feedback_feature = Feedback.objects.create(
