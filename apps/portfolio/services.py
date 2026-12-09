@@ -81,6 +81,7 @@ def sync_finished_project_to_portfolios(project) -> list[PortfolioProject]:
             is_ongoing=False,
             display_order=order_idx,
             is_visible=True,
+            hide_from_showcase=True,
         )
         synced_items.append(item)
     return synced_items
@@ -139,8 +140,8 @@ def add_portfolio_project_image(
 
 
 @transaction.atomic
-def delete_portfolio_project_image(image: PortfolioProjectImage) -> None:
-    """Delete one 4:3 portfolio image from storage and re-index sibling display_order."""
+def delete_portfolio_project_image(image: PortfolioProjectImage) -> bool:
+    """Delete one 4:3 image, re-index siblings, and auto-hide Showcase if none remain."""
     project_id = image.portfolio_project_id
     delete_storage_file_safely(image.image)
     image.delete()
@@ -153,6 +154,14 @@ def delete_portfolio_project_image(image: PortfolioProjectImage) -> None:
             to_update.append(item)
     if to_update:
         PortfolioProjectImage.objects.bulk_update(to_update, ['display_order'])
+
+    if not remaining:
+        updated = PortfolioProject.objects.filter(
+            pk=project_id,
+            hide_from_showcase=False,
+        ).update(hide_from_showcase=True)
+        return bool(updated)
+    return False
 
 
 def get_public_peer_reviews_by_project(user) -> dict[uuid.UUID, list]:
@@ -176,6 +185,7 @@ def get_public_showcase_queryset(search_query: str = ''):
         PortfolioProject.objects.filter(
             is_visible=True,
             hide_from_showcase=False,
+            images__isnull=False,
             user__is_active=True,
             user__profile__account_role=AccountRole.USER,
             user__profile__is_portfolio_taken_down=False,
