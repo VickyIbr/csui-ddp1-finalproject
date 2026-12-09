@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     'apps.projects',
     'apps.execution',
     'apps.portfolio',
+    'apps.support',
 ]
 
 MIDDLEWARE = [
