@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from apps.accounts.models import UserProfile
+from apps.portfolio.forms import PortfolioProjectForm
 from apps.portfolio.models import PortfolioProject
 
 
@@ -69,3 +70,63 @@ class PortfolioProjectShowcaseModelTests(TestCase):
         self.assertEqual(gist_item.project_url_label, 'Lihat Repository')
         self.assertEqual(demo_item.project_url_label, 'Lihat Demo / Tautan')
         self.assertEqual(empty_item.project_url_label, '')
+
+
+class PortfolioProjectFormShowcaseTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='showcase.form')
+        UserProfile.objects.create(
+            user=self.user,
+            display_name='Form Tester',
+            contact_email='form@ui.ac.id',
+            faculty='Fakultas Teknik',
+            study_program='Teknik Komputer',
+            slug='form.tester',
+        )
+
+    def test_create_form_defaults_hide_from_showcase_false(self):
+        form = PortfolioProjectForm(
+            data={
+                'title': 'Proyek Default Pameran',
+                'description': 'Tampil otomatis di pameran.',
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        item = form.save(commit=False)
+        item.user = self.user
+        item.save()
+        self.assertFalse(item.hide_from_showcase)
+
+    def test_create_form_with_hide_from_showcase_checked(self):
+        form = PortfolioProjectForm(
+            data={
+                'title': 'Proyek Privat Pameran',
+                'description': 'Disembunyikan dari pameran sejak awal.',
+                'hide_from_showcase': 'on',
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        item = form.save(commit=False)
+        item.user = self.user
+        item.save()
+        self.assertTrue(item.hide_from_showcase)
+
+    def test_edit_form_rejects_showing_in_showcase_when_is_visible_false(self):
+        hidden_item = PortfolioProject.objects.create(
+            user=self.user,
+            title='Proyek Tersembunyi Portofolio',
+            description='Deskripsi awal.',
+            is_visible=False,
+            hide_from_showcase=True,
+        )
+        form = PortfolioProjectForm(
+            data={
+                'title': 'Proyek Tersembunyi Portofolio',
+                'description': 'Deskripsi diperbarui.',
+            },
+            instance=hidden_item,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('hide_from_showcase', form.errors)
+        self.assertIn('visibilitas portofolio', form.errors['hide_from_showcase'][0])

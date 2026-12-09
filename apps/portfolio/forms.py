@@ -73,15 +73,24 @@ class PortfolioProjectForm(forms.ModelForm):
     start_month = forms.CharField(required=False, max_length=7, label='Periode Mulai')
     end_month = forms.CharField(required=False, max_length=7, label='Periode Selesai')
     is_ongoing = forms.BooleanField(required=False, label='Masih berlangsung sampai sekarang')
+    hide_from_showcase = forms.BooleanField(required=False, label='Sembunyikan dari Pameran')
 
     class Meta:
         model = PortfolioProject
-        fields = ['title', 'role_title', 'description', 'project_url', 'is_ongoing']
+        fields = [
+            'title',
+            'role_title',
+            'description',
+            'project_url',
+            'is_ongoing',
+            'hide_from_showcase',
+        ]
         labels = {
             'title': 'Nama Proyek / Karya',
             'role_title': 'Peranmu',
             'description': 'Deskripsi Singkat',
             'project_url': 'Tautan Proyek (Opsional)',
+            'hide_from_showcase': 'Sembunyikan dari Pameran',
         }
         widgets = {
             'description': forms.Textarea(attrs={'rows': 3}),
@@ -115,6 +124,17 @@ class PortfolioProjectForm(forms.ModelForm):
         if start_date and end_date and end_date < start_date:
             raise ValidationError('Periode selesai tidak boleh lebih awal dari periode mulai.')
 
+        if (
+            self.instance
+            and self.instance.pk
+            and not self.instance.is_visible
+            and not bool(cleaned.get('hide_from_showcase'))
+        ):
+            self.add_error(
+                'hide_from_showcase',
+                'Aktifkan visibilitas portofolio terlebih dahulu sebelum menampilkan proyek di Pameran.',
+            )
+
         cleaned['start_date'] = start_date
         cleaned['end_date'] = end_date
         return cleaned
@@ -124,6 +144,7 @@ class PortfolioProjectForm(forms.ModelForm):
         item.start_date = self.cleaned_data.get('start_date')
         item.end_date = self.cleaned_data.get('end_date')
         item.is_ongoing = bool(self.cleaned_data.get('is_ongoing'))
+        item.hide_from_showcase = bool(self.cleaned_data.get('hide_from_showcase'))
         if commit:
             item.save()
         return item
