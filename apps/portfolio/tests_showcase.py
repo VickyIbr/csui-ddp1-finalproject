@@ -326,3 +326,73 @@ class PortfolioStudioShowcaseToggleTests(TestCase):
         self.client.force_login(self.other)
         other_res = self.client.post(url)
         self.assertEqual(other_res.status_code, 404)
+
+
+class PortfolioStudioTemplateTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='studio.tpl')
+        UserProfile.objects.create(
+            user=self.user,
+            display_name='Template User',
+            contact_email='tpl@ui.ac.id',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            slug='studio.tpl',
+        )
+        self.manual_visible = PortfolioProject.objects.create(
+            user=self.user,
+            title='Proyek Tampil',
+            description='Tampil di portofolio dan pameran.',
+            is_visible=True,
+            hide_from_showcase=False,
+        )
+        self.manual_hidden = PortfolioProject.objects.create(
+            user=self.user,
+            title='Proyek Tersembunyi',
+            description='Tersembunyi dari portofolio.',
+            is_visible=False,
+            hide_from_showcase=True,
+        )
+        source_project = Project.objects.create(
+            initiator=self.user,
+            title='Proyek Synced UI',
+            problem_statement='Masalah',
+            target_output='Output',
+            state=ProjectState.COMPLETED,
+            is_work_finished=True,
+        )
+        self.synced_project = PortfolioProject.objects.create(
+            user=self.user,
+            source_project=source_project,
+            title='Proyek Synced UI',
+            description='Proyek tersinkronisasi.',
+            role_title='Leader',
+            is_visible=True,
+            hide_from_showcase=False,
+        )
+
+    def test_editor_renders_showcase_checkbox_and_card_toggles(self):
+        self.client.force_login(self.user)
+        res = self.client.get(reverse('portfolio:editor'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'name="hide_from_showcase"')
+        self.assertContains(res, 'Sembunyikan dari Pameran')
+        self.assertContains(
+            res,
+            reverse('portfolio:project_showcase_visibility', args=[self.manual_visible.id]),
+        )
+        self.assertContains(
+            res,
+            reverse('portfolio:project_showcase_visibility', args=[self.synced_project.id]),
+        )
+
+    def test_editor_disables_showcase_checkbox_when_editing_hidden_portfolio_project(self):
+        self.client.force_login(self.user)
+        res = self.client.get(f"{reverse('portfolio:editor')}?edit_project={self.manual_hidden.id}")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(
+            res,
+            'Aktifkan tampilan di profil publik terlebih dahulu untuk mengubah opsi Pameran.',
+        )
+        self.assertContains(res, '<input type="hidden" name="hide_from_showcase" value="on">')

@@ -329,8 +329,8 @@
         {% endif %}
       </div>
 
-      <div class="sm:col-span-3">
-        <label class="inline-flex min-h-10 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
+      <div class="sm:col-span-3 flex flex-col gap-2">
+        <label class="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
           <input
             type="checkbox"
             name="{{ project_form.is_ongoing.html_name }}"
@@ -339,6 +339,42 @@
           >
           <span>Masih berlangsung sampai sekarang</span>
         </label>
+
+        {% if editing_project and not editing_project.is_visible %}
+        <div class="space-y-1">
+          <label class="inline-flex min-h-11 cursor-not-allowed items-center gap-2.5 text-sm font-medium text-muted-foreground">
+            <input
+              type="checkbox"
+              checked
+              disabled
+              class="h-4 w-4 cursor-not-allowed rounded border-border text-muted-foreground"
+            >
+            <span>Sembunyikan dari Pameran</span>
+          </label>
+          <input type="hidden" name="{{ project_form.hide_from_showcase.html_name }}" value="on">
+          <p class="text-xs text-muted-foreground">
+            Aktifkan tampilan di profil publik terlebih dahulu untuk mengubah opsi Pameran.
+          </p>
+        </div>
+        {% else %}
+        <div class="space-y-1">
+          <label class="inline-flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
+            <input
+              type="checkbox"
+              name="{{ project_form.hide_from_showcase.html_name }}"
+              {% if project_form.hide_from_showcase.value %}checked{% endif %}
+              class="h-4 w-4 cursor-pointer rounded border-border text-primary focus:ring-ring"
+            >
+            <span>Sembunyikan dari Pameran</span>
+          </label>
+          <p class="text-xs text-muted-foreground">
+            Secara default proyek tampil di halaman Pameran publik.
+          </p>
+          {% if project_form.hide_from_showcase.errors %}
+          <p role="alert" class="text-xs font-medium text-tertiary-press">{{ project_form.hide_from_showcase.errors|join:", " }}</p>
+          {% endif %}
+        </div>
+        {% endif %}
       </div>
     </div>
 
@@ -483,6 +519,10 @@
               <span class="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                 Disembunyikan
               </span>
+              {% elif item.hide_from_showcase %}
+              <span class="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                Disembunyikan dari Pameran
+              </span>
               {% endif %}
               {% if item.role_title %}
               <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground">{{ item.role_title }}</span>
@@ -554,6 +594,23 @@
                 class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted"
               >
                 {% if item.is_visible %}Sembunyikan{% else %}Tampilkan{% endif %}
+              </button>
+            </form>
+
+            <form method="post" action="{% url 'portfolio:project_showcase_visibility' item.id %}">
+              {% csrf_token %}
+              <button
+                type="submit"
+                {% if not item.is_visible %}disabled title="Tampilkan di profil publik terlebih dahulu"{% endif %}
+                class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {% if not item.is_visible %}
+                  Disembunyikan (Pameran)
+                {% elif item.is_shown_in_showcase %}
+                  Sembunyikan dari Pameran
+                {% else %}
+                  Tampilkan di Pameran
+                {% endif %}
               </button>
             </form>
 
