@@ -31,6 +31,20 @@
             >
               Rekrutmen Saya
             </a>
+            <a
+              href="{% url 'support:feedback' %}"
+              {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'feedback' %}aria-current="page"{% endif %}
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'feedback' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+            >
+              Beri Feedback
+            </a>
+            <a
+              href="{% url 'support:help' %}"
+              {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'help' %}aria-current="page"{% endif %}
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'help' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+            >
+              Minta Bantuan
+            </a>
             {% if viewer_profile and viewer_profile.slug %}
             <a
               href="{% url 'public_profile' viewer_profile.slug %}"
