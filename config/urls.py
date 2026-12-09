@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.portfolio.views import public_profile_view
+from apps.portfolio.views_showcase import showcase_detail_view, showcase_list_view
 from apps.talents.views import community_directory_view
 
 urlpatterns = [
@@ -28,6 +29,8 @@ urlpatterns = [
     path('portfolio/', include('apps.portfolio.urls')),
     path('manage/', include('apps.core.manage_urls')),
     path('community/', community_directory_view, name='community'),
+    path('showcase/', showcase_list_view, name='showcase_list'),
+    path('showcase/<uuid:pk>/', showcase_detail_view, name='showcase_detail'),
     path('@<str:slug>/', public_profile_view, name='public_profile'),
     path('', include('apps.core.urls')),
 ]
