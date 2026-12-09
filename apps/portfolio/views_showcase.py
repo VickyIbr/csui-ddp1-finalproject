@@ -19,6 +19,7 @@ def _is_htmx_partial(request) -> bool:
     return (
         request.headers.get('HX-Request') == 'true'
         and request.headers.get('HX-Boosted') != 'true'
+        and request.headers.get('HX-History-Restore-Request') != 'true'
     )
 
 

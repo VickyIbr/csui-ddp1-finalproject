@@ -3,6 +3,13 @@
 from django.db import migrations, models
 
 
+def _backfill_hidden_portfolio_projects(apps, schema_editor):
+    PortfolioProject = apps.get_model('portfolio', 'PortfolioProject')
+    PortfolioProject.objects.filter(is_visible=False, hide_from_showcase=False).update(
+        hide_from_showcase=True
+    )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -15,4 +22,5 @@ class Migration(migrations.Migration):
             name='hide_from_showcase',
             field=models.BooleanField(db_index=True, default=False),
         ),
+        migrations.RunPython(_backfill_hidden_portfolio_projects, migrations.RunPython.noop),
     ]
