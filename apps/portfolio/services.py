@@ -4,8 +4,10 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.accounts.models import AccountRole
 from apps.core.storage import delete_storage_file_safely, process_uploaded_image
 from apps.portfolio.models import (
     MAX_PORTFOLIO_PROJECT_IMAGES,
@@ -79,6 +81,7 @@ def sync_finished_project_to_portfolios(project) -> list[PortfolioProject]:
             is_ongoing=False,
             display_order=order_idx,
             is_visible=True,
+            hide_from_showcase=True,
         )
         synced_items.append(item)
     return synced_items
@@ -137,8 +140,8 @@ def add_portfolio_project_image(
 
 
 @transaction.atomic
-def delete_portfolio_project_image(image: PortfolioProjectImage) -> None:
-    """Delete one 4:3 portfolio image from storage and re-index sibling display_order."""
+def delete_portfolio_project_image(image: PortfolioProjectImage) -> bool:
+    """Delete one 4:3 image, re-index siblings, and auto-hide Showcase if none remain."""
     project_id = image.portfolio_project_id
     delete_storage_file_safely(image.image)
     image.delete()
@@ -151,6 +154,14 @@ def delete_portfolio_project_image(image: PortfolioProjectImage) -> None:
             to_update.append(item)
     if to_update:
         PortfolioProjectImage.objects.bulk_update(to_update, ['display_order'])
+
+    if not remaining:
+        updated = PortfolioProject.objects.filter(
+            pk=project_id,
+            hide_from_showcase=False,
+        ).update(hide_from_showcase=True)
+        return bool(updated)
+    return False
 
 
 def get_public_peer_reviews_by_project(user) -> dict[uuid.UUID, list]:
@@ -166,3 +177,32 @@ def get_public_peer_reviews_by_project(user) -> dict[uuid.UUID, list]:
     for review in reviews:
         grouped.setdefault(review.project_id, []).append(review)
     return grouped
+
+
+def get_public_showcase_queryset(search_query: str = ''):
+    """Return public Showcase PortfolioProject queryset enforcing visibility, role, and moderation."""
+    qs = (
+        PortfolioProject.objects.filter(
+            is_visible=True,
+            hide_from_showcase=False,
+            images__isnull=False,
+            user__is_active=True,
+            user__profile__account_role=AccountRole.USER,
+            user__profile__is_portfolio_taken_down=False,
+        )
+        .filter(Q(source_project__isnull=True) | Q(source_project__is_taken_down=False))
+        .select_related('user', 'user__profile', 'source_project')
+        .prefetch_related('images')
+    )
+    query = (search_query or '').strip()
+    if query:
+        qs = qs.filter(
+            Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(role_title__icontains=query)
+            | Q(user__profile__display_name__icontains=query)
+            | Q(user__profile__faculty__icontains=query)
+            | Q(user__profile__study_program__icontains=query)
+            | Q(user__profile__slug__icontains=query)
+        )
+    return qs.distinct().order_by('-created_at', '-id')

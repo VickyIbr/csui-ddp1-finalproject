@@ -1,0 +1,252 @@
+<div
+  x-data="{
+    activeImg: 0,
+    totalImages: {{ images|length }},
+    prevImg() {
+      if (this.totalImages <= 1) return;
+      this.activeImg = (this.activeImg - 1 + this.totalImages) % this.totalImages;
+    },
+    nextImg() {
+      if (this.totalImages <= 1) return;
+      this.activeImg = (this.activeImg + 1) % this.totalImages;
+    },
+    trapModalTab(e) {
+      const panel = this.$refs.modalPanel;
+      if (!panel) return;
+      const focusables = Array.from(
+        panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=&quot;-1&quot;])')
+      );
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }"
+  x-init="$nextTick(() => $refs.closeModalBtn && $refs.closeModalBtn.focus())"
+  @keydown.escape.window="closeShowcaseModal()"
+  @keydown.arrow-left.window="prevImg()"
+  @keydown.arrow-right.window="nextImg()"
+  @keydown.tab.window="trapModalTab($event)"
+  @click.self="closeShowcaseModal()"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="showcase-modal-title"
+  class="fixed inset-0 z-50 flex items-end justify-center bg-foreground/75 p-0 backdrop-blur-xs sm:items-center sm:p-6"
+>
+  <div
+    x-ref="modalPanel"
+    class="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl border border-border bg-card shadow-large sm:max-h-[86vh] sm:rounded-3xl"
+  >
+    <div class="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+      <div class="min-w-0 space-y-1.5">
+        {% if item.is_synced %}
+        <div>
+          <span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+            Terverifikasi CampuMatch
+          </span>
+        </div>
+        {% endif %}
+        <h2 id="showcase-modal-title" class="font-heading text-lg font-bold leading-snug text-card-foreground sm:text-2xl">
+          {{ item.title }}
+        </h2>
+        {% if item.role_title or item.timeframe_display %}
+        <div class="flex flex-wrap items-center gap-2">
+          {% if item.role_title %}
+          <span class="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-foreground">
+            {{ item.role_title }}
+          </span>
+          {% endif %}
+          {% if item.timeframe_display %}
+          <span class="font-mono text-xs text-muted-foreground">{{ item.timeframe_display }}</span>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+
+      <button
+        type="button"
+        x-ref="closeModalBtn"
+        @click="closeShowcaseModal()"
+        aria-label="Tutup detail proyek"
+        class="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-12 lg:overflow-hidden">
+      <div class="flex flex-col justify-center gap-3 bg-surface p-4 sm:p-6 lg:col-span-7 lg:overflow-y-auto">
+        {% if images %}
+        <div class="relative aspect-4/3 w-full overflow-hidden rounded-2xl border border-border bg-card shadow-subtle">
+          {% for img in images %}
+          <img
+            x-show="activeImg === {{ forloop.counter0 }}"
+            {% if not forloop.first %}x-cloak{% endif %}
+            src="{{ img.image.url }}"
+            alt="Dokumentasi {{ item.title }} #{{ forloop.counter }}"
+            width="800"
+            height="600"
+            class="h-full w-full object-cover"
+          >
+          {% endfor %}
+
+          {% if images|length > 1 %}
+          <div class="pointer-events-none absolute inset-x-3 inset-y-0 flex items-center justify-between">
+            <button
+              type="button"
+              @click="prevImg()"
+              aria-label="Foto sebelumnya"
+              class="pointer-events-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full bg-foreground/75 text-white shadow-subtle transition-colors hover:bg-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              @click="nextImg()"
+              aria-label="Foto berikutnya"
+              class="pointer-events-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full bg-foreground/75 text-white shadow-subtle transition-colors hover:bg-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+          <span
+            class="pointer-events-none absolute right-3 bottom-3 rounded-full bg-foreground/80 px-2.5 py-1 font-mono text-xs font-medium text-white"
+            x-text="(activeImg + 1) + ' / ' + totalImages"
+          ></span>
+          {% endif %}
+        </div>
+
+        {% if images|length > 1 %}
+        <div class="flex flex-wrap gap-2">
+          {% for img in images %}
+          <button
+            type="button"
+            @click="activeImg = {{ forloop.counter0 }}"
+            :aria-pressed="(activeImg === {{ forloop.counter0 }}).toString()"
+            aria-label="Pilih foto dokumentasi {{ forloop.counter }}"
+            :class="activeImg === {{ forloop.counter0 }} ? 'ring-2 ring-primary border-primary' : 'border-border opacity-75 hover:opacity-100'"
+            class="relative aspect-4/3 min-h-11 w-20 cursor-pointer overflow-hidden rounded-xl border bg-card transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <img
+              src="{{ img.image.url }}"
+              alt="Thumbnail {{ item.title }} #{{ forloop.counter }}"
+              width="120"
+              height="90"
+              class="h-full w-full object-cover"
+            >
+          </button>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="flex aspect-4/3 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card text-muted-foreground">
+          <svg class="h-10 w-10 text-border-hover" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <circle cx="8.5" cy="9.5" r="1.5" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 16l-5-5-4 4-2-2-7 7" />
+          </svg>
+          <span class="text-xs font-medium text-muted-foreground">Dokumentasi Karya</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="flex flex-col border-t border-border bg-card lg:col-span-5 lg:min-h-0 lg:border-t-0 lg:border-l">
+        <div class="flex-1 space-y-5 px-5 py-5 sm:px-6 lg:overflow-y-auto">
+          <div class="space-y-3 rounded-2xl border border-border bg-surface p-4">
+            <div class="flex min-w-0 items-center gap-3">
+              <img
+                src="{{ creator_profile.avatar_url }}"
+                alt="Avatar {{ creator_profile.full_name }}"
+                width="44"
+                height="44"
+                class="h-11 w-11 shrink-0 rounded-2xl border border-border bg-card object-cover"
+                onerror="this.style.display='none'"
+              >
+              <div class="min-w-0">
+                <p class="truncate font-heading text-sm font-semibold text-foreground">{{ creator_profile.full_name }}</p>
+                <p class="truncate text-xs text-muted-foreground">
+                  {{ creator_profile.faculty|default:"Mahasiswa Lintas Fakultas UI" }}{% if creator_profile.study_program %} | {{ creator_profile.study_program }}{% endif %}
+                </p>
+              </div>
+            </div>
+            {% if creator_profile.slug %}
+            <a
+              href="{% url 'public_profile' creator_profile.slug %}"
+              class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-secondary-text shadow-subtle transition-colors hover:bg-secondary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Lihat Portofolio @{{ creator_profile.slug }}
+            </a>
+            {% endif %}
+          </div>
+
+          <div class="space-y-2">
+            <h3 class="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Deskripsi Proyek
+            </h3>
+            <p class="whitespace-pre-line text-sm leading-relaxed text-foreground">{{ item.description }}</p>
+          </div>
+
+          {% if public_reviews %}
+          <div class="space-y-2.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Ulasan Rekan Tim</h3>
+            <ul class="space-y-2.5">
+              {% for rev in public_reviews %}
+              <li class="space-y-1 border-t border-border/60 pt-2 first:border-t-0 first:pt-0">
+                <p class="text-xs font-semibold text-foreground">
+                  {{ rev.reviewer.profile.full_name|default:rev.reviewer.username }}
+                </p>
+                <p class="text-xs leading-relaxed text-muted-foreground">{{ rev.comment }}</p>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-border bg-surface px-5 py-4 sm:px-6">
+      <a
+        href="{% url 'showcase_detail' item.id %}"
+        class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Buka Halaman Penuh
+      </a>
+
+      <div class="flex flex-wrap items-center gap-2">
+        {% if item.project_url %}
+        <a
+          href="{{ item.project_url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span>{{ item.project_url_label }}</span>
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5h5v5m0-5L10 14M19 14v5H5V5h5" />
+          </svg>
+        </a>
+        {% endif %}
+        <button
+          type="button"
+          @click="closeShowcaseModal()"
+          class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

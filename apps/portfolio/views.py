@@ -189,18 +189,24 @@ def portfolio_identity_update_view(request):
 @require_POST
 def portfolio_project_add_view(request):
     """Create a manual PortfolioProject item owned by the current user."""
-    project_form = PortfolioProjectForm(request.POST)
+    uploaded_image = request.FILES.get('image')
+    project_form = PortfolioProjectForm(
+        request.POST,
+        has_uploaded_image=(uploaded_image is not None),
+    )
     if project_form.is_valid():
         item = project_form.save(commit=False)
         item.user = request.user
         item.display_order = PortfolioProject.objects.filter(user=request.user).count()
         item.save()
 
-        uploaded_image = request.FILES.get('image')
         if uploaded_image is not None:
             try:
                 add_portfolio_project_image(item, uploaded_image)
             except ValidationError as exc:
+                if not item.hide_from_showcase:
+                    item.hide_from_showcase = True
+                    item.save(update_fields=['hide_from_showcase', 'updated_at'])
                 messages.warning(
                     request,
                     f'Proyek disimpan, tetapi foto dokumentasi gagal diunggah: {"; ".join(exc.messages)}',
@@ -298,14 +304,48 @@ def portfolio_project_reorder_view(request):
 @user_role_required
 @require_POST
 def portfolio_project_visibility_view(request, pk: uuid.UUID):
-    """Toggle public visibility on an owned PortfolioProject (used to hide synced projects)."""
+    """Toggle public visibility on an owned PortfolioProject (cascades showcase opt-out when hidden)."""
     item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
     item.is_visible = not item.is_visible
-    item.save(update_fields=['is_visible', 'updated_at'])
+    update_fields = ['is_visible', 'updated_at']
+    if not item.is_visible and not item.hide_from_showcase:
+        item.hide_from_showcase = True
+        update_fields.append('hide_from_showcase')
+    item.save(update_fields=update_fields)
     if item.is_visible:
         messages.success(request, 'Proyek kembali ditampilkan di profil publik.')
     else:
-        messages.info(request, 'Proyek disembunyikan dari profil publik.')
+        messages.info(request, 'Proyek disembunyikan dari profil publik dan Pameran.')
+    return redirect('portfolio:editor')
+
+
+@login_required
+@user_role_required
+@require_POST
+def portfolio_project_showcase_visibility_view(request, pk: uuid.UUID):
+    """Toggle showcase visibility on an owned PortfolioProject (requires >= 1 image)."""
+    item = get_object_or_404(PortfolioProject, pk=pk, user=request.user)
+    if item.hide_from_showcase:
+        if not item.is_visible:
+            messages.error(
+                request,
+                'Tampilkan proyek di profil publik terlebih dahulu sebelum menampilkannya di Halaman Pameran.',
+            )
+            return redirect('portfolio:editor')
+        if not item.images.exists():
+            messages.error(
+                request,
+                'Unggah minimal 1 foto dokumentasi karya terlebih dahulu sebelum menampilkannya di Halaman Pameran.',
+            )
+            return redirect('portfolio:editor')
+        item.hide_from_showcase = False
+        item.save(update_fields=['hide_from_showcase', 'updated_at'])
+        messages.success(request, 'Proyek ditampilkan di Halaman Pameran.')
+        return redirect('portfolio:editor')
+
+    item.hide_from_showcase = True
+    item.save(update_fields=['hide_from_showcase', 'updated_at'])
+    messages.info(request, 'Proyek disembunyikan dari Halaman Pameran.')
     return redirect('portfolio:editor')
 
 
@@ -337,8 +377,14 @@ def portfolio_project_image_delete_view(request, pk: uuid.UUID):
         portfolio_project__user=request.user,
     )
     project_id = img.portfolio_project_id
-    delete_portfolio_project_image(img)
-    messages.success(request, 'Foto dokumentasi berhasil dihapus.')
+    auto_hidden = delete_portfolio_project_image(img)
+    if auto_hidden:
+        messages.info(
+            request,
+            'Foto dokumentasi dihapus. Proyek otomatis disembunyikan dari Halaman Pameran karena belum memiliki foto dokumentasi.',
+        )
+    else:
+        messages.success(request, 'Foto dokumentasi berhasil dihapus.')
     if request.POST.get('redirect_edit') == '1':
         return redirect(f"{reverse('portfolio:editor')}?edit_project={project_id}")
     return redirect('portfolio:editor')

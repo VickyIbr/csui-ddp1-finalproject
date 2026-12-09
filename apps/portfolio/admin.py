@@ -13,8 +13,20 @@ class PortfolioPageAdmin(admin.ModelAdmin):
 
 @admin.register(PortfolioProject)
 class PortfolioProjectAdmin(admin.ModelAdmin):
-    list_display = ('title', 'user', 'role_title', 'start_date', 'end_date', 'is_ongoing', 'source_project', 'is_visible', 'display_order', 'updated_at')
-    list_filter = ('is_ongoing', 'is_visible')
+    list_display = (
+        'title',
+        'user',
+        'role_title',
+        'start_date',
+        'end_date',
+        'is_ongoing',
+        'source_project',
+        'is_visible',
+        'hide_from_showcase',
+        'display_order',
+        'updated_at',
+    )
+    list_filter = ('is_ongoing', 'is_visible', 'hide_from_showcase')
     search_fields = ('title', 'user__username', 'role_title')
     raw_id_fields = ('user', 'source_project')
 

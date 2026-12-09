@@ -43,7 +43,16 @@ class CampuMatchMiddlewareTests(SimpleTestCase):
             self.assertEqual(response['X-Content-Type-Options'], 'nosniff')
 
     def test_public_paths_and_portfolio_security_headers(self):
-        for path in ('/', '/accounts/login/', '/projects/', '/projects/1/', '/people/', '/announcements/'):
+        for path in (
+            '/',
+            '/accounts/login/',
+            '/projects/',
+            '/projects/1/',
+            '/people/',
+            '/announcements/',
+            '/showcase/',
+            '/showcase/00000000-0000-4000-8000-000000000001/',
+        ):
             request = self.factory.get(path)
             request.user = AnonymousUser()
             response = self.middleware(request)

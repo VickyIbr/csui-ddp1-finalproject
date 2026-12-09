@@ -1,12 +1,15 @@
+import urllib.parse
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.core.storage import portfolio_image_upload_to
 from apps.talents.validators import validate_http_url
 
 MAX_PORTFOLIO_PROJECT_IMAGES = 5
+_REPO_HOSTS = frozenset({'github.com', 'gitlab.com', 'bitbucket.org', 'codeberg.org'})
 
 _MONTH_NAMES_ID = (
     '',
@@ -88,6 +91,7 @@ class PortfolioProject(models.Model):
     )
     display_order = models.PositiveSmallIntegerField(default=0, db_index=True)
     is_visible = models.BooleanField(default=True, db_index=True)
+    hide_from_showcase = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -100,6 +104,46 @@ class PortfolioProject(models.Model):
                 name='unique_user_source_project',
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        if not self.is_visible and not self.hide_from_showcase:
+            raise ValidationError({
+                'hide_from_showcase': (
+                    'Proyek yang disembunyikan dari portofolio tidak dapat ditampilkan di Pameran.'
+                )
+            })
+        if not self._state.adding and not self.hide_from_showcase and not self.images.exists():
+            raise ValidationError({
+                'hide_from_showcase': (
+                    'Unggah minimal 1 foto dokumentasi karya agar proyek dapat ditampilkan di Halaman Pameran.'
+                )
+            })
+
+    @property
+    def has_documentation(self) -> bool:
+        """Return True if at least 1 documentation image is attached (prefetch-safe)."""
+        prefetched = getattr(self, '_prefetched_objects_cache', None)
+        if prefetched and 'images' in prefetched:
+            return len(prefetched['images']) > 0
+        if self._state.adding or not self.pk:
+            return False
+        return self.images.exists()
+
+    @property
+    def is_shown_in_showcase(self) -> bool:
+        """Return True only when visible, opted in, and has at least 1 documentation image."""
+        return bool(self.is_visible and not self.hide_from_showcase and self.has_documentation)
+
+    @property
+    def project_url_label(self) -> str:
+        """Return 'Lihat Repository' for known code-hosting hosts, else 'Lihat Demo / Tautan'."""
+        if not self.project_url:
+            return ''
+        host = (urllib.parse.urlsplit(self.project_url).hostname or '').lower()
+        if any(host == repo_host or host.endswith(f'.{repo_host}') for repo_host in _REPO_HOSTS):
+            return 'Lihat Repository'
+        return 'Lihat Demo / Tautan'
 
     @property
     def is_synced(self) -> bool:

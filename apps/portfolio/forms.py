@@ -73,10 +73,17 @@ class PortfolioProjectForm(forms.ModelForm):
     start_month = forms.CharField(required=False, max_length=7, label='Periode Mulai')
     end_month = forms.CharField(required=False, max_length=7, label='Periode Selesai')
     is_ongoing = forms.BooleanField(required=False, label='Masih berlangsung sampai sekarang')
+    show_in_showcase = forms.BooleanField(required=False, label='Tampilkan di Halaman Pameran')
 
     class Meta:
         model = PortfolioProject
-        fields = ['title', 'role_title', 'description', 'project_url', 'is_ongoing']
+        fields = [
+            'title',
+            'role_title',
+            'description',
+            'project_url',
+            'is_ongoing',
+        ]
         labels = {
             'title': 'Nama Proyek / Karya',
             'role_title': 'Peranmu',
@@ -87,13 +94,15 @@ class PortfolioProjectForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'rows': 3}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, has_uploaded_image: bool = False, **kwargs):
+        self.has_uploaded_image = bool(has_uploaded_image)
         super().__init__(*args, **kwargs)
-        if self.instance and self.instance.pk:
+        if self.instance and not self.instance._state.adding:
             if self.instance.start_date:
                 self.fields['start_month'].initial = self.instance.start_date.strftime('%Y-%m')
             if self.instance.end_date:
                 self.fields['end_month'].initial = self.instance.end_date.strftime('%Y-%m')
+            self.fields['show_in_showcase'].initial = self.instance.is_shown_in_showcase
 
     def clean_title(self):
         value = ' '.join((self.cleaned_data.get('title') or '').strip().split())
@@ -115,6 +124,24 @@ class PortfolioProjectForm(forms.ModelForm):
         if start_date and end_date and end_date < start_date:
             raise ValidationError('Periode selesai tidak boleh lebih awal dari periode mulai.')
 
+        if bool(cleaned.get('show_in_showcase')):
+            if self.instance and not self.instance._state.adding:
+                if not self.instance.is_visible:
+                    self.add_error(
+                        'show_in_showcase',
+                        'Aktifkan visibilitas portofolio terlebih dahulu sebelum menampilkan proyek di Halaman Pameran.',
+                    )
+                elif not self.instance.images.exists():
+                    self.add_error(
+                        'show_in_showcase',
+                        'Unggah minimal 1 foto dokumentasi karya terlebih dahulu untuk menampilkan proyek di Halaman Pameran.',
+                    )
+            elif not self.has_uploaded_image:
+                self.add_error(
+                    'show_in_showcase',
+                    'Unggah minimal 1 foto dokumentasi karya untuk menampilkan proyek di Halaman Pameran.',
+                )
+
         cleaned['start_date'] = start_date
         cleaned['end_date'] = end_date
         return cleaned
@@ -124,6 +151,7 @@ class PortfolioProjectForm(forms.ModelForm):
         item.start_date = self.cleaned_data.get('start_date')
         item.end_date = self.cleaned_data.get('end_date')
         item.is_ongoing = bool(self.cleaned_data.get('is_ongoing'))
+        item.hide_from_showcase = not bool(self.cleaned_data.get('show_in_showcase'))
         if commit:
             item.save()
         return item
