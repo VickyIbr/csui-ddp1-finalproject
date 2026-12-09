@@ -27,7 +27,7 @@
 >
   <div class="space-y-1.5 sm:col-span-6">
     <label for="feedback-search-q" class="block cursor-pointer text-xs font-medium text-foreground">
-      Cari isi masukan, halaman, atau username
+      Cari isi masukan atau username
     </label>
     <input
       id="feedback-search-q"
@@ -78,16 +78,9 @@
   {% for item in feedbacks %}
   <article class="space-y-3 rounded-2xl border border-border bg-card p-5 shadow-subtle sm:p-6">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="inline-flex rounded-full bg-secondary-tint px-3 py-1 text-xs font-semibold text-secondary-text">
-          {{ item.get_category_display }}
-        </span>
-        {% if item.rating %}
-        <span class="inline-flex rounded-full bg-primary-tint px-3 py-1 font-mono text-xs font-semibold text-accent">
-          Skor {{ item.rating }}/5
-        </span>
-        {% endif %}
-      </div>
+      <span class="inline-flex rounded-full bg-secondary-tint px-3 py-1 text-xs font-semibold text-secondary-text">
+        {{ item.get_category_display }}
+      </span>
       <time datetime="{{ item.created_at|date:'c' }}" class="font-mono text-xs text-muted-foreground">
         {{ item.created_at|date:"d M Y H:i" }}
       </time>
@@ -105,9 +98,6 @@
         <span class="font-medium text-foreground">Pengguna terhapus</span>
         {% endif %}
       </span>
-      {% if item.page_url %}
-      <span class="font-mono">Halaman: {{ item.page_url }}</span>
-      {% endif %}
     </div>
   </article>
   {% endfor %}
