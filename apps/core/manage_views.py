@@ -34,6 +34,7 @@ from apps.core.manage_services import (
 from apps.core.models import Announcement, ModerationAudit, SiteConfig
 from apps.core.notifications import broadcast_announcement_notification
 from apps.projects.models import CategoryRecommendation, Project
+from apps.support.models import Feedback, HelpRequest, HelpRequestStatus
 from apps.talents.models import Skill
 
 
@@ -60,6 +61,8 @@ def manage_dashboard_view(request):
         ).count(),
         'published_announcements': Announcement.objects.filter(is_published=True).count(),
         'curated_skills': Skill.objects.count(),
+        'open_help_requests': HelpRequest.objects.filter(status=HelpRequestStatus.OPEN).count(),
+        'total_feedbacks': Feedback.objects.count(),
     }
     recent_audits = ModerationAudit.objects.select_related('actor')[:15]
     return render(
