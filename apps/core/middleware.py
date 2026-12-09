@@ -13,6 +13,7 @@ class CampuMatchSecurityAndAuthMiddleware:
         '/portfolio/edit/',
         '/manage/',
         '/notifications/',
+        '/support/',
     )
 
     def __init__(self, get_response):
