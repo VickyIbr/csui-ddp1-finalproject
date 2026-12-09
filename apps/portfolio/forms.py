@@ -97,7 +97,7 @@ class PortfolioProjectForm(forms.ModelForm):
     def __init__(self, *args, has_uploaded_image: bool = False, **kwargs):
         self.has_uploaded_image = bool(has_uploaded_image)
         super().__init__(*args, **kwargs)
-        if self.instance and self.instance.pk:
+        if self.instance and not self.instance._state.adding:
             if self.instance.start_date:
                 self.fields['start_month'].initial = self.instance.start_date.strftime('%Y-%m')
             if self.instance.end_date:
@@ -125,7 +125,7 @@ class PortfolioProjectForm(forms.ModelForm):
             raise ValidationError('Periode selesai tidak boleh lebih awal dari periode mulai.')
 
         if bool(cleaned.get('show_in_showcase')):
-            if self.instance and self.instance.pk:
+            if self.instance and not self.instance._state.adding:
                 if not self.instance.is_visible:
                     self.add_error(
                         'show_in_showcase',
