@@ -11,12 +11,18 @@
   <div class="relative my-8 w-full max-w-3xl overflow-hidden rounded-3xl border border-border bg-card shadow-large">
     <div class="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
       <div class="min-w-0 space-y-1.5">
-        <div class="flex flex-wrap items-center gap-2">
-          {% if item.is_synced %}
+        {% if item.is_synced %}
+        <div>
           <span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
             Terverifikasi CampuMatch
           </span>
-          {% endif %}
+        </div>
+        {% endif %}
+        <h2 id="showcase-modal-title" class="font-heading text-xl font-bold text-card-foreground sm:text-2xl">
+          {{ item.title }}
+        </h2>
+        {% if item.role_title or item.timeframe_display %}
+        <div class="flex flex-wrap items-center gap-2">
           {% if item.role_title %}
           <span class="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs font-medium text-foreground">
             {{ item.role_title }}
@@ -26,9 +32,7 @@
           <span class="font-mono text-xs text-muted-foreground">{{ item.timeframe_display }}</span>
           {% endif %}
         </div>
-        <h2 id="showcase-modal-title" class="font-heading text-xl font-bold text-card-foreground sm:text-2xl">
-          {{ item.title }}
-        </h2>
+        {% endif %}
       </div>
 
       <button
