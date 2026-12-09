@@ -61,14 +61,11 @@ class SupportServiceTests(TestCase):
         fb = create_feedback(
             user=self.user,
             category=FeedbackCategory.FEATURE,
-            rating=5,
-            message='Tambahkan filter jam luang.',
-            page_url='/projects/',
+            message='  Tambahkan filter jam luang di /projects/.  ',
         )
         self.assertEqual(fb.user, self.user)
         self.assertEqual(fb.category, FeedbackCategory.FEATURE)
-        self.assertEqual(fb.rating, 5)
-        self.assertEqual(fb.page_url, '/projects/')
+        self.assertEqual(fb.message, 'Tambahkan filter jam luang di /projects/.')
 
     def test_create_help_request_does_not_mutate_profile_contact_email(self):
         req = create_help_request(

@@ -1,7 +1,6 @@
 import uuid
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from apps.support.models import (
@@ -23,25 +22,19 @@ class SupportModelTests(TestCase):
             password='password123',
         )
 
-    def test_feedback_defaults_and_rating_bounds(self):
-        feedback = Feedback.objects.create(
+    def test_feedback_defaults_and_ordering(self):
+        first = Feedback.objects.create(
             user=self.user,
             category=FeedbackCategory.UX,
             message='Alur filter proyek sudah jelas.',
         )
-        self.assertIsInstance(feedback.id, uuid.UUID)
-        self.assertIsNone(feedback.rating)
-        self.assertEqual(feedback.page_url, '')
-
-        for invalid_rating in (0, 6):
-            bad = Feedback(
-                user=self.user,
-                category=FeedbackCategory.BUG,
-                rating=invalid_rating,
-                message='Rating invalid.',
-            )
-            with self.assertRaises(ValidationError):
-                bad.full_clean()
+        second = Feedback.objects.create(
+            user=self.user,
+            category=FeedbackCategory.FEATURE,
+            message='Tambahkan shortcut di halaman /projects/.',
+        )
+        self.assertIsInstance(first.id, uuid.UUID)
+        self.assertEqual(list(Feedback.objects.all()), [second, first])
 
     def test_help_request_defaults_and_ordering(self):
         first = HelpRequest.objects.create(
