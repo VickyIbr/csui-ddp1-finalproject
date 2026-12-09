@@ -2,7 +2,7 @@ import urllib.parse
 
 from django import forms
 
-from apps.support.models import FeedbackCategory
+from apps.support.models import FeedbackCategory, HelpCategory
 
 
 def _require_non_blank(value: str, label: str) -> str:
@@ -66,3 +66,47 @@ class FeedbackForm(forms.Form):
 
     def clean_message(self) -> str:
         return _require_non_blank(self.cleaned_data.get('message', ''), 'Kritik atau saran')
+
+
+class HelpRequestForm(forms.Form):
+    """Two-way help request form with editable auto-filled contact email."""
+
+    contact_email = forms.EmailField(
+        label='Email Balasan',
+        max_length=254,
+        error_messages={
+            'required': 'Email balasan wajib diisi agar tim kami dapat menghubungimu.',
+            'invalid': 'Masukkan alamat email yang valid.',
+        },
+    )
+    category = forms.ChoiceField(
+        label='Topik Bantuan',
+        choices=HelpCategory.choices,
+        error_messages={'required': 'Pilih topik bantuan terlebih dahulu.'},
+    )
+    subject = forms.CharField(
+        label='Ringkasan Kendala',
+        max_length=160,
+        error_messages={
+            'required': 'Ringkasan kendala wajib diisi.',
+            'max_length': 'Ringkasan kendala maksimal 160 karakter.',
+        },
+    )
+    message = forms.CharField(
+        label='Detail Kendala',
+        max_length=3000,
+        widget=forms.Textarea(attrs={'rows': 5}),
+        error_messages={
+            'required': 'Detail kendala wajib diisi.',
+            'max_length': 'Detail kendala maksimal 3000 karakter.',
+        },
+    )
+
+    def clean_contact_email(self) -> str:
+        return (self.cleaned_data.get('contact_email') or '').strip()
+
+    def clean_subject(self) -> str:
+        return _require_non_blank(self.cleaned_data.get('subject', ''), 'Ringkasan kendala')
+
+    def clean_message(self) -> str:
+        return _require_non_blank(self.cleaned_data.get('message', ''), 'Detail kendala')

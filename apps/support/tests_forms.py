@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase
 
-from apps.support.forms import FeedbackForm
-from apps.support.models import FeedbackCategory
+from apps.support.forms import FeedbackForm, HelpRequestForm
+from apps.support.models import FeedbackCategory, HelpCategory
 
 
 class FeedbackFormTests(SimpleTestCase):
@@ -51,3 +51,32 @@ class FeedbackFormTests(SimpleTestCase):
             )
             self.assertFalse(form.is_valid(), f'{bad_url} should fail')
             self.assertIn('page_url', form.errors)
+
+
+class HelpRequestFormTests(SimpleTestCase):
+    def test_help_request_form_valid_and_normalizes_email_whitespace(self):
+        form = HelpRequestForm(
+            data={
+                'contact_email': '  mahasiswa@ui.ac.id  ',
+                'category': HelpCategory.ACCOUNT,
+                'subject': '  Kendala login SSO  ',
+                'message': '  Tidak bisa masuk ke dashboard.  ',
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['contact_email'], 'mahasiswa@ui.ac.id')
+        self.assertEqual(form.cleaned_data['subject'], 'Kendala login SSO')
+        self.assertEqual(form.cleaned_data['message'], 'Tidak bisa masuk ke dashboard.')
+
+    def test_help_request_form_rejects_invalid_email_and_blank_subject(self):
+        form = HelpRequestForm(
+            data={
+                'contact_email': 'bukan-email',
+                'category': HelpCategory.OTHER,
+                'subject': '   ',
+                'message': 'Detail kendala.',
+            }
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('contact_email', form.errors)
+        self.assertIn('subject', form.errors)
