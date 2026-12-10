@@ -756,3 +756,65 @@ class ProfileGateContextProcessorTests(TestCase):
         self.assertFalse(ctx_adm['viewer_is_regular_user'])
         self.assertFalse(ctx_adm['viewer_needs_profile_completion'])
 
+    def test_dashboard_shell_locks_non_profile_nav_and_shows_closable_warning_modal(self):
+        User = get_user_model()
+        incomplete_user = User.objects.create_user(username='inc.dash', email='inc.dash@ui.ac.id')
+        UserProfile.objects.create(
+            user=incomplete_user,
+            account_role=AccountRole.USER,
+            display_name='Inc Dash',
+            slug='inc.dash',
+        )
+        complete_user = User.objects.create_user(username='comp.dash', email='comp.dash@ui.ac.id')
+        UserProfile.objects.create(
+            user=complete_user,
+            account_role=AccountRole.USER,
+            display_name='Comp Dash',
+            slug='comp.dash',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            contact_email='comp.dash@ui.ac.id',
+            weekly_available_hours=10,
+        )
+
+        self.client.force_login(incomplete_user)
+        comm_html = self.client.get(reverse('community')).content.decode('utf-8')
+        self.assertNotIn(
+            'Lengkapi profilmu (Fakultas, Program Studi, Email Kontak, dan Jam Luang)',
+            comm_html,
+        )
+
+        dash_res = self.client.get(reverse('talents:profile_edit'))
+        self.assertEqual(dash_res.status_code, 200)
+        dash_html = dash_res.content.decode('utf-8')
+        sidebar_html = dash_html.split('aria-label="Navigasi Dashboard Pengguna"', 1)[1].split('</aside>', 1)[0]
+        for label in ('Profil', 'Portofolio', 'Rekrutmen Saya', 'Beri Feedback', 'Minta Bantuan'):
+            self.assertIn(label, sidebar_html)
+        for locked_href in (
+            'href="/portfolio/edit/"',
+            'href="/recruitments/my-recruitment/"',
+            'href="/support/feedback/"',
+            'href="/support/help/"',
+            '/@inc.dash/',
+        ):
+            self.assertNotIn(locked_href, sidebar_html)
+        self.assertIn('aria-disabled="true"', sidebar_html)
+        self.assertIn('cursor-not-allowed', sidebar_html)
+        self.assertIn('Lengkapi profil terlebih dahulu untuk membuka menu ini.', sidebar_html)
+        self.assertIn('Lengkapi Profilmu Terlebih Dahulu', dash_html)
+        self.assertIn('role="dialog"', dash_html)
+
+        self.client.force_login(complete_user)
+        unlocked_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
+        unlocked_sidebar = unlocked_html.split('aria-label="Navigasi Dashboard Pengguna"', 1)[1].split('</aside>', 1)[0]
+        for active_href in (
+            'href="/portfolio/edit/"',
+            'href="/recruitments/my-recruitment/"',
+            'href="/support/feedback/"',
+            'href="/support/help/"',
+            '/@comp.dash/',
+        ):
+            self.assertIn(active_href, unlocked_sidebar)
+        self.assertNotIn('Lengkapi Profilmu Terlebih Dahulu', unlocked_html)
+        self.assertNotIn('aria-disabled="true"', unlocked_sidebar)
+
