@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 import urllib.parse
 from pathlib import Path
 
@@ -205,10 +206,20 @@ else:
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     }
 
+_IS_TESTING = (
+    'test' in sys.argv
+    or 'pytest' in sys.modules
+    or any('pytest' in arg for arg in sys.argv[:1])
+)
+
 STORAGES = {
     'default': _default_storage,
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if _IS_TESTING
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
     },
 }
 

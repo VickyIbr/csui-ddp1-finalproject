@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import tempfile
@@ -10,11 +11,14 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles.storage import staticfiles_storage
+from django.core.files.storage import storages
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import empty
 
 from apps.accounts.cas import CasUser
 from apps.accounts.models import AccountRole, UserProfile
@@ -825,4 +829,74 @@ class ProfileGateContextProcessorTests(TestCase):
             self.assertIn(active_href, unlocked_sidebar)
         self.assertNotIn('Lengkapi Profilmu Terlebih Dahulu', unlocked_html)
         self.assertNotIn('aria-disabled="true"', unlocked_sidebar)
+
+
+class StaticCacheBustingTests(TestCase):
+    def test_hero_grid_source_and_compiled_css_include_rgba_fallback(self):
+        input_css = (settings.BASE_DIR / 'tailwind' / 'input.css').read_text(encoding='utf-8')
+        self.assertIn('rgba(148, 163, 184, 0.22)', input_css)
+        self.assertIn(
+            'color-mix(in srgb, var(--border, #e5e7eb) 65%, transparent)',
+            input_css,
+        )
+        self.assertLess(
+            input_css.index('rgba(148, 163, 184, 0.22)'),
+            input_css.index('color-mix(in srgb, var(--border, #e5e7eb) 65%, transparent)'),
+        )
+
+        compiled_css = (settings.BASE_DIR / 'static' / 'css' / 'tailwind.css').read_text(encoding='utf-8')
+        self.assertIn('.cm-hero-grid', compiled_css)
+        self.assertIn('#94a3b838', compiled_css)
+        self.assertIn('color-mix(in srgb, var(--border,#e5e7eb) 65%, transparent)', compiled_css)
+
+    def test_studio_template_uses_static_tag_without_manual_query_string(self):
+        studio_tpl = (settings.BASE_DIR / 'templates' / 'portfolio' / 'studio.html').read_text(encoding='utf-8')
+        self.assertIn("{% static 'js/portfolio_studio.js' %}", studio_tpl)
+        self.assertNotIn("portfolio_studio.js' %}?v=", studio_tpl)
+
+    def test_collectstatic_and_production_render_use_hashed_static_urls(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            prod_storages = {
+                **settings.STORAGES,
+                'staticfiles': {
+                    'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+                },
+            }
+            with override_settings(DEBUG=False, STATIC_ROOT=tmp_dir, STORAGES=prod_storages):
+                try:
+                    call_command('collectstatic', '--noinput', verbosity=0)
+
+                    manifest_path = Path(tmp_dir) / 'staticfiles.json'
+                    self.assertTrue(manifest_path.is_file())
+                    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+                    paths = manifest.get('paths', {})
+                    for asset in (
+                        'css/tailwind.css',
+                        'images/campumatch-logo.svg',
+                        'images/landing-image.png',
+                        'js/portfolio_studio.js',
+                    ):
+                        self.assertIn(asset, paths)
+                        self.assertRegex(paths[asset], r'\.[0-9a-f]{12}\.')
+
+                    storages._backends.pop('staticfiles', None)
+                    staticfiles_storage._wrapped = empty
+
+                    res = self.client.get(reverse('core:landing'))
+                    self.assertEqual(res.status_code, 200)
+                    html = res.content.decode('utf-8')
+
+                    hashed_css = paths['css/tailwind.css']
+                    hashed_logo = paths['images/campumatch-logo.svg']
+                    hashed_hero_img = paths['images/landing-image.png']
+
+                    self.assertRegex(hashed_css, r'^css/tailwind\.[0-9a-f]{12}\.css$')
+                    self.assertIn(f'<link rel="preload" href="/static/{hashed_css}" as="style">', html)
+                    self.assertIn(f'<link rel="stylesheet" href="/static/{hashed_css}">', html)
+                    self.assertIn(f'<link rel="icon" type="image/svg+xml" href="/static/{hashed_logo}">', html)
+                    self.assertIn(f'/static/{hashed_hero_img}', html)
+                finally:
+                    storages._backends.pop('staticfiles', None)
+                    staticfiles_storage._wrapped = empty
+
 
