@@ -641,3 +641,30 @@ class UserProfileTalentFieldsTests(TestCase):
         for deprecated_key in ('github', 'behance', 'dribbble'):
             with self.assertRaises(ValidationError):
                 validate_social_links({deprecated_key: 'https://example.com/u'})
+
+    def test_is_profile_complete_requires_slug_and_allows_zero_hours(self):
+        User = get_user_model()
+        user = User.objects.create_user(username='andi.ui', email='andi@ui.ac.id')
+        profile = UserProfile.objects.create(
+            user=user,
+            account_role=AccountRole.USER,
+            display_name='Andi UI',
+            slug='andi.ui',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            contact_email='andi@ui.ac.id',
+            weekly_available_hours=0,
+        )
+        self.assertTrue(profile.is_profile_complete)
+
+        for blank_slug in (None, '', '   '):
+            profile.slug = blank_slug
+            self.assertFalse(profile.is_profile_complete)
+
+        profile.slug = 'andi.ui'
+        for field_name in ('display_name', 'faculty', 'study_program', 'contact_email'):
+            original = getattr(profile, field_name)
+            setattr(profile, field_name, '   ')
+            self.assertFalse(profile.is_profile_complete)
+            setattr(profile, field_name, original)
+        self.assertTrue(profile.is_profile_complete)
