@@ -1,4 +1,4 @@
-# Dokumentasi Produk — CampuMatch
+# Dokumentasi Produk  CampuMatch
 
 > **CampuMatch** adalah platform kolaborasi proyek dan pembentukan tim lintas 18 fakultas Universitas Indonesia yang menghubungkan talenta mahasiswa berdasarkan kecocokan *Key Skills*, ketersediaan waktu mingguan, serta rekam karya dan ulasan rekan tim yang terverifikasi.
 
@@ -7,7 +7,7 @@
 ## 1. Gambaran Umum Produk (*Product Overview*)
 
 ### Latar Belakang Pengembangan
-Kegiatan mahasiswa di tingkat universitas — seperti kompetisi ilmiah dan teknologi, Program Kreativitas Mahasiswa (PKM), proyek rintisan (*startup*), hingga proyek sosial — hampir selalu menuntut keahlian multidisiplin. Seorang mahasiswa dari Fakultas Ilmu Komputer yang membangun aplikasi kesehatan memerlukan rekan dari Kedokteran atau Kesehatan Masyarakat; tim lomba bisnis dari Fakultas Ekonomi & Bisnis membutuhkan pengembang produk dari Teknik atau Ilmu Komputer serta perancang komunikasi visual.
+Kegiatan mahasiswa di tingkat universitas  seperti kompetisi ilmiah dan teknologi, Program Kreativitas Mahasiswa (PKM), proyek rintisan (*startup*), hingga proyek sosial  hampir selalu menuntut keahlian multidisiplin. Seorang mahasiswa dari Fakultas Ilmu Komputer yang membangun aplikasi kesehatan memerlukan rekan dari Kedokteran atau Kesehatan Masyarakat; tim lomba bisnis dari Fakultas Ekonomi & Bisnis membutuhkan pengembang produk dari Teknik atau Ilmu Komputer serta perancang komunikasi visual.
 
 Meskipun kebutuhan kolaborasi lintas bidang sangat tinggi, proses pencarian rekan tim di kampus masih banyak dilakukan secara informal dan terfragmentasi melalui pesan di grup *chat*, unggahan cerita media sosial, atau jaringan pertemanan di dalam satu fakultas yang sama.
 
@@ -31,7 +31,7 @@ Menjadi ruang temu dan pembentukan tim lintas fakultas yang terpercaya bagi sivi
 4. Mengubah proyek yang telah selesai menjadi portofolio terverifikasi lengkap dengan ulasan rekan tim (*Peer Review*) dan galeri Pameran publik.
 
 ### Value Proposition
-**CampuMatch** menyatukan *Talent Discovery*, *Project Recruitment*, *Peer Evaluation*, dan *Verified Portfolio Showcase* dalam satu alur kerja yang terhubung dengan identitas kampus (SSO UI) — menghilangkan proses rekrutmen yang tercecer dan memastikan setiap kontribusi proyek meninggalkan bukti karya nyata.
+**CampuMatch** menyatukan *Talent Discovery*, *Project Recruitment*, *Peer Evaluation*, dan *Verified Portfolio Showcase* dalam satu alur kerja yang terhubung dengan identitas kampus (SSO UI)  menghilangkan proses rekrutmen yang tercecer dan memastikan setiap kontribusi proyek meninggalkan bukti karya nyata.
 
 ---
 
