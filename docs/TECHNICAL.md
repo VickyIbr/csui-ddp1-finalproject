@@ -1,4 +1,4 @@
-# Dokumentasi Teknis & Arsitektur — CampuMatch
+# Dokumentasi Teknis & Arsitektur  CampuMatch
 
 Dokumen ini menjelaskan arsitektur teknis, pemilihan teknologi, penerapan konsep baru di luar materi dasar kelas, kompleksitas implementasi, desain basis data (*Entity Relationship Diagram*), serta struktur kode sumber **CampuMatch** berdasarkan implementasi aktual di repository.
 
