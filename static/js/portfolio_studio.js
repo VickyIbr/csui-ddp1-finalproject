@@ -222,6 +222,7 @@ function initStudio() {
   let activeTab = 'html';
   let currentHtml = bootstrap.html || '';
   let currentCss = bootstrap.css || '';
+  let latestSrcdoc = bootstrap.srcdoc || '';
   let savedSnapshot = { html: currentHtml, css: currentCss, mode: bootstrap.mode || 'PROFILE_CARD' };
   let isDirty = false;
   let previewTimer = null;
@@ -236,6 +237,7 @@ function initStudio() {
   const errorText = document.getElementById('studio-error-text');
   const loadingBar = document.getElementById('studio-preview-loading');
   const previewFrame = document.getElementById('studio-preview-frame');
+  const expandModal = document.getElementById('studio-expand-modal');
   const expandFrame = document.getElementById('studio-expand-frame');
   const engineBadge = document.getElementById('studio-editor-engine-badge');
   const saveBtn = document.getElementById('btn-save-studio');
@@ -304,14 +306,23 @@ function initStudio() {
     return { status: res.status, data };
   }
 
-  function applyPreviewSrcdoc(srcdoc, forceReload = false) {
-    if (previewFrame) {
-      if (forceReload) previewFrame.srcdoc = '';
-      previewFrame.srcdoc = srcdoc;
+  function writeIframe(frame, doc, forceReload = false) {
+    if (!frame) return;
+    if (forceReload) {
+      frame.srcdoc = '';
+      requestAnimationFrame(() => {
+        frame.srcdoc = doc;
+      });
+      return;
     }
-    if (expandFrame) {
-      if (forceReload) expandFrame.srcdoc = '';
-      expandFrame.srcdoc = srcdoc;
+    frame.srcdoc = doc;
+  }
+
+  function applyPreviewSrcdoc(srcdoc, forceReload = false) {
+    latestSrcdoc = srcdoc;
+    writeIframe(previewFrame, srcdoc, forceReload);
+    if (expandModal && !expandModal.classList.contains('hidden')) {
+      writeIframe(expandFrame, srcdoc, forceReload);
     }
   }
 
@@ -592,9 +603,13 @@ function initStudio() {
     openModal('studio-reset-modal', e.currentTarget)
   );
   document.getElementById('btn-expand-preview')?.addEventListener('click', (e) => {
-    if (expandFrame && previewFrame) expandFrame.srcdoc = previewFrame.srcdoc;
     openModal('studio-expand-modal', e.currentTarget);
+    requestAnimationFrame(() => {
+      if (expandFrame) expandFrame.srcdoc = latestSrcdoc;
+      refreshPreview(false);
+    });
   });
+  document.getElementById('btn-expand-refresh')?.addEventListener('click', () => refreshPreview(true));
 
   // Apply starter template from gallery
   document.querySelectorAll('[data-apply-starter]').forEach((btn) => {
@@ -628,7 +643,7 @@ function initStudio() {
       savedSnapshot = { html: currentHtml, css: currentCss, mode: data.mode };
       updateDirtyState();
       showErrors([]);
-      if (previewFrame && data.srcdoc) previewFrame.srcdoc = data.srcdoc;
+      if (typeof data.srcdoc === 'string') applyPreviewSrcdoc(data.srcdoc, false);
       closeModal('studio-reset-modal');
     } catch (_) {
       showErrors([{ line: 1, column: 1, message: 'Gagal mereset template studio.' }]);

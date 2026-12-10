@@ -469,23 +469,34 @@
   <div class="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-large">
     <div class="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
       <h2 id="expand-modal-title" class="font-heading text-base font-bold text-foreground">Pratinjau Penuh</h2>
-      <button
-        type="button"
-        data-close-modal="studio-expand-modal"
-        aria-label="Tutup pratinjau penuh"
-        class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="btn-expand-refresh"
+          aria-label="Muat ulang pratinjau penuh"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Refresh
+        </button>
+        <button
+          type="button"
+          data-close-modal="studio-expand-modal"
+          aria-label="Tutup pratinjau penuh"
+          class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
     </div>
-    <div class="flex-1 bg-muted p-4">
+    <div class="flex min-h-0 flex-1 justify-center overflow-auto bg-muted p-4">
       <iframe
         id="studio-expand-frame"
         title="Pratinjau Penuh Portofolio Kustom"
         sandbox="allow-popups allow-popups-to-escape-sandbox"
-        class="h-full w-full rounded-xl border border-border bg-white"
+        srcdoc="{{ initial_srcdoc }}"
+        class="h-full min-h-[70vh] w-full rounded-xl border border-border bg-white"
       ></iframe>
     </div>
   </div>
@@ -493,5 +504,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script type="module" src="{% static 'js/portfolio_studio.js' %}"></script>
+<script type="module" src="{% static 'js/portfolio_studio.js' %}?v=2"></script>
 {% endblock %}
