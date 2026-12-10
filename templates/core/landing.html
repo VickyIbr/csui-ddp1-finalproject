@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}CampuMatch | Kolaborasi Tim Lintas Fakultas{% endblock %}
 
@@ -28,47 +29,196 @@
     :style="'transform: translate3d(0, ' + pyDot + 'px, 0)'"
   ></div>
   <div class="relative z-10">
-<section class="relative pt-12 pb-16 sm:pt-16 sm:pb-24 lg:pt-20">
+<section class="relative overflow-x-clip pt-12 pb-16 sm:pt-16 sm:pb-24 lg:pt-20">
+  {# Background mesh bawaan #}
   <div
     aria-hidden="true"
     class="cm-hero-mesh pointer-events-none absolute -top-24 inset-x-0 -bottom-8 z-0"
     :style="'transform: translate3d(0, ' + py + 'px, 0)'"
   ></div>
+
+  {# Efek grid halus dengan radial fade di sisi kanan #}
+  <div
+    aria-hidden="true"
+    class="cm-hero-grid pointer-events-none absolute inset-0 z-0 opacity-70"
+  ></div>
+
   <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-    <div class="max-w-3xl space-y-6">
-      <h1 class="cm-enter font-heading text-4xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl">
-        Temukan rekan tim yang skill dan jadwalnya cocok denganmu.
-      </h1>
+    <div class="grid grid-cols-1 items-center gap-14 lg:grid-cols-12 lg:gap-8">
+      
+      {# Sisi Kiri: Copywriting & CTA #}
+      <div class="max-w-3xl space-y-6 lg:col-span-7">
+        <h1 class="cm-enter font-heading text-4xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl">
+          Temukan rekan tim yang skill dan jadwalnya cocok denganmu.
+        </h1>
 
-      <p class="cm-enter cm-delay-1 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-        Lihat kecocokan skill, jam luang mingguan, dan rekam proyek mahasiswa lintas fakultas sebelum kamu mengajak mereka bergabung.
-      </p>
+        <p class="cm-enter cm-delay-1 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          Lihat kecocokan skill, jam luang mingguan, dan rekam proyek mahasiswa lintas fakultas sebelum kamu mengajak mereka bergabung.
+        </p>
 
-      <div class="cm-enter cm-delay-2 flex flex-wrap items-center gap-3 pt-2">
-        {% if request.user.is_authenticated %}
+        <div class="cm-enter cm-delay-2 flex flex-wrap items-center gap-3 pt-2">
+          {% if request.user.is_authenticated %}
+            <a
+              href="{% url 'projects:list' %}"
+              class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >Jelajahi Rekrutmen</a>
+            <a
+              href="{% url 'accounts:profile' %}"
+              class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-surface active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >Buka Dashboardmu</a>
+          {% else %}
+            <a
+              href="{% url 'accounts:login' %}"
+              class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >Masuk</a>
+            <a
+              href="{% url 'projects:list' %}"
+              class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-muted px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-border/60 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >Jelajahi Rekrutmen</a>
+          {% endif %}
           <a
-            href="{% url 'projects:list' %}"
-            class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >Jelajahi Rekrutmen</a>
-          <a
-            href="{% url 'accounts:profile' %}"
+            href="{% url 'community' %}"
             class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-surface active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >Buka Dashboardmu</a>
-        {% else %}
-          <a
-            href="{% url 'accounts:login' %}"
-            class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >Masuk</a>
-          <a
-            href="{% url 'projects:list' %}"
-            class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-muted px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-border/60 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >Jelajahi Rekrutmen</a>
-        {% endif %}
-        <a
-          href="{% url 'community' %}"
-          class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-surface active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >Jelajahi Komunitas</a>
+          >Jelajahi Komunitas</a>
+        </div>
       </div>
+
+      {# Sisi Kanan: Pixel Illustration + Floating Badges + Background Effects #}
+      <div class="cm-enter cm-delay-2 relative mx-auto flex w-full max-w-[360px] items-center justify-center py-6 sm:max-w-[420px] lg:col-span-5 lg:max-w-none">
+        
+        {# Ambient Radial Glow mengikuti warna primary tema #}
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute h-72 w-72 rounded-full bg-primary/20 blur-3xl sm:h-80 sm:w-80"
+        ></div>
+
+        {# Dekorasi Garis Putus-Putus Melengkung & Titik #}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 420 420"
+          fill="none"
+          class="pointer-events-none absolute inset-0 h-full w-full text-primary/35"
+        >
+          <path
+            d="M72 150C54 185 52 225 68 258"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-dasharray="4 6"
+            stroke-linecap="round"
+          />
+          <path
+            d="M352 178C366 210 364 246 346 278"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-dasharray="4 6"
+            stroke-linecap="round"
+          />
+          <circle cx="88" cy="72" r="3.5" fill="currentColor" opacity="0.7" />
+          <circle cx="378" cy="242" r="3" fill="currentColor" opacity="0.6" />
+          <circle cx="352" cy="336" r="3.5" fill="currentColor" opacity="0.5" />
+          <circle cx="116" cy="366" r="2.5" fill="currentColor" opacity="0.5" />
+        </svg>
+
+        {# Dekorasi Pixel Sparkle - Kanan Atas #}
+        <div
+          aria-hidden="true"
+          class="cm-float-slow pointer-events-none absolute top-2 right-4 text-primary/60 sm:right-2"
+        >
+          <svg width="24" height="24" viewBox="0 0 12 12" fill="currentColor" class="cm-pixel-art">
+            <rect x="5" y="0" width="2" height="3" />
+            <rect x="5" y="9" width="2" height="3" />
+            <rect x="0" y="5" width="3" height="2" />
+            <rect x="9" y="5" width="3" height="2" />
+            <rect x="3" y="3" width="2" height="2" opacity="0.45" />
+            <rect x="7" y="3" width="2" height="2" opacity="0.45" />
+            <rect x="3" y="7" width="2" height="2" opacity="0.45" />
+            <rect x="7" y="7" width="2" height="2" opacity="0.45" />
+          </svg>
+        </div>
+
+        {# Dekorasi Pixel Sparkle - Kiri Bawah #}
+        <div
+          aria-hidden="true"
+          class="cm-float-delayed pointer-events-none absolute bottom-4 left-8 text-primary/50"
+        >
+          <svg width="20" height="20" viewBox="0 0 12 12" fill="currentColor" class="cm-pixel-art">
+            <rect x="5" y="1" width="2" height="3" />
+            <rect x="5" y="8" width="2" height="3" />
+            <rect x="1" y="5" width="3" height="2" />
+            <rect x="8" y="5" width="3" height="2" />
+            <rect x="4" y="4" width="4" height="4" opacity="0.3" />
+          </svg>
+        </div>
+
+        {# Gambar Pixel Art Utama #}
+        <div class="relative z-10 w-[235px] sm:w-[275px] lg:w-[290px]">
+          <img
+            src="{% static 'images/landing-image.png' %}"
+            alt="Ilustrasi pixel art mahasiswa di layar komputer"
+            width="290"
+            height="290"
+            class="cm-pixel-art h-auto w-full select-none drop-shadow-[0_18px_28px_rgba(0,0,0,0.12)]"
+          />
+
+          {# Badge 1: Teammate Match 98% (Kiri Atas) #}
+          <div class="cm-float absolute top-6 -left-6 z-20 rounded-xl border border-border bg-card/95 px-3 py-2 shadow-md backdrop-blur-sm sm:-left-12 sm:px-3.5 sm:py-2.5">
+            <p class="text-[10px] font-medium tracking-wide text-muted-foreground sm:text-[11px]">
+              Teammate Match
+            </p>
+            <div class="mt-0.5 flex items-center gap-1.5">
+              {# Pixel Heart SVG #}
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 10 9" fill="none" class="cm-pixel-art shrink-0">
+                <path d="M1 1H4V2H5V3H6V2H7V1H9V2H10V5H9V6H8V7H7V8H6V9H4V8H3V7H2V6H1V5H0V2H1V1Z" fill="#f43f5e" />
+                <rect x="2" y="2" width="1" height="1" fill="#fda4af" />
+              </svg>
+              <span class="font-heading text-base font-extrabold leading-none text-foreground sm:text-lg">
+                98%
+              </span>
+            </div>
+          </div>
+
+          {# Badge 2: Frontend • React (Kanan Atas) #}
+          <div class="cm-float-slow absolute top-7 -right-5 z-20 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-sm sm:-right-10 sm:px-3.5 sm:text-xs">
+            Frontend &bull; React
+          </div>
+
+          {# Badge 3: Fakultas Teknik (Kanan Tengah) #}
+          <div class="cm-float-delayed absolute top-[41%] -right-7 z-20 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur-sm sm:-right-14 sm:px-3.5 sm:text-xs">
+            Fakultas Teknik
+          </div>
+
+          {# Badge 4: UI/UX Design (Kiri Bawah-Tengah) #}
+          <div class="cm-float-slow absolute bottom-[31%] -left-5 z-20 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm sm:-left-10 sm:px-3.5 sm:text-xs">
+            UI/UX Design
+          </div>
+
+          {# Badge 5: 12 Jam / Minggu (Kiri Bawah) #}
+          <div class="cm-float-delayed absolute bottom-[15%] -left-7 z-20 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-sm sm:-left-14 sm:px-3.5 sm:text-xs">
+            12 Jam / Minggu
+          </div>
+
+          {# Badge 6: Jadwal Cocok (Kanan Bawah) #}
+          <div class="cm-float absolute bottom-[18%] -right-5 z-20 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-md backdrop-blur-sm sm:-right-11 sm:px-3.5 sm:text-xs">
+            {# Pixel Calendar SVG #}
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" class="cm-pixel-art shrink-0 text-muted-foreground">
+              <rect x="1" y="2" width="10" height="9" stroke="currentColor" stroke-width="1.2" />
+              <rect x="3" y="0" width="1.5" height="2.5" fill="currentColor" />
+              <rect x="7.5" y="0" width="1.5" height="2.5" fill="currentColor" />
+              <rect x="1" y="4.5" width="10" height="1" fill="currentColor" />
+              <rect x="3" y="7" width="1.5" height="1.5" fill="currentColor" />
+              <rect x="5.5" y="7" width="1.5" height="1.5" fill="currentColor" />
+              <rect x="8" y="7" width="1.5" height="1.5" fill="currentColor" />
+            </svg>
+            <span>Jadwal Cocok</span>
+            {# Pixel Check Badge SVG #}
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" class="shrink-0 text-emerald-500">
+  <circle cx="10" cy="10" r="9" fill="currentColor" />
+  <path d="M6.2 10.3L8.7 12.8L13.8 7.5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 </section>
