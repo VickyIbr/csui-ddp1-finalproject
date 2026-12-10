@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from apps.accounts.decorators import user_role_required
+from apps.accounts.decorators import profile_complete_required, user_role_required
 from apps.support.forms import FeedbackForm, HelpRequestForm
 from apps.support.models import Feedback, HelpRequest
 from apps.support.services import (
@@ -15,6 +15,7 @@ from apps.support.services import (
 
 
 @user_role_required
+@profile_complete_required
 @require_http_methods(['GET', 'POST'])
 def feedback_view(request):
     """Render and persist one-way user feedback."""
@@ -43,6 +44,7 @@ def feedback_view(request):
 
 
 @user_role_required
+@profile_complete_required
 @require_http_methods(['GET', 'POST'])
 def help_request_view(request):
     """Render and persist two-way help requests with editable auto-filled email."""

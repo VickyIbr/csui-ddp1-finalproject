@@ -21,7 +21,16 @@ class FeedbackViewTests(TestCase):
             email='andi@ui.ac.id',
             password='password123',
         )
-        UserProfile.objects.create(user=self.user, account_role=AccountRole.USER)
+        UserProfile.objects.create(
+            user=self.user,
+            account_role=AccountRole.USER,
+            display_name='Andi UI',
+            slug='andi.ui',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            contact_email='andi@ui.ac.id',
+            weekly_available_hours=10,
+        )
 
         self.other_user = User.objects.create_user(
             username='citra',
@@ -66,7 +75,7 @@ class FeedbackViewTests(TestCase):
                 403,
             )
 
-    def test_incomplete_profile_regular_user_can_submit_feedback(self):
+    def test_completed_profile_regular_user_can_submit_feedback(self):
         Feedback.objects.create(
             user=self.other_user,
             category=FeedbackCategory.OTHER,
@@ -76,7 +85,7 @@ class FeedbackViewTests(TestCase):
         url = reverse('support:feedback')
         get_res = self.client.get(url)
         self.assertEqual(get_res.status_code, 200)
-        self.assertContains(get_res, 'sertakan detail halaman atau route-nya')
+        self.assertContains(get_res, 'Masukan membantu meningkatkan fitur dan kenyamanan platform.')
         self.assertNotContains(get_res, 'Penilaian Pengalaman')
         self.assertNotContains(get_res, 'Halaman Terkait')
 
@@ -110,6 +119,41 @@ class FeedbackViewTests(TestCase):
         self.assertContains(response, 'Periksa kembali isian formulir berikut:')
         self.assertEqual(Feedback.objects.count(), 0)
 
+    def test_incomplete_and_missing_profile_users_redirected_from_feedback_and_help(self):
+        no_profile_user = User.objects.create_user(
+            username='noprof_sup',
+            email='noprof_sup@ui.ac.id',
+            password='password123',
+        )
+        feedback_url = reverse('support:feedback')
+        help_url = reverse('support:help')
+        profile_edit_url = reverse('talents:profile_edit')
+
+        for actor in (self.other_user, no_profile_user):
+            self.client.force_login(actor)
+            self.assertRedirects(self.client.get(feedback_url), profile_edit_url, fetch_redirect_response=False)
+            self.assertRedirects(
+                self.client.post(feedback_url, {'category': FeedbackCategory.BUG, 'message': 'Blocked'}),
+                profile_edit_url,
+                fetch_redirect_response=False,
+            )
+            self.assertRedirects(self.client.get(help_url), profile_edit_url, fetch_redirect_response=False)
+            self.assertRedirects(
+                self.client.post(
+                    help_url,
+                    {
+                        'contact_email': 'blocked@ui.ac.id',
+                        'category': HelpCategory.OTHER,
+                        'subject': 'Blocked',
+                        'message': 'Blocked',
+                    },
+                ),
+                profile_edit_url,
+                fetch_redirect_response=False,
+            )
+        self.assertEqual(Feedback.objects.count(), 0)
+        self.assertEqual(HelpRequest.objects.count(), 0)
+
 
 class HelpRequestViewTests(TestCase):
     def setUp(self):
@@ -121,7 +165,12 @@ class HelpRequestViewTests(TestCase):
         self.profile = UserProfile.objects.create(
             user=self.user,
             account_role=AccountRole.USER,
+            display_name='Dina UI',
+            slug='dina.ui',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Sistem Informasi',
             contact_email='kontak.dina@ui.ac.id',
+            weekly_available_hours=10,
         )
         self.other_user = User.objects.create_user(
             username='eko',
@@ -174,24 +223,6 @@ class HelpRequestViewTests(TestCase):
         self.assertEqual(res1.status_code, 200)
         self.assertContains(res1, 'value="kontak.dina@ui.ac.id"')
 
-        self.profile.contact_email = ''
-        self.profile.save(update_fields=['contact_email'])
-        res2 = self.client.get(url)
-        self.assertContains(res2, 'value="sso.dina@ui.ac.id"')
-
-        orphan = User.objects.create_user(
-            username='orphan2',
-            email='orphan2@ui.ac.id',
-            password='password123',
-        )
-        self.client.force_login(orphan)
-        res3 = self.client.get(url)
-        self.assertEqual(res3.status_code, 200)
-        self.assertContains(res3, 'value="orphan2@ui.ac.id"')
-
-        self.profile.contact_email = 'kontak.dina@ui.ac.id'
-        self.profile.save(update_fields=['contact_email'])
-        self.client.force_login(self.user)
         post_res = self.client.post(
             url,
             {
