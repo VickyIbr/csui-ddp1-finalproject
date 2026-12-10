@@ -1,4 +1,4 @@
-# Panduan Pengembangan & Operasional — CampuMatch
+# Panduan Pengembangan & Operasional - CampuMatch
 
 Dokumen ini berisi panduan langkah demi langkah bagi *developer* untuk menginstal, mengonfigurasi, menjalankan, menguji, dan melanjutkan pengembangan **CampuMatch** sesuai konfigurasi aktual repository.
 
@@ -266,9 +266,9 @@ python manage.py test apps.portfolio.tests_studio
 > [!WARNING]
 > **Status Hasil Test Saat Dokumentasi Disusun:**
 > Saat `python manage.py test --verbosity 1` dijalankan pada kondisi repository saat ini (*commit* `7c65034`), **210 dari 213 test lulus** dan terdapat **3 test yang gagal** di `apps/core/tests.py`:
-> 1. `LandingPageTests.test_all_templates_respect_v2_antislop_guards` — mendeteksi penggunaan kelas utilitas arbitrer `text-[` di `templates/core/landing.html`.
-> 2. `LandingPageTests.test_landing_page_respects_design_token_and_contrast_guards` — mendeteksi token `text-[` yang sama di `templates/core/landing.html`.
-> 3. `ProfileGateContextProcessorTests.test_dashboard_shell_locks_non_profile_nav_and_shows_closable_warning_modal` — ketidaksesuaian teks judul modal pada `templates/partials/user_dashboard_shell.html` (`"Selesaikan Profilmu"` vs ekspektasi test `"Lengkapi Profilmu Terlebih Dahulu"`).
+> 1. `LandingPageTests.test_all_templates_respect_v2_antislop_guards` - mendeteksi penggunaan kelas utilitas arbitrer `text-[` di `templates/core/landing.html`.
+> 2. `LandingPageTests.test_landing_page_respects_design_token_and_contrast_guards` - mendeteksi token `text-[` yang sama di `templates/core/landing.html`.
+> 3. `ProfileGateContextProcessorTests.test_dashboard_shell_locks_non_profile_nav_and_shows_closable_warning_modal` - ketidaksesuaian teks judul modal pada `templates/partials/user_dashboard_shell.html` (`"Selesaikan Profilmu"` vs ekspektasi test `"Lengkapi Profilmu Terlebih Dahulu"`).
 >
 > Persentase *code coverage* tidak diukur karena tidak ada alat *coverage* (seperti `coverage.py`) di `requirements.txt` maupun laporan *coverage* di repository.
 
