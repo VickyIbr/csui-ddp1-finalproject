@@ -1,9 +1,5 @@
-{% extends "base.html" %}
-{% load static %}
-
-{% block title %}CampuMatch | Kolaborasi Tim Lintas Fakultas{% endblock %}
-
-{% block content %}
+{% extends "base.html" %} {% load static %} {% block title %}CampuMatch |
+Kolaborasi Tim Lintas Fakultas{% endblock %} {% block content %}
 <div
   class="relative overflow-x-clip"
   x-data="{
@@ -29,246 +25,471 @@
     :style="'transform: translate3d(0, ' + pyDot + 'px, 0)'"
   ></div>
   <div class="relative z-10">
-<section class="relative overflow-x-clip pt-12 pb-16 sm:pt-16 sm:pb-24 lg:pt-20">
-  {# Background mesh bawaan #}
-  <div
-    aria-hidden="true"
-    class="cm-hero-mesh pointer-events-none absolute -top-24 inset-x-0 -bottom-8 z-0"
-    :style="'transform: translate3d(0, ' + py + 'px, 0)'"
-  ></div>
-
-  {# Efek grid halus dengan radial fade di sisi kanan #}
-  <div
-    aria-hidden="true"
-    class="cm-hero-grid pointer-events-none absolute inset-0 z-0 opacity-70"
-  ></div>
-
-  <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-    <div class="grid grid-cols-1 items-center gap-14 lg:grid-cols-12 lg:gap-8">
-      
-      {# Sisi Kiri: Copywriting & CTA #}
-      <div class="max-w-3xl space-y-6 lg:col-span-7">
-        <h1 class="cm-enter font-heading text-4xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl">
-          Temukan rekan tim yang skill dan jadwalnya cocok denganmu.
-        </h1>
-
-        <p class="cm-enter cm-delay-1 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-          Lihat kecocokan skill, jam luang mingguan, dan rekam proyek mahasiswa lintas fakultas sebelum kamu mengajak mereka bergabung.
-        </p>
-
-        <div class="cm-enter cm-delay-2 flex flex-wrap items-center gap-3 pt-2">
-          {% if request.user.is_authenticated %}
-            <a
-              href="{% url 'projects:list' %}"
-              class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >Jelajahi Rekrutmen</a>
-            <a
-              href="{% url 'accounts:profile' %}"
-              class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-surface active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >Buka Dashboardmu</a>
-          {% else %}
-            <a
-              href="{% url 'accounts:login' %}"
-              class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >Masuk</a>
-            <a
-              href="{% url 'projects:list' %}"
-              class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-muted px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-border/60 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >Jelajahi Rekrutmen</a>
-          {% endif %}
-          <a
-            href="{% url 'community' %}"
-            class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-surface active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >Jelajahi Komunitas</a>
-        </div>
-      </div>
-
-      {# Sisi Kanan: Pixel Illustration + Floating Badges + Background Effects #}
-      <div class="cm-enter cm-delay-2 relative mx-auto flex w-full max-w-[360px] items-center justify-center py-6 sm:max-w-[420px] lg:col-span-5 lg:max-w-none">
-        
-        {# Ambient Radial Glow mengikuti warna primary tema #}
-        <div
-          aria-hidden="true"
-          class="pointer-events-none absolute h-72 w-72 rounded-full bg-primary/20 blur-3xl sm:h-80 sm:w-80"
-        ></div>
-
-        {# Dekorasi Garis Putus-Putus Melengkung & Titik #}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 420 420"
-          fill="none"
-          class="pointer-events-none absolute inset-0 h-full w-full text-primary/35"
-        >
-          <path
-            d="M72 150C54 185 52 225 68 258"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-dasharray="4 6"
-            stroke-linecap="round"
-          />
-          <path
-            d="M352 178C366 210 364 246 346 278"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-dasharray="4 6"
-            stroke-linecap="round"
-          />
-          <circle cx="88" cy="72" r="3.5" fill="currentColor" opacity="0.7" />
-          <circle cx="378" cy="242" r="3" fill="currentColor" opacity="0.6" />
-          <circle cx="352" cy="336" r="3.5" fill="currentColor" opacity="0.5" />
-          <circle cx="116" cy="366" r="2.5" fill="currentColor" opacity="0.5" />
-        </svg>
-
-        {# Dekorasi Pixel Sparkle - Kanan Atas #}
-        <div
-          aria-hidden="true"
-          class="cm-float-slow pointer-events-none absolute top-2 right-4 text-primary/60 sm:right-2"
-        >
-          <svg width="24" height="24" viewBox="0 0 12 12" fill="currentColor" class="cm-pixel-art">
-            <rect x="5" y="0" width="2" height="3" />
-            <rect x="5" y="9" width="2" height="3" />
-            <rect x="0" y="5" width="3" height="2" />
-            <rect x="9" y="5" width="3" height="2" />
-            <rect x="3" y="3" width="2" height="2" opacity="0.45" />
-            <rect x="7" y="3" width="2" height="2" opacity="0.45" />
-            <rect x="3" y="7" width="2" height="2" opacity="0.45" />
-            <rect x="7" y="7" width="2" height="2" opacity="0.45" />
-          </svg>
-        </div>
-
-        {# Dekorasi Pixel Sparkle - Kiri Bawah #}
-        <div
-          aria-hidden="true"
-          class="cm-float-delayed pointer-events-none absolute bottom-4 left-8 text-primary/50"
-        >
-          <svg width="20" height="20" viewBox="0 0 12 12" fill="currentColor" class="cm-pixel-art">
-            <rect x="5" y="1" width="2" height="3" />
-            <rect x="5" y="8" width="2" height="3" />
-            <rect x="1" y="5" width="3" height="2" />
-            <rect x="8" y="5" width="3" height="2" />
-            <rect x="4" y="4" width="4" height="4" opacity="0.3" />
-          </svg>
-        </div>
-
-        {# Gambar Pixel Art Utama #}
-        <div class="relative z-10 w-[235px] sm:w-[275px] lg:w-[290px]">
-          <img
-            src="{% static 'images/landing-image.png' %}"
-            alt="Ilustrasi pixel art mahasiswa di layar komputer"
-            width="290"
-            height="290"
-            class="cm-pixel-art h-auto w-full select-none drop-shadow-[0_18px_28px_rgba(0,0,0,0.12)]"
-          />
-
-          {# Badge 1: Teammate Match 98% (Kiri Atas) #}
-          <div class="cm-float absolute top-6 -left-6 z-20 rounded-xl border border-border bg-card/95 px-3 py-2 shadow-md backdrop-blur-sm sm:-left-12 sm:px-3.5 sm:py-2.5">
-            <p class="text-[10px] font-medium tracking-wide text-muted-foreground sm:text-[11px]">
-              Teammate Match
-            </p>
-            <div class="mt-0.5 flex items-center gap-1.5">
-              {# Pixel Heart SVG #}
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 10 9" fill="none" class="cm-pixel-art shrink-0">
-                <path d="M1 1H4V2H5V3H6V2H7V1H9V2H10V5H9V6H8V7H7V8H6V9H4V8H3V7H2V6H1V5H0V2H1V1Z" fill="#f43f5e" />
-                <rect x="2" y="2" width="1" height="1" fill="#fda4af" />
-              </svg>
-              <span class="font-heading text-base font-extrabold leading-none text-foreground sm:text-lg">
-                98%
-              </span>
-            </div>
-          </div>
-
-          {# Badge 2: Frontend • React (Kanan Atas) #}
-          <div class="cm-float-slow absolute top-7 -right-5 z-20 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-sm sm:-right-10 sm:px-3.5 sm:text-xs">
-            Frontend &bull; React
-          </div>
-
-          {# Badge 3: Fakultas Teknik (Kanan Tengah) #}
-          <div class="cm-float-delayed absolute top-[41%] -right-7 z-20 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur-sm sm:-right-14 sm:px-3.5 sm:text-xs">
-            Fakultas Teknik
-          </div>
-
-          {# Badge 4: UI/UX Design (Kiri Bawah-Tengah) #}
-          <div class="cm-float-slow absolute bottom-[31%] -left-5 z-20 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-medium text-foreground shadow-sm backdrop-blur-sm sm:-left-10 sm:px-3.5 sm:text-xs">
-            UI/UX Design
-          </div>
-
-          {# Badge 5: 12 Jam / Minggu (Kiri Bawah) #}
-          <div class="cm-float-delayed absolute bottom-[15%] -left-7 z-20 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-sm sm:-left-14 sm:px-3.5 sm:text-xs">
-            12 Jam / Minggu
-          </div>
-
-          {# Badge 6: Jadwal Cocok (Kanan Bawah) #}
-          <div class="cm-float absolute bottom-[18%] -right-5 z-20 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-md backdrop-blur-sm sm:-right-11 sm:px-3.5 sm:text-xs">
-            {# Pixel Calendar SVG #}
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" class="cm-pixel-art shrink-0 text-muted-foreground">
-              <rect x="1" y="2" width="10" height="9" stroke="currentColor" stroke-width="1.2" />
-              <rect x="3" y="0" width="1.5" height="2.5" fill="currentColor" />
-              <rect x="7.5" y="0" width="1.5" height="2.5" fill="currentColor" />
-              <rect x="1" y="4.5" width="10" height="1" fill="currentColor" />
-              <rect x="3" y="7" width="1.5" height="1.5" fill="currentColor" />
-              <rect x="5.5" y="7" width="1.5" height="1.5" fill="currentColor" />
-              <rect x="8" y="7" width="1.5" height="1.5" fill="currentColor" />
-            </svg>
-            <span>Jadwal Cocok</span>
-            {# Pixel Check Badge SVG #}
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" class="shrink-0 text-emerald-500">
-  <circle cx="10" cy="10" r="9" fill="currentColor" />
-  <path d="M6.2 10.3L8.7 12.8L13.8 7.5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-</svg>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-<section
-  id="fitur"
-  class="relative scroll-mt-24 overflow-x-clip py-12 sm:py-16"
-  x-data="{ shown: false }"
-  x-init="if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = true; return; } const obs = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { shown = true; obs.disconnect(); } }, { threshold: 0.12 }); obs.observe($el);"
->
-  <div aria-hidden="true" class="cm-section-mesh-left pointer-events-none absolute inset-0 z-0"></div>
-  <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-    <div
-      class="cm-reveal-transition max-w-2xl space-y-2.5"
-      :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+    <section
+      class="relative overflow-x-clip pt-12 pb-16 sm:pt-16 sm:pb-24 lg:pt-20"
     >
-      <h2 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-        Cari rekan tim lebih tenang dibanding lempar pesan di grup chat
-      </h2>
-      <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
-        Semua informasi keahlian, jam luang, dan rekam karya tersaji rapi sebelum kamu mengajak rekan setim bergabung.
-      </p>
-    </div>
-
-    <div class="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-12">
-
+      {# Background mesh bawaan #}
       <div
-        class="cm-reveal-transition lg:col-span-7"
-        :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
-      >
-        <article
-          class="cm-card-spotlight flex h-full flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium sm:p-8"
-          @mousemove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px');"
+        aria-hidden="true"
+        class="cm-hero-mesh pointer-events-none absolute -top-24 inset-x-0 -bottom-8 z-0"
+        :style="'transform: translate3d(0, ' + py + 'px, 0)'"
+      ></div>
+
+      {# Efek grid halus dengan radial fade di sisi kanan #}
+      <div
+        aria-hidden="true"
+        class="cm-hero-grid pointer-events-none absolute inset-0 z-0 opacity-70"
+      ></div>
+
+      <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div
+          class="grid grid-cols-1 items-center gap-14 lg:grid-cols-12 lg:gap-8"
         >
-          <div class="space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="inline-flex rounded-full bg-primary-tint px-3 py-1 font-heading text-xs font-semibold text-accent">01</span>
-              <span class="text-xs font-medium text-muted-foreground">Coba klik slot jadwal</span>
-            </div>
-            <h3 class="font-heading text-xl font-semibold text-card-foreground">
-              Tunjukkan skill dan jam luangmu dengan jelas
-            </h3>
-            <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Pilih keahlian, pamerkan tempel tautan karyamu, lalu tulis jam luang serta catatan waktumu agar calon rekan langsung paham kesiapanmu.
+          {# Sisi Kiri: Copywriting & CTA #}
+          <div class="max-w-3xl space-y-6 lg:col-span-7">
+            <h1
+              class="cm-enter font-heading text-4xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl"
+            >
+              Temukan rekan tim yang skill dan jadwalnya cocok denganmu.
+            </h1>
+
+            <p
+              class="cm-enter cm-delay-1 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg"
+            >
+              Lihat kecocokan skill, jam luang mingguan, dan rekam proyek
+              mahasiswa lintas fakultas sebelum kamu mengajak mereka bergabung.
             </p>
+
+            <div
+              class="cm-enter cm-delay-2 flex flex-wrap items-center gap-3 pt-2"
+            >
+              {% if request.user.is_authenticated %}
+              <a
+                href="{% url 'projects:list' %}"
+                class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >Jelajahi Rekrutmen</a
+              >
+              <a
+                href="{% url 'accounts:profile' %}"
+                class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-surface active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >Buka Dashboardmu</a
+              >
+              {% else %}
+              <a
+                href="{% url 'accounts:login' %}"
+                class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >Masuk</a
+              >
+              <a
+                href="{% url 'projects:list' %}"
+                class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-muted px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-border/60 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >Jelajahi Rekrutmen</a
+              >
+              {% endif %}
+              <a
+                href="{% url 'community' %}"
+                class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-border bg-card px-6 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-surface active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >Jelajahi Komunitas</a
+              >
+            </div>
           </div>
 
+          {# Sisi Kanan: Ilustrasi + Smooth Auto-Animated Badges #}
           <div
-            class="rounded-xl border border-border bg-card/90 p-4"
+            class="cm-enter cm-delay-2 relative mx-auto flex w-full max-w-[360px] items-center justify-center py-6 sm:max-w-[420px] lg:col-span-5 lg:max-w-none"
             x-data="{
+              idx: 0,
+              swapping: false,
+              timer: null,
+              swapTimer: null,
+              profiles: [
+                { match: '98%', skillA: 'Frontend • React', faculty: 'Fakultas Teknik', skillB: 'UI/UX Design', hours: '12 Jam / Minggu', status: 'Jadwal Cocok' },
+                { match: '96%', skillA: 'Python • Data', faculty: 'Ilmu Komputer', skillB: 'Backend API', hours: '10 Jam / Minggu', status: 'Siap Gabung' },
+                { match: '94%', skillA: 'Business • Pitch', faculty: 'Fakultas Ekonomi', skillB: 'Riset Pasar', hours: '10 Jam / Minggu', status: 'Jadwal Cocok' },
+                { match: '97%', skillA: 'UX • Research', faculty: 'Fak. Psikologi', skillB: 'Copywriting', hours: '14 Jam / Minggu', status: 'Lintas Prodi' }
+              ],
+              next() {
+                if (this.swapping) return;
+                this.swapping = true;
+                clearTimeout(this.swapTimer);
+                this.swapTimer = setTimeout(() => {
+                  this.idx = (this.idx + 1) % this.profiles.length;
+                  this.swapping = false;
+                }, 420);
+              },
+              manualNext() {
+                this.next();
+                this.startLoop();
+              },
+              startLoop() {
+                clearInterval(this.timer);
+                this.timer = setInterval(() => {
+                  if (!document.hidden) this.next();
+                }, 3400);
+              },
+              destroy() {
+                clearInterval(this.timer);
+                clearTimeout(this.swapTimer);
+              }
+            }"
+            x-init="startLoop()"
+          >
+            {# Ambient Radial Glow #}
+            <div
+              aria-hidden="true"
+              class="pointer-events-none absolute h-72 w-72 rounded-full bg-primary/20 blur-3xl sm:h-80 sm:w-80"
+            ></div>
+
+            {# Garis Putus-Putus Melengkung & Titik #}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 420 420"
+              fill="none"
+              class="pointer-events-none absolute inset-0 h-full w-full text-primary/35"
+            >
+              <path
+                d="M72 150C54 185 52 225 68 258"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-dasharray="4 6"
+                stroke-linecap="round"
+              />
+              <path
+                d="M352 178C366 210 364 246 346 278"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-dasharray="4 6"
+                stroke-linecap="round"
+              />
+              <circle
+                cx="88"
+                cy="72"
+                r="3.5"
+                fill="currentColor"
+                opacity="0.7"
+              />
+              <circle
+                cx="378"
+                cy="242"
+                r="3"
+                fill="currentColor"
+                opacity="0.6"
+              />
+              <circle
+                cx="352"
+                cy="336"
+                r="3.5"
+                fill="currentColor"
+                opacity="0.5"
+              />
+              <circle
+                cx="116"
+                cy="366"
+                r="2.5"
+                fill="currentColor"
+                opacity="0.5"
+              />
+            </svg>
+
+            {# Pixel Sparkle - Kanan Atas #}
+            <div
+              aria-hidden="true"
+              class="cm-float-slow pointer-events-none absolute top-2 right-4 text-primary/60 sm:right-2"
+            >
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 12 12"
+                fill="currentColor"
+                class="cm-pixel-art"
+              >
+                <rect x="5" y="0" width="2" height="3" />
+                <rect x="5" y="9" width="2" height="3" />
+                <rect x="0" y="5" width="3" height="2" />
+                <rect x="9" y="5" width="3" height="2" />
+                <rect x="3" y="3" width="2" height="2" opacity="0.45" />
+                <rect x="7" y="3" width="2" height="2" opacity="0.45" />
+                <rect x="3" y="7" width="2" height="2" opacity="0.45" />
+                <rect x="7" y="7" width="2" height="2" opacity="0.45" />
+              </svg>
+            </div>
+
+            {# Pixel Sparkle - Kiri Bawah #}
+            <div
+              aria-hidden="true"
+              class="cm-float-delayed pointer-events-none absolute bottom-4 left-8 text-primary/50"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 12 12"
+                fill="currentColor"
+                class="cm-pixel-art"
+              >
+                <rect x="5" y="1" width="2" height="3" />
+                <rect x="5" y="8" width="2" height="3" />
+                <rect x="1" y="5" width="3" height="2" />
+                <rect x="8" y="5" width="3" height="2" />
+                <rect x="4" y="4" width="4" height="4" opacity="0.3" />
+              </svg>
+            </div>
+
+            {# Gambar Pixel Art Utama #}
+            <div
+              class="relative z-10 w-[235px] cursor-pointer sm:w-[275px] lg:w-[290px]"
+              @click="manualNext()"
+              title="Klik untuk ganti profil sekarang"
+            >
+              <img
+                src="{% static 'images/landing-image.png' %}"
+                alt="Ilustrasi pixel art mahasiswa di layar komputer"
+                width="290"
+                height="290"
+                class="cm-pixel-art h-auto w-full select-none drop-shadow-[0_18px_28px_rgba(0,0,0,0.12)]"
+              />
+
+              {# Badge 1: Teammate Match #}
+              <div
+                class="cm-float absolute top-6 -left-6 z-20 rounded-xl border border-border bg-card px-3 py-2 shadow-md sm:-left-12 sm:px-3.5 sm:py-2.5"
+              >
+                <p
+                  class="text-[10px] font-medium tracking-wide text-muted-foreground sm:text-[11px]"
+                >
+                  Teammate Match
+                </p>
+                <div class="mt-0.5 flex items-center gap-1.5">
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 10 9"
+                    fill="none"
+                    class="cm-pixel-art shrink-0"
+                  >
+                    <path
+                      d="M1 1H4V2H5V3H6V2H7V1H9V2H10V5H9V6H8V7H7V8H6V9H4V8H3V7H2V6H1V5H0V2H1V1Z"
+                      fill="#f43f5e"
+                    />
+                    <rect x="2" y="2" width="1" height="1" fill="#fda4af" />
+                  </svg>
+                  <span
+                    class="cm-swap-text font-heading text-base font-extrabold leading-none tabular-nums text-foreground sm:text-lg"
+                    :class="{ 'is-swapping': swapping }"
+                    style="--delay: 0ms"
+                    x-text="profiles[idx].match"
+                    >98%</span
+                  >
+                </div>
+              </div>
+
+              {# Badge 2: Skill Utama #}
+              <div
+                class="cm-float-slow absolute top-7 -right-5 z-20 min-w-[124px] rounded-full border border-border bg-card px-3 py-1.5 text-center text-[11px] font-semibold text-foreground shadow-sm sm:-right-10 sm:min-w-[138px] sm:px-3.5 sm:text-xs"
+              >
+                <span
+                  class="cm-swap-text"
+                  :class="{ 'is-swapping': swapping }"
+                  style="--delay: 30ms"
+                  x-text="profiles[idx].skillA"
+                  >Frontend &bull; React</span
+                >
+              </div>
+
+              {# Badge 3: Fakultas #}
+              <div
+                class="cm-float-delayed absolute top-[41%] -right-7 z-20 min-w-[124px] rounded-full border border-border bg-card px-3 py-1.5 text-center text-[11px] font-medium text-muted-foreground shadow-sm sm:-right-14 sm:min-w-[138px] sm:px-3.5 sm:text-xs"
+              >
+                <span
+                  class="cm-swap-text"
+                  :class="{ 'is-swapping': swapping }"
+                  style="--delay: 60ms"
+                  x-text="profiles[idx].faculty"
+                  >Fakultas Teknik</span
+                >
+              </div>
+
+              {# Badge 4: Skill Pendukung #}
+              <div
+                class="cm-float-slow absolute bottom-[31%] -left-5 z-20 min-w-[100px] rounded-full border border-border bg-card px-3 py-1.5 text-center text-[11px] font-medium text-foreground shadow-sm sm:-left-10 sm:min-w-[112px] sm:px-3.5 sm:text-xs"
+              >
+                <span
+                  class="cm-swap-text"
+                  :class="{ 'is-swapping': swapping }"
+                  style="--delay: 90ms"
+                  x-text="profiles[idx].skillB"
+                  >UI/UX Design</span
+                >
+              </div>
+
+              {# Badge 5: Jam Luang Mingguan #}
+              <div
+                class="cm-float-delayed absolute bottom-[15%] -left-7 z-20 min-w-[118px] rounded-full border border-border bg-card px-3 py-1.5 text-center text-[11px] font-semibold tabular-nums text-foreground shadow-sm sm:-left-14 sm:min-w-[132px] sm:px-3.5 sm:text-xs"
+              >
+                <span
+                  class="cm-swap-text"
+                  :class="{ 'is-swapping': swapping }"
+                  style="--delay: 120ms"
+                  x-text="profiles[idx].hours"
+                  >12 Jam / Minggu</span
+                >
+              </div>
+
+              {# Badge 6: Status Kecocokan #}
+              <div
+                class="cm-float absolute bottom-[18%] -right-5 z-20 inline-flex min-w-[136px] items-center justify-between gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-md sm:-right-11 sm:min-w-[148px] sm:px-3.5 sm:text-xs"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  class="cm-pixel-art shrink-0 text-muted-foreground"
+                >
+                  <rect
+                    x="1"
+                    y="2"
+                    width="10"
+                    height="9"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                  />
+                  <rect
+                    x="3"
+                    y="0"
+                    width="1.5"
+                    height="2.5"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="7.5"
+                    y="0"
+                    width="1.5"
+                    height="2.5"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="1"
+                    y="4.5"
+                    width="10"
+                    height="1"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="3"
+                    y="7"
+                    width="1.5"
+                    height="1.5"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="5.5"
+                    y="7"
+                    width="1.5"
+                    height="1.5"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="8"
+                    y="7"
+                    width="1.5"
+                    height="1.5"
+                    fill="currentColor"
+                  />
+                </svg>
+                <span
+                  class="cm-swap-text"
+                  :class="{ 'is-swapping': swapping }"
+                  style="--delay: 150ms"
+                  x-text="profiles[idx].status"
+                  >Jadwal Cocok</span
+                >
+                <svg
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  class="shrink-0 text-emerald-500"
+                >
+                  <circle cx="10" cy="10" r="9" fill="currentColor" />
+                  <path
+                    d="M6.2 10.3L8.7 12.8L13.8 7.5"
+                    stroke="white"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section
+      id="fitur"
+      class="relative scroll-mt-24 overflow-x-clip py-12 sm:py-16"
+      x-data="{ shown: false }"
+      x-init="if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = true; return; } const obs = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { shown = true; obs.disconnect(); } }, { threshold: 0.12 }); obs.observe($el);"
+    >
+      <div
+        aria-hidden="true"
+        class="cm-section-mesh-left pointer-events-none absolute inset-0 z-0"
+      ></div>
+      <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div
+          class="cm-reveal-transition max-w-2xl space-y-2.5"
+          :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+        >
+          <h2
+            class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
+          >
+            Cari rekan tim lebih tenang dibanding lempar pesan di grup chat
+          </h2>
+          <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
+            Semua informasi keahlian, jam luang, dan rekam karya tersaji rapi
+            sebelum kamu mengajak rekan setim bergabung.
+          </p>
+        </div>
+
+        <div class="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div
+            class="cm-reveal-transition lg:col-span-7"
+            :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+          >
+            <article
+              class="cm-card-spotlight flex h-full flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium sm:p-8"
+              @mousemove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px');"
+            >
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span
+                    class="inline-flex rounded-full bg-primary-tint px-3 py-1 font-heading text-xs font-semibold text-accent"
+                    >01</span
+                  >
+                  <span class="text-xs font-medium text-muted-foreground"
+                    >Coba klik slot jadwal</span
+                  >
+                </div>
+                <h3
+                  class="font-heading text-xl font-semibold text-card-foreground"
+                >
+                  Tunjukkan skill dan jam luangmu dengan jelas
+                </h3>
+                <p
+                  class="text-sm leading-relaxed text-muted-foreground sm:text-base"
+                >
+                  Pilih keahlian, pamerkan tempel tautan karyamu, lalu tulis jam
+                  luang serta catatan waktumu agar calon rekan langsung paham
+                  kesiapanmu.
+                </p>
+              </div>
+
+              <div
+                class="rounded-xl border border-border bg-card/90 p-4"
+                x-data="{
               days: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum'],
               periods: ['Pagi', 'Sore', 'Malam'],
               active: ['Sel-Pagi', 'Kam-Pagi', 'Sen-Sore', 'Rab-Sore', 'Kam-Malam', 'Jum-Malam'],
@@ -280,66 +501,87 @@
                 }
               }
             }"
-          >
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-card-foreground">Jadwal Luang Mingguan</span>
-              <span class="inline-flex items-center gap-1.5 rounded-full bg-primary-tint px-2.5 py-0.5 text-xs font-semibold text-accent">
-                <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
-                <span x-text="(active.length * 2) + ' Jam / Minggu'">12 Jam / Minggu</span>
-              </span>
-            </div>
+              >
+                <div
+                  class="mb-3 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span class="text-xs font-semibold text-card-foreground"
+                    >Jadwal Luang Mingguan</span
+                  >
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-full bg-primary-tint px-2.5 py-0.5 text-xs font-semibold text-accent"
+                  >
+                    <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
+                    <span x-text="(active.length * 2) + ' Jam / Minggu'"
+                      >12 Jam / Minggu</span
+                    >
+                  </span>
+                </div>
 
-            <div class="space-y-1.5">
-              <div class="grid grid-cols-6 gap-1.5 text-center text-[11px] font-medium text-muted-foreground">
-                <span></span>
-                <template x-for="day in days" :key="day">
-                  <span x-text="day"></span>
-                </template>
-              </div>
+                <div class="space-y-1.5">
+                  <div
+                    class="grid grid-cols-6 gap-1.5 text-center text-[11px] font-medium text-muted-foreground"
+                  >
+                    <span></span>
+                    <template x-for="day in days" :key="day">
+                      <span x-text="day"></span>
+                    </template>
+                  </div>
 
-              <template x-for="period in periods" :key="period">
-                <div class="grid grid-cols-6 items-center gap-1.5">
-                  <span class="text-[11px] font-medium text-muted-foreground" x-text="period"></span>
-                  <template x-for="day in days" :key="day + '-' + period">
-                    <button
-                      type="button"
-                      @click="toggle(day + '-' + period)"
-                      :aria-pressed="active.includes(day + '-' + period)"
-                      :aria-label="'Slot ' + day + ' ' + period"
-                      class="h-7 w-full cursor-pointer rounded-md border transition-all duration-150 active:scale-95"
-                      :class="active.includes(day + '-' + period)
+                  <template x-for="period in periods" :key="period">
+                    <div class="grid grid-cols-6 items-center gap-1.5">
+                      <span
+                        class="text-[11px] font-medium text-muted-foreground"
+                        x-text="period"
+                      ></span>
+                      <template x-for="day in days" :key="day + '-' + period">
+                        <button
+                          type="button"
+                          @click="toggle(day + '-' + period)"
+                          :aria-pressed="active.includes(day + '-' + period)"
+                          :aria-label="'Slot ' + day + ' ' + period"
+                          class="h-7 w-full cursor-pointer rounded-md border transition-all duration-150 active:scale-95"
+                          :class="active.includes(day + '-' + period)
                         ? 'border-primary bg-primary/30 shadow-subtle'
                         : 'border-border/70 bg-surface hover:border-primary/50'"
-                    ></button>
+                        ></button>
+                      </template>
+                    </div>
                   </template>
                 </div>
-              </template>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <div
-        class="cm-reveal-transition cm-stagger-1 lg:col-span-5"
-        :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
-      >
-        <article
-          class="cm-card-spotlight flex h-full flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium sm:p-8"
-          @mousemove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px');"
-        >
-          <div class="space-y-3">
-            <span class="inline-flex rounded-full bg-secondary-tint px-3 py-1 font-heading text-xs font-semibold text-secondary-text">02</span>
-            <h3 class="font-heading text-xl font-semibold text-card-foreground">
-              Saring kandidat sesuai keahlian
-            </h3>
-            <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Tentukan Skills yang dibutuhkan untuk tiap peran. Kamu bisa langsung melihat kandidat paling cocok dari seluruh fakultas.
-            </p>
+              </div>
+            </article>
           </div>
 
           <div
-            class="rounded-xl border border-border bg-card/90 p-4"
-            x-data="{
+            class="cm-reveal-transition cm-stagger-1 lg:col-span-5"
+            :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+          >
+            <article
+              class="cm-card-spotlight flex h-full flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium sm:p-8"
+              @mousemove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px');"
+            >
+              <div class="space-y-3">
+                <span
+                  class="inline-flex rounded-full bg-secondary-tint px-3 py-1 font-heading text-xs font-semibold text-secondary-text"
+                  >02</span
+                >
+                <h3
+                  class="font-heading text-xl font-semibold text-card-foreground"
+                >
+                  Saring kandidat sesuai keahlian
+                </h3>
+                <p
+                  class="text-sm leading-relaxed text-muted-foreground sm:text-base"
+                >
+                  Tentukan Skills yang dibutuhkan untuk tiap peran. Kamu bisa
+                  langsung melihat kandidat paling cocok dari seluruh fakultas.
+                </p>
+              </div>
+
+              <div
+                class="rounded-xl border border-border bg-card/90 p-4"
+                x-data="{
               skills: ['React', 'UI/UX', 'Python', 'Django', 'Figma', 'Data', 'Pitching'],
               selected: ['React', 'UI/UX', 'Django'],
               toggle(s) {
@@ -350,316 +592,463 @@
                 }
               }
             }"
-          >
-            <div class="mb-3 flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-card-foreground">Key Skills Peran</span>
-              <span
-                class="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground"
-                x-text="selected.length + '/3 dipilih'"
-              >3/3 dipilih</span>
-            </div>
+              >
+                <div class="mb-3 flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-card-foreground"
+                    >Key Skills Peran</span
+                  >
+                  <span
+                    class="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground"
+                    x-text="selected.length + '/3 dipilih'"
+                    >3/3 dipilih</span
+                  >
+                </div>
 
-            <div class="flex flex-wrap gap-1.5">
-              <template x-for="skill in skills" :key="skill">
-                <button
-                  type="button"
-                  @click="toggle(skill)"
-                  :aria-pressed="selected.includes(skill)"
-                  class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-95"
-                  :class="selected.includes(skill)
+                <div class="flex flex-wrap gap-1.5">
+                  <template x-for="skill in skills" :key="skill">
+                    <button
+                      type="button"
+                      @click="toggle(skill)"
+                      :aria-pressed="selected.includes(skill)"
+                      class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-95"
+                      :class="selected.includes(skill)
                     ? 'border-primary bg-primary text-on-primary shadow-subtle'
                     : (selected.length >= 3
                         ? 'border-border/60 bg-surface text-muted-foreground/50 cursor-not-allowed'
                         : 'border-border bg-surface text-foreground hover:border-primary/60')"
-                >
-                  <span x-text="skill"></span>
-                </button>
-              </template>
-            </div>
-
-            <div class="mt-3.5 flex items-center justify-between border-t border-border/70 pt-3 text-xs text-muted-foreground">
-              <span x-text="selected.length ? 'Kecocokan aktif: ' + selected.join(', ') : 'Pilih minimal 1 skill'"></span>
-              <span class="shrink-0 font-semibold text-foreground" x-text="selected.length ? (14 - selected.length * 2) + ' cocok' : '—'"></span>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <div
-        class="cm-reveal-transition cm-stagger-2 lg:col-span-5"
-        :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
-      >
-        <article
-          class="cm-card-spotlight flex h-full flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium sm:p-8"
-          @mousemove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px');"
-        >
-          <div class="space-y-3">
-            <span class="inline-flex rounded-full bg-tertiary-tint px-3 py-1 font-heading text-xs font-semibold text-tertiary">03</span>
-            <h3 class="font-heading text-xl font-semibold text-card-foreground">
-              Pantau rekrutmen sampai tenggat selesai di satu tempat
-            </h3>
-            <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Ikuti tiga status ringkas: Draf, Rekrutmen Terbuka, dan Rekrutmen Ditutup. Begitu timmu terkunci, kamu dan anggota tim langsung bisa bekerja bersama.
-            </p>
-          </div>
-
-          <div class="space-y-2 rounded-xl border border-border bg-card/90 p-4">
-            <div class="flex items-center justify-between rounded-lg border border-border/60 bg-surface px-3 py-2 text-xs text-muted-foreground">
-              <span class="inline-flex items-center gap-2 font-medium">
-                <span class="h-2 w-2 rounded-full bg-border"></span>
-                Draf Proyek
-              </span>
-              <span>Selesai</span>
-            </div>
-
-            <div class="flex items-center justify-between rounded-lg border border-primary/50 bg-primary-tint/60 px-3 py-2.5 text-xs font-semibold text-foreground">
-              <span class="inline-flex items-center gap-2">
-                <span class="relative flex h-2.5 w-2.5">
-                  <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                  <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-                </span>
-                Rekrutmen Terbuka
-              </span>
-              <span class="rounded-full bg-card px-2 py-0.5 text-[11px] text-foreground shadow-subtle">3/4 Slot</span>
-            </div>
-
-            <div class="flex items-center justify-between rounded-lg border border-dashed border-border bg-surface/60 px-3 py-2 text-xs text-muted-foreground">
-              <span class="inline-flex items-center gap-2 font-medium">
-                <span class="h-2 w-2 rounded-full border border-muted-foreground/50"></span>
-                Rekrutmen Ditutup
-              </span>
-              <span>Siap Kerja</span>
-            </div>
-          </div>
-        </article>
-      </div>
-
-      <div
-        class="cm-reveal-transition cm-stagger-3 lg:col-span-7"
-        :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
-      >
-        <article
-          class="cm-card-spotlight flex h-full flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium sm:p-8"
-          @mousemove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px');"
-        >
-          <div class="space-y-3">
-            <span class="inline-flex rounded-full bg-muted px-3 py-1 font-heading text-xs font-semibold text-foreground">04</span>
-            <h3 class="font-heading text-xl font-semibold text-card-foreground">
-              Bangun rekam karya di halaman portofolio milikmu
-            </h3>
-            <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Setelah proyek selesai, setiap proyek yang tuntas otomatis muncul sebagai bukti kolaborasi di halaman portofolio publik milikmu.
-            </p>
-          </div>
-
-          {# Micro-UI: Preview Kartu Portofolio Terverifikasi #}
-          <div class="rounded-xl border border-border bg-card/90 p-4">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="space-y-1">
-                <div class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                  <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none">
-                    <path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                  Proyek Selesai &bull; Terverifikasi
+                    >
+                      <span x-text="skill"></span>
+                    </button>
+                  </template>
                 </div>
-                <h4 class="font-heading text-sm font-bold text-card-foreground sm:text-base">
-                  Sistem Pemetaan Event &amp; Riset Lintas Fakultas
-                </h4>
-                <p class="text-xs text-muted-foreground">
-                  Peran: Fullstack Developer &bull; Kolaborasi Fasilkom, FT &amp; FEB
+
+                <div
+                  class="mt-3.5 flex items-center justify-between border-t border-border/70 pt-3 text-xs text-muted-foreground"
+                >
+                  <span
+                    x-text="selected.length ? 'Kecocokan aktif: ' + selected.join(', ') : 'Pilih minimal 1 skill'"
+                  ></span>
+                  <span
+                    class="shrink-0 font-semibold text-foreground"
+                    x-text="selected.length ? (14 - selected.length * 2) + ' cocok' : '—'"
+                  ></span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div
+            class="cm-reveal-transition cm-stagger-2 lg:col-span-5"
+            :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+          >
+            <article
+              class="cm-card-spotlight flex h-full flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium sm:p-8"
+              @mousemove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px');"
+            >
+              <div class="space-y-3">
+                <span
+                  class="inline-flex rounded-full bg-tertiary-tint px-3 py-1 font-heading text-xs font-semibold text-tertiary"
+                  >03</span
+                >
+                <h3
+                  class="font-heading text-xl font-semibold text-card-foreground"
+                >
+                  Pantau rekrutmen sampai tenggat selesai di satu tempat
+                </h3>
+                <p
+                  class="text-sm leading-relaxed text-muted-foreground sm:text-base"
+                >
+                  Ikuti tiga status ringkas: Draf, Rekrutmen Terbuka, dan
+                  Rekrutmen Ditutup. Begitu timmu terkunci, kamu dan anggota tim
+                  langsung bisa bekerja bersama.
                 </p>
               </div>
 
-              <div class="flex -space-x-2">
-                <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-primary-tint font-heading text-xs font-bold text-accent">VI</span>
-                <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-secondary-tint font-heading text-xs font-bold text-secondary-text">AKA</span>
-                <span class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-tertiary-tint font-heading text-xs font-bold text-tertiary">MTP</span>
+              <div
+                class="space-y-2 rounded-xl border border-border bg-card/90 p-4"
+              >
+                <div
+                  class="flex items-center justify-between rounded-lg border border-border/60 bg-surface px-3 py-2 text-xs text-muted-foreground"
+                >
+                  <span class="inline-flex items-center gap-2 font-medium">
+                    <span class="h-2 w-2 rounded-full bg-border"></span>
+                    Draf Proyek
+                  </span>
+                  <span>Selesai</span>
+                </div>
+
+                <div
+                  class="flex items-center justify-between rounded-lg border border-primary/50 bg-primary-tint/60 px-3 py-2.5 text-xs font-semibold text-foreground"
+                >
+                  <span class="inline-flex items-center gap-2">
+                    <span class="relative flex h-2.5 w-2.5">
+                      <span
+                        class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"
+                      ></span>
+                      <span
+                        class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"
+                      ></span>
+                    </span>
+                    Rekrutmen Terbuka
+                  </span>
+                  <span
+                    class="rounded-full bg-card px-2 py-0.5 text-[11px] text-foreground shadow-subtle"
+                    >3/4 Slot</span
+                  >
+                </div>
+
+                <div
+                  class="flex items-center justify-between rounded-lg border border-dashed border-border bg-surface/60 px-3 py-2 text-xs text-muted-foreground"
+                >
+                  <span class="inline-flex items-center gap-2 font-medium">
+                    <span
+                      class="h-2 w-2 rounded-full border border-muted-foreground/50"
+                    ></span>
+                    Rekrutmen Ditutup
+                  </span>
+                  <span>Siap Kerja</span>
+                </div>
               </div>
-            </div>
-
-            <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs">
-              <span class="italic text-muted-foreground">"Komunikatif dan konsisten menuntaskan milestone tiap minggu."</span>
-              <span class="font-semibold text-foreground">4/4 Milestone</span>
-            </div>
+            </article>
           </div>
-        </article>
+
+          <div
+            class="cm-reveal-transition cm-stagger-3 lg:col-span-7"
+            :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+          >
+            <article
+              class="cm-card-spotlight flex h-full flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium sm:p-8"
+              @mousemove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px');"
+            >
+              <div class="space-y-3">
+                <span
+                  class="inline-flex rounded-full bg-muted px-3 py-1 font-heading text-xs font-semibold text-foreground"
+                  >04</span
+                >
+                <h3
+                  class="font-heading text-xl font-semibold text-card-foreground"
+                >
+                  Bangun rekam karya di halaman portofolio milikmu
+                </h3>
+                <p
+                  class="text-sm leading-relaxed text-muted-foreground sm:text-base"
+                >
+                  Setelah proyek selesai, setiap proyek yang tuntas otomatis
+                  muncul sebagai bukti kolaborasi di halaman portofolio publik
+                  milikmu.
+                </p>
+              </div>
+
+              {# Micro-UI: Preview Kartu Portofolio Terverifikasi #}
+              <div class="rounded-xl border border-border bg-card/90 p-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="space-y-1">
+                    <div
+                      class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        width="12"
+                        height="12"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                      >
+                        <path
+                          d="M3 8.5L6.5 12L13 4.5"
+                          stroke="currentColor"
+                          stroke-width="2.2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                      Proyek Selesai &bull; Terverifikasi
+                    </div>
+                    <h4
+                      class="font-heading text-sm font-bold text-card-foreground sm:text-base"
+                    >
+                      Sistem Pemetaan Event &amp; Riset Lintas Fakultas
+                    </h4>
+                    <p class="text-xs text-muted-foreground">
+                      Peran: Fullstack Developer &bull; Kolaborasi Fasilkom, FT
+                      &amp; FEB
+                    </p>
+                  </div>
+
+                  <div class="flex -space-x-2">
+                    <span
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-primary-tint font-heading text-xs font-bold text-accent"
+                      >VI</span
+                    >
+                    <span
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-secondary-tint font-heading text-xs font-bold text-secondary-text"
+                      >AKA</span
+                    >
+                    <span
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-card bg-tertiary-tint font-heading text-xs font-bold text-tertiary"
+                      >MTP</span
+                    >
+                  </div>
+                </div>
+
+                <div
+                  class="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs"
+                >
+                  <span class="italic text-muted-foreground"
+                    >"Komunikatif dan konsisten menuntaskan milestone tiap
+                    minggu."</span
+                  >
+                  <span class="font-semibold text-foreground"
+                    >4/4 Milestone</span
+                  >
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
       </div>
+    </section>
 
-    </div>
-  </div>
-</section>
-
-<section
-  id="cara-kerja"
-  class="relative scroll-mt-24 overflow-x-clip py-12 sm:py-16"
-  x-data="{ shown: false }"
-  x-init="if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = true; return; } const obs = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { shown = true; obs.disconnect(); } }, { threshold: 0.12 }); obs.observe($el);"
->
-  <div aria-hidden="true" class="cm-section-mesh-right pointer-events-none absolute inset-0 z-0"></div>
-  <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-    <div
-      class="cm-reveal-transition max-w-2xl space-y-2.5"
-      :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+    <section
+      id="cara-kerja"
+      class="relative scroll-mt-24 overflow-x-clip py-12 sm:py-16"
+      x-data="{ shown: false }"
+      x-init="if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = true; return; } const obs = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { shown = true; obs.disconnect(); } }, { threshold: 0.12 }); obs.observe($el);"
     >
-      <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 font-heading text-xs font-semibold text-muted-foreground shadow-subtle">
-        <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
-        Alur Kolaborasi
-      </span>
-      <h2 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-        Tiga langkah dari masuk sampai timmu siap jalan
-      </h2>
-      <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
-        Masuk ke akunmu, buka atau lamar peran tim, lalu selesaikan proyekmu di satu ruang kerja.
-      </p>
-    </div>
-
-    <div class="relative mt-10">
-      {# Garis penghubung putus-putus (khusus desktop) #}
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute top-11 right-[16%] left-[16%] z-0 hidden border-t-2 border-dashed border-border md:block"
+        class="cm-section-mesh-right pointer-events-none absolute inset-0 z-0"
       ></div>
-
-      <div class="relative z-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-        {# Langkah 01 #}
+      <div class="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div
-          class="cm-reveal-transition"
+          class="cm-reveal-transition max-w-2xl space-y-2.5"
           :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
         >
-          <div class="flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium">
-            <div>
-              <div class="flex items-center justify-between">
-                <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary font-heading text-sm font-bold text-on-primary shadow-subtle">01</span>
-                <span class="text-xs font-medium text-muted-foreground">Langkah 1</span>
+          <span
+            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 font-heading text-xs font-semibold text-muted-foreground shadow-subtle"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
+            Alur Kolaborasi
+          </span>
+          <h2
+            class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
+          >
+            Tiga langkah dari masuk sampai timmu siap jalan
+          </h2>
+          <p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
+            Masuk ke akunmu, buka atau lamar peran tim, lalu selesaikan proyekmu
+            di satu ruang kerja.
+          </p>
+        </div>
+
+        <div class="relative mt-10">
+          {# Garis penghubung putus-putus (khusus desktop) #}
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute top-11 right-[16%] left-[16%] z-0 hidden border-t-2 border-dashed border-border md:block"
+          ></div>
+
+          <div class="relative z-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {# Langkah 01 #}
+            <div
+              class="cm-reveal-transition"
+              :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+            >
+              <div
+                class="flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium"
+              >
+                <div>
+                  <div class="flex items-center justify-between">
+                    <span
+                      class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary font-heading text-sm font-bold text-on-primary shadow-subtle"
+                      >01</span
+                    >
+                    <span class="text-xs font-medium text-muted-foreground"
+                      >Langkah 1</span
+                    >
+                  </div>
+                  <h3
+                    class="mt-5 font-heading text-lg font-semibold text-card-foreground"
+                  >
+                    Masuk dan Lengkapi Profilmu
+                  </h3>
+                  <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    Masuk ke CampuMatch, lengkapi profil dan rapikan halaman
+                    portofoliomu.
+                  </p>
+                </div>
               </div>
-              <h3 class="mt-5 font-heading text-lg font-semibold text-card-foreground">
-                Masuk dan Lengkapi Profilmu
-              </h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Masuk ke CampuMatch, lengkapi profil dan rapikan halaman portofoliomu.
-              </p>
+            </div>
+
+            {# Langkah 02 #}
+            <div
+              class="cm-reveal-transition cm-stagger-1"
+              :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+            >
+              <div
+                class="flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium"
+              >
+                <div>
+                  <div class="flex items-center justify-between">
+                    <span
+                      class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-secondary font-heading text-sm font-bold text-on-secondary shadow-subtle"
+                      >02</span
+                    >
+                    <span class="text-xs font-medium text-muted-foreground"
+                      >Langkah 2</span
+                    >
+                  </div>
+                  <h3
+                    class="mt-5 font-heading text-lg font-semibold text-card-foreground"
+                  >
+                    Buka Rekrutmen atau Lamar Peran
+                  </h3>
+                  <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    Buat proyek baru atau lamar dan terima undangan dari tim
+                    yang cocok dengan jadwalmu.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {# Langkah 03 #}
+            <div
+              class="cm-reveal-transition cm-stagger-2"
+              :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+            >
+              <div
+                class="flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium"
+              >
+                <div>
+                  <div class="flex items-center justify-between">
+                    <span
+                      class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-tertiary font-heading text-sm font-bold text-on-tertiary shadow-subtle"
+                      >03</span
+                    >
+                    <span class="text-xs font-medium text-muted-foreground"
+                      >Langkah 3</span
+                    >
+                  </div>
+                  <h3
+                    class="mt-5 font-heading text-lg font-semibold text-card-foreground"
+                  >
+                    Selesaikan dan Catat Karyamu
+                  </h3>
+                  <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    Kunci anggota timmu, selesaikan milestone bareng, lalu beri
+                    ulasan rekan tim agar rekam kolaborasimu tercatat di profil
+                    publik.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
+      </div>
+    </section>
 
-        {# Langkah 02 #}
+    <!-- CTA -->
+    <section
+      class="cm-reveal-transition pb-16 pt-6 sm:pb-20"
+      x-data="{ shown: false }"
+      x-init="if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = true; return; } const obs = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { shown = true; obs.disconnect(); } }, { threshold: 0.12 }); obs.observe($el);"
+      :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+    >
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div
-          class="cm-reveal-transition cm-stagger-1"
-          :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
+          class="cm-border-shine relative flex flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-ink p-8 text-on-ink shadow-medium sm:p-12 md:flex-row md:items-center"
         >
-          <div class="flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium">
-            <div>
-              <div class="flex items-center justify-between">
-                <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-secondary font-heading text-sm font-bold text-on-secondary shadow-subtle">02</span>
-                <span class="text-xs font-medium text-muted-foreground">Langkah 2</span>
-              </div>
-              <h3 class="mt-5 font-heading text-lg font-semibold text-card-foreground">
-                Buka Rekrutmen atau Lamar Peran
-              </h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Buat proyek baru atau lamar dan terima undangan dari tim yang cocok dengan jadwalmu.
-              </p>
-            </div>
+          {# Background mesh bawaan + warm ambient glow #}
+          <div
+            aria-hidden="true"
+            class="cm-cta-mesh pointer-events-none absolute inset-0 z-0"
+          ></div>
+          <div
+            aria-hidden="true"
+            class="pointer-events-none absolute -top-20 -right-16 z-0 h-64 w-64 rounded-full bg-primary/20 blur-3xl"
+          ></div>
+
+          {# Dekorasi Pixel Sparkle - Kanan Atas #}
+          <div
+            aria-hidden="true"
+            class="cm-float-slow pointer-events-none absolute top-6 right-8 z-0 text-primary/70"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 12 12"
+              fill="currentColor"
+              class="cm-pixel-art"
+            >
+              <rect x="5" y="0" width="2" height="3" />
+              <rect x="5" y="9" width="2" height="3" />
+              <rect x="0" y="5" width="3" height="2" />
+              <rect x="9" y="5" width="3" height="2" />
+              <rect x="3" y="3" width="2" height="2" opacity="0.45" />
+              <rect x="7" y="3" width="2" height="2" opacity="0.45" />
+              <rect x="3" y="7" width="2" height="2" opacity="0.45" />
+              <rect x="7" y="7" width="2" height="2" opacity="0.45" />
+            </svg>
+          </div>
+
+          {# Dekorasi Pixel Sparkle - Kiri Bawah #}
+          <div
+            aria-hidden="true"
+            class="cm-float-delayed pointer-events-none absolute bottom-5 left-10 z-0 hidden text-primary/45 sm:block"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 12 12"
+              fill="currentColor"
+              class="cm-pixel-art"
+            >
+              <rect x="5" y="1" width="2" height="3" />
+              <rect x="5" y="8" width="2" height="3" />
+              <rect x="1" y="5" width="3" height="2" />
+              <rect x="8" y="5" width="3" height="2" />
+            </svg>
+          </div>
+
+          <div class="relative z-10 max-w-xl space-y-3">
+            <h2
+              class="font-heading text-2xl font-bold tracking-tight sm:text-3xl"
+            >
+              Sudah punya ide proyek, atau sedang cari tim semester ini?
+            </h2>
+            <p class="text-base leading-relaxed text-on-ink/80">
+              Masuk ke akunmu, lengkapi profil dan portofoliomu, lalu ajak rekan
+              lintas fakultas untuk proyek atau kompetisi semester ini.
+            </p>
+          </div>
+
+          <div class="relative z-10 flex flex-wrap items-center gap-3">
+            {% if request.user.is_authenticated %}
+            <a
+              href="{% url 'projects:list' %}"
+              class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >Jelajahi Rekrutmen</a
+            >
+            <a
+              href="{% url 'accounts:profile' %}"
+              class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-on-ink/30 px-6 text-sm font-semibold text-on-ink transition-all duration-200 hover:bg-white/10 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >Buka Dashboardmu</a
+            >
+            {% else %}
+            <a
+              href="{% url 'accounts:login' %}"
+              class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >Masuk</a
+            >
+            <a
+              href="{% url 'projects:list' %}"
+              class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-on-ink/30 px-6 text-sm font-semibold text-on-ink transition-all duration-200 hover:bg-white/10 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >Jelajahi Rekrutmen</a
+            >
+            {% endif %}
           </div>
         </div>
-
-        {# Langkah 03 #}
-        <div
-          class="cm-reveal-transition cm-stagger-2"
-          :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
-        >
-          <div class="flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:shadow-medium">
-            <div>
-              <div class="flex items-center justify-between">
-                <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-tertiary font-heading text-sm font-bold text-on-tertiary shadow-subtle">03</span>
-                <span class="text-xs font-medium text-muted-foreground">Langkah 3</span>
-              </div>
-              <h3 class="mt-5 font-heading text-lg font-semibold text-card-foreground">
-                Selesaikan dan Catat Karyamu
-              </h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Kunci anggota timmu, selesaikan milestone bareng, lalu beri ulasan rekan tim agar rekam kolaborasimu tercatat di profil publik.
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
-    </div>
-  </div>
-</section>
-
-{# ==================== SECTION CTA (DARK INK + PIXEL SPARKLES) ==================== #}
-<section
-  class="cm-reveal-transition pb-16 pt-6 sm:pb-20"
-  x-data="{ shown: false }"
-  x-init="if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = true; return; } const obs = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { shown = true; obs.disconnect(); } }, { threshold: 0.12 }); obs.observe($el);"
-  :class="shown ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'"
->
-  <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-    <div class="cm-border-shine relative flex flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-ink p-8 text-on-ink shadow-medium sm:p-12 md:flex-row md:items-center">
-      {# Background mesh bawaan + warm ambient glow #}
-      <div aria-hidden="true" class="cm-cta-mesh pointer-events-none absolute inset-0 z-0"></div>
-      <div aria-hidden="true" class="pointer-events-none absolute -top-20 -right-16 z-0 h-64 w-64 rounded-full bg-primary/20 blur-3xl"></div>
-
-      {# Dekorasi Pixel Sparkle - Kanan Atas #}
-      <div aria-hidden="true" class="cm-float-slow pointer-events-none absolute top-6 right-8 z-0 text-primary/70">
-        <svg width="22" height="22" viewBox="0 0 12 12" fill="currentColor" class="cm-pixel-art">
-          <rect x="5" y="0" width="2" height="3" />
-          <rect x="5" y="9" width="2" height="3" />
-          <rect x="0" y="5" width="3" height="2" />
-          <rect x="9" y="5" width="3" height="2" />
-          <rect x="3" y="3" width="2" height="2" opacity="0.45" />
-          <rect x="7" y="3" width="2" height="2" opacity="0.45" />
-          <rect x="3" y="7" width="2" height="2" opacity="0.45" />
-          <rect x="7" y="7" width="2" height="2" opacity="0.45" />
-        </svg>
-      </div>
-
-      {# Dekorasi Pixel Sparkle - Kiri Bawah #}
-      <div aria-hidden="true" class="cm-float-delayed pointer-events-none absolute bottom-5 left-10 z-0 hidden text-primary/45 sm:block">
-        <svg width="16" height="16" viewBox="0 0 12 12" fill="currentColor" class="cm-pixel-art">
-          <rect x="5" y="1" width="2" height="3" />
-          <rect x="5" y="8" width="2" height="3" />
-          <rect x="1" y="5" width="3" height="2" />
-          <rect x="8" y="5" width="3" height="2" />
-        </svg>
-      </div>
-
-      <div class="relative z-10 max-w-xl space-y-3">
-        <h2 class="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
-          Sudah punya ide proyek, atau sedang cari tim semester ini?
-        </h2>
-        <p class="text-base leading-relaxed text-on-ink/80">
-          Masuk ke akunmu, lengkapi profil dan portofoliomu, lalu ajak rekan lintas fakultas untuk proyek atau kompetisi semester ini.
-        </p>
-      </div>
-
-      <div class="relative z-10 flex flex-wrap items-center gap-3">
-        {% if request.user.is_authenticated %}
-          <a
-            href="{% url 'projects:list' %}"
-            class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >Jelajahi Rekrutmen</a>
-          <a
-            href="{% url 'accounts:profile' %}"
-            class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-on-ink/30 px-6 text-sm font-semibold text-on-ink transition-all duration-200 hover:bg-white/10 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >Buka Dashboardmu</a>
-        {% else %}
-          <a
-            href="{% url 'accounts:login' %}"
-            class="cm-btn-sheen inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-on-primary shadow-subtle transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-press active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >Masuk</a>
-          <a
-            href="{% url 'projects:list' %}"
-            class="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-on-ink/30 px-6 text-sm font-semibold text-on-ink transition-all duration-200 hover:bg-white/10 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >Jelajahi Rekrutmen</a>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-</section>
-
-
+    </section>
   </div>
 </div>
 {% endblock %}
