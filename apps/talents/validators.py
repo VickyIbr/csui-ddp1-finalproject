@@ -120,26 +120,6 @@ def build_avatar_presets(batch_seed: str = 'campumatch', count: int = 24) -> lis
     return presets
 
 
-def build_grouped_avatar_presets(seed_basis: str = 'campumatch', per_style: int = 6) -> list[dict]:
-    """Deprecated temporary shim removed once views switch to flat build_avatar_presets."""
-    base = (seed_basis or 'campumatch').strip() or 'campumatch'
-    groups: list[dict] = []
-    for style, label in DICEBEAR_CC0_STYLES:
-        options = []
-        for idx in range(1, per_style + 1):
-            seed = f'{base}-{style}-{idx}'
-            options.append(
-                {
-                    'style': style,
-                    'seed': seed,
-                    'label': f'{label} #{idx}',
-                    'url': build_dicebear_url(style, seed),
-                }
-            )
-        groups.append({'style': style, 'label': label, 'options': options})
-    return groups
-
-
 _LINKEDIN_USERNAME_RE = re.compile(r'^[A-Za-z0-9._%-]{3,100}$')
 
 

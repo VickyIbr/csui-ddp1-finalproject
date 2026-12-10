@@ -1,4 +1,6 @@
 import io
+import json
+import re
 import tempfile
 
 from django.contrib.auth import get_user_model
@@ -475,3 +477,37 @@ class TalentsViewsTests(TestCase):
         self.assertEqual(hx_res.status_code, 200)
         self.assertEqual(hx_res['HX-Redirect'], reverse('talents:profile_edit'))
         self.assertEqual(UserSkill.objects.filter(user=self.user).count(), 0)
+
+    def test_profile_edit_renders_uncategorized_avatar_picker_and_gates_portfolio_cta(self):
+        self.client.force_login(self.user)
+        incomplete_res = self.client.get(reverse('talents:profile_edit'))
+        self.assertEqual(incomplete_res.status_code, 200)
+        incomplete_html = incomplete_res.content.decode('utf-8')
+
+        self.assertIn('id="avatar-presets-data"', incomplete_html)
+        self.assertNotIn('id="avatar-groups-data"', incomplete_html)
+        self.assertNotIn('Semua Gaya', incomplete_html)
+        self.assertIn('markAvatarFailed', incomplete_html)
+        self.assertIn('visibleAvatarPresets', incomplete_html)
+        self.assertIn("avatarModalOpen && avatarTab === 'illustration'", incomplete_html)
+        self.assertNotIn('Lengkapi profilmu supaya kamu bisa melamar atau membuka rekrutmen.', incomplete_html)
+        self.assertNotIn('Kelola Portofolio', incomplete_html)
+
+        match = re.search(
+            r'<script id="avatar-presets-data" type="application/json">(.*?)</script>',
+            incomplete_html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        presets = json.loads(match.group(1))
+        self.assertEqual(len(presets), 24)
+        self.assertEqual(len({item['url'] for item in presets}), 24)
+
+        profile = self.user.profile
+        profile.faculty = 'Fakultas Ilmu Komputer'
+        profile.study_program = 'Ilmu Komputer'
+        profile.contact_email = 'tirta@ui.ac.id'
+        profile.save(update_fields=['faculty', 'study_program', 'contact_email'])
+
+        complete_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
+        self.assertIn('Kelola Portofolio', complete_html)
