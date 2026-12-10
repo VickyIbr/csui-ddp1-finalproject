@@ -43,6 +43,7 @@ class RecruitmentServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Inisiator UI',
+            slug='init.ui',
             contact_email='initiator@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
@@ -51,6 +52,7 @@ class RecruitmentServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.student1,
             display_name='Student 1',
+            slug='stud1.ui',
             contact_email='stud1@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
@@ -59,6 +61,7 @@ class RecruitmentServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.student2,
             display_name='Student 2',
+            slug='stud2.ui',
             contact_email='stud2@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Manajemen',
@@ -67,6 +70,7 @@ class RecruitmentServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.student3,
             display_name='Student 3',
+            slug='stud3.ui',
             contact_email='stud3@ui.ac.id',
             faculty='Fakultas Teknik',
             study_program='Teknik Industri',
@@ -334,4 +338,13 @@ class RecruitmentViewsTests(TestCase):
             {'member_id': 'invalid-uuid-string'},
         )
         self.assertEqual(bad_leave.status_code, 404)
+
+    def test_my_recruitment_redirects_incomplete_user_to_profile_edit(self):
+        User = get_user_model()
+        incomplete = User.objects.create_user(username='incomp.inbox', email='incomp.inbox@ui.ac.id')
+        UserProfile.objects.create(user=incomplete, account_role=AccountRole.USER, display_name='Incomp Inbox')
+
+        self.client.force_login(incomplete)
+        res = self.client.get(reverse('projects:my_recruitment'))
+        self.assertRedirects(res, reverse('talents:profile_edit'), fetch_redirect_response=False)
 

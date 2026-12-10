@@ -12,13 +12,14 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.cas import CasUser
 from apps.accounts.models import AccountRole, UserProfile
 from apps.accounts.services import authenticate_internal_admin, sync_sso_user
+from apps.core.context_processors import campumatch_globals
 from apps.core.models import Announcement, Notification, NotificationType, SiteConfig
 from apps.core.notifications import notify_user
 from apps.portfolio.models import PortfolioMode, PortfolioPage
@@ -142,19 +143,27 @@ class LandingPageTests(TestCase):
         UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN, display_name='Citra Admin')
 
         self.client.force_login(campus_user)
+        incomplete_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
+        self.assertIn('Budi Santoso', incomplete_html)
+        self.assertIn('/notifications/', incomplete_html)
+        self.assertIn('aria-label="Menu akun Budi Santoso"', incomplete_html)
+        self.assertIn('/talents/edit/', incomplete_html)
+        self.assertNotIn('href="/portfolio/edit/"', incomplete_html)
+        self.assertNotIn('href="/recruitments/my-recruitment/"', incomplete_html)
+        self.assertIn('aria-disabled="true"', incomplete_html)
+        self.assertIn('/accounts/logout/', incomplete_html)
+        self.assertNotIn('/@budi.santoso/', incomplete_html)
+        # Global incomplete profile reminder banner was removed across pages
+        recruit_html = self.client.get(reverse('projects:list')).content.decode('utf-8')
+        self.assertNotIn('Lengkapi profilmu (Fakultas, Program Studi, Email Kontak, dan Jam Luang)', recruit_html)
+
+        campus_user.profile.faculty = 'Fakultas Ilmu Komputer'
+        campus_user.profile.study_program = 'Ilmu Komputer'
+        campus_user.profile.save(update_fields=['faculty', 'study_program'])
         user_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
-        self.assertIn('Budi Santoso', user_html)
-        self.assertIn('/notifications/', user_html)
-        self.assertIn('aria-label="Menu akun Budi Santoso"', user_html)
-        self.assertIn('/talents/edit/', user_html)
         self.assertIn('/portfolio/edit/', user_html)
         self.assertIn('/recruitments/my-recruitment/', user_html)
-        self.assertIn('/accounts/logout/', user_html)
-        self.assertNotIn('/@budi.santoso/', user_html)
-        # Incomplete profile reminder banner is hidden on landing page, shown on other pages
-        self.assertNotIn('profilmu', user_html)
-        recruit_html = self.client.get(reverse('projects:list')).content.decode('utf-8')
-        self.assertIn('profilmu', recruit_html)
+        self.assertNotIn('aria-disabled="true"', user_html)
 
         self.client.force_login(admin_user)
         admin_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
@@ -705,4 +714,115 @@ class NotificationFlowTests(TestCase):
         self.assertTrue(notif_a2.is_read)
         notif_b.refresh_from_db()
         self.assertFalse(notif_b.is_read)
+
+
+class ProfileGateContextProcessorTests(TestCase):
+    def test_context_processor_marks_missing_profile_regular_user_as_incomplete(self):
+        User = get_user_model()
+        factory = RequestFactory()
+
+        no_profile_user = User.objects.create_user(username='noprofile.ui', email='np@ui.ac.id')
+        incomplete_user = User.objects.create_user(username='incomp.ui', email='inc@ui.ac.id')
+        UserProfile.objects.create(user=incomplete_user, account_role=AccountRole.USER, display_name='Incomp')
+        complete_user = User.objects.create_user(username='comp.ui', email='comp@ui.ac.id')
+        UserProfile.objects.create(
+            user=complete_user,
+            account_role=AccountRole.USER,
+            display_name='Comp User',
+            slug='comp.ui',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            contact_email='comp@ui.ac.id',
+            weekly_available_hours=10,
+        )
+        admin_user = User.objects.create_user(username='adm.ctx', email='adm@ui.ac.id', is_staff=True)
+        UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN, display_name='Admin Ctx')
+
+        req_np = factory.get('/')
+        req_np.user = no_profile_user
+        ctx_np = campumatch_globals(req_np)
+        self.assertTrue(ctx_np['viewer_is_regular_user'])
+        self.assertTrue(ctx_np['viewer_needs_profile_completion'])
+        self.assertFalse(ctx_np['viewer_is_admin'])
+
+        req_inc = factory.get('/')
+        req_inc.user = incomplete_user
+        ctx_inc = campumatch_globals(req_inc)
+        self.assertTrue(ctx_inc['viewer_is_regular_user'])
+        self.assertTrue(ctx_inc['viewer_needs_profile_completion'])
+
+        req_comp = factory.get('/')
+        req_comp.user = complete_user
+        ctx_comp = campumatch_globals(req_comp)
+        self.assertTrue(ctx_comp['viewer_is_regular_user'])
+        self.assertFalse(ctx_comp['viewer_needs_profile_completion'])
+
+        req_adm = factory.get('/')
+        req_adm.user = admin_user
+        ctx_adm = campumatch_globals(req_adm)
+        self.assertTrue(ctx_adm['viewer_is_admin'])
+        self.assertFalse(ctx_adm['viewer_is_regular_user'])
+        self.assertFalse(ctx_adm['viewer_needs_profile_completion'])
+
+    def test_dashboard_shell_locks_non_profile_nav_and_shows_closable_warning_modal(self):
+        User = get_user_model()
+        incomplete_user = User.objects.create_user(username='inc.dash', email='inc.dash@ui.ac.id')
+        UserProfile.objects.create(
+            user=incomplete_user,
+            account_role=AccountRole.USER,
+            display_name='Inc Dash',
+            slug='inc.dash',
+        )
+        complete_user = User.objects.create_user(username='comp.dash', email='comp.dash@ui.ac.id')
+        UserProfile.objects.create(
+            user=complete_user,
+            account_role=AccountRole.USER,
+            display_name='Comp Dash',
+            slug='comp.dash',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            contact_email='comp.dash@ui.ac.id',
+            weekly_available_hours=10,
+        )
+
+        self.client.force_login(incomplete_user)
+        comm_html = self.client.get(reverse('community')).content.decode('utf-8')
+        self.assertNotIn(
+            'Lengkapi profilmu (Fakultas, Program Studi, Email Kontak, dan Jam Luang)',
+            comm_html,
+        )
+
+        dash_res = self.client.get(reverse('talents:profile_edit'))
+        self.assertEqual(dash_res.status_code, 200)
+        dash_html = dash_res.content.decode('utf-8')
+        sidebar_html = dash_html.split('aria-label="Navigasi Dashboard Pengguna"', 1)[1].split('</aside>', 1)[0]
+        for label in ('Profil', 'Portofolio', 'Rekrutmen Saya', 'Beri Feedback', 'Minta Bantuan'):
+            self.assertIn(label, sidebar_html)
+        for locked_href in (
+            'href="/portfolio/edit/"',
+            'href="/recruitments/my-recruitment/"',
+            'href="/support/feedback/"',
+            'href="/support/help/"',
+            '/@inc.dash/',
+        ):
+            self.assertNotIn(locked_href, sidebar_html)
+        self.assertIn('aria-disabled="true"', sidebar_html)
+        self.assertIn('cursor-not-allowed', sidebar_html)
+        self.assertIn('Lengkapi profil terlebih dahulu untuk membuka menu ini.', sidebar_html)
+        self.assertIn('Lengkapi Profilmu Terlebih Dahulu', dash_html)
+        self.assertIn('role="dialog"', dash_html)
+
+        self.client.force_login(complete_user)
+        unlocked_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
+        unlocked_sidebar = unlocked_html.split('aria-label="Navigasi Dashboard Pengguna"', 1)[1].split('</aside>', 1)[0]
+        for active_href in (
+            'href="/portfolio/edit/"',
+            'href="/recruitments/my-recruitment/"',
+            'href="/support/feedback/"',
+            'href="/support/help/"',
+            '/@comp.dash/',
+        ):
+            self.assertIn(active_href, unlocked_sidebar)
+        self.assertNotIn('Lengkapi Profilmu Terlebih Dahulu', unlocked_html)
+        self.assertNotIn('aria-disabled="true"', unlocked_sidebar)
 

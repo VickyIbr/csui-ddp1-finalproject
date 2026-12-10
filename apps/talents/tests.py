@@ -1,4 +1,6 @@
 import io
+import json
+import re
 import tempfile
 
 from django.contrib.auth import get_user_model
@@ -280,6 +282,12 @@ class TalentsViewsTests(TestCase):
         self.assertContains(available, 'Username tersedia')
 
     def test_htmx_curated_skill_add_reorder_and_owner_scoped_delete(self):
+        for profile in (self.user.profile, self.other_user.profile):
+            profile.faculty = profile.faculty or 'Fakultas Ilmu Komputer'
+            profile.study_program = profile.study_program or 'Ilmu Komputer'
+            profile.contact_email = profile.contact_email or f'{profile.slug}@ui.ac.id'
+            profile.save(update_fields=['faculty', 'study_program', 'contact_email'])
+
         self.client.force_login(self.user)
 
         autocomplete = self.client.get(reverse('talents:skill_search'), {'skill_name': 'Dja'})
@@ -451,3 +459,89 @@ class TalentsViewsTests(TestCase):
         self.assertIn('value="0"', html)
         self.assertIn('id="prodi-map-data"', html)
         self.assertNotIn('prodiMap: {', html)
+
+    def test_incomplete_profile_blocked_from_skill_mutations_with_htmx_and_redirect(self):
+        self.client.force_login(self.user)
+        std_res = self.client.post(
+            reverse('talents:skill_add'),
+            {'skill_name': 'Django'},
+        )
+        self.assertRedirects(std_res, reverse('talents:profile_edit'), fetch_redirect_response=False)
+        self.assertEqual(UserSkill.objects.filter(user=self.user).count(), 0)
+
+        hx_res = self.client.post(
+            reverse('talents:skill_add'),
+            {'skill_name': 'Django'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(hx_res.status_code, 200)
+        self.assertEqual(hx_res['HX-Redirect'], reverse('talents:profile_edit'))
+        self.assertEqual(UserSkill.objects.filter(user=self.user).count(), 0)
+
+    def test_profile_edit_renders_uncategorized_avatar_picker_and_gates_portfolio_cta(self):
+        self.client.force_login(self.user)
+        incomplete_res = self.client.get(reverse('talents:profile_edit'))
+        self.assertEqual(incomplete_res.status_code, 200)
+        incomplete_html = incomplete_res.content.decode('utf-8')
+
+        self.assertIn('id="avatar-presets-data"', incomplete_html)
+        self.assertNotIn('id="avatar-groups-data"', incomplete_html)
+        self.assertNotIn('Semua Gaya', incomplete_html)
+        self.assertIn('markAvatarFailed', incomplete_html)
+        self.assertIn('visibleAvatarPresets', incomplete_html)
+        self.assertIn("avatarModalOpen && avatarTab === 'illustration'", incomplete_html)
+        self.assertNotIn('Lengkapi profilmu supaya kamu bisa melamar atau membuka rekrutmen.', incomplete_html)
+        self.assertNotIn('Kelola Portofolio', incomplete_html)
+
+        match = re.search(
+            r'<script id="avatar-presets-data" type="application/json">(.*?)</script>',
+            incomplete_html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        presets = json.loads(match.group(1))
+        self.assertEqual(len(presets), 24)
+        self.assertEqual(len({item['url'] for item in presets}), 24)
+
+        profile = self.user.profile
+        profile.faculty = 'Fakultas Ilmu Komputer'
+        profile.study_program = 'Ilmu Komputer'
+        profile.contact_email = 'tirta@ui.ac.id'
+        profile.save(update_fields=['faculty', 'study_program', 'contact_email'])
+
+        complete_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
+        self.assertIn('Kelola Portofolio', complete_html)
+
+    def test_missing_profile_user_saving_mandatory_profile_backfills_display_name_and_unlocks_dashboard(self):
+        User = get_user_model()
+        orphan = User.objects.create_user(
+            username='orphan.ui',
+            email='orphan.ui@ui.ac.id',
+            first_name='Orphan',
+            last_name='Student',
+        )
+        self.client.force_login(orphan)
+
+        get_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
+        self.assertIn('aria-describedby="lock-tip-portfolio"', get_html)
+        self.assertIn('id="lock-tip-portfolio"', get_html)
+        self.assertIn('x-ref="warningCloseBtn"', get_html)
+        self.assertIn('@focus="lockedMenuNotice =', get_html)
+
+        post_res = self.client.post(
+            reverse('talents:profile_edit'),
+            {
+                'slug': 'orphan.ui',
+                'contact_email': 'orphan.ui@ui.ac.id',
+                'faculty': 'Fakultas Ilmu Komputer',
+                'study_program': 'Ilmu Komputer',
+                'weekly_available_hours': 8,
+                'avatar_mode': 'ILLUSTRATION',
+                'avatar_style': 'notionists',
+            },
+        )
+        self.assertRedirects(post_res, reverse('talents:profile_edit'))
+        orphan.refresh_from_db()
+        self.assertEqual(orphan.profile.display_name, 'Orphan Student')
+        self.assertTrue(orphan.profile.is_profile_complete)
+        self.assertEqual(self.client.get(reverse('portfolio:editor')).status_code, 200)
