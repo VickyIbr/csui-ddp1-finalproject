@@ -79,3 +79,24 @@ class ProjectTemplateEngineTests(SimpleTestCase):
         many_projects = [{'title': f'P{i}'} for i in range(MAX_LOOP_ITERATIONS + 1)]
         with self.assertRaises(TemplateRenderError):
             render_project_template('{% for project in projects %}{{ project.title }}{% endfor %}', many_projects)
+
+    def test_all_starter_templates_validate_and_render_with_projects_and_empty_state(self):
+        from apps.portfolio.sanitizer import sanitize_portfolio_css, sanitize_portfolio_html
+        from apps.portfolio.starter_templates import (
+            DEFAULT_STARTER_KEY,
+            STARTER_TEMPLATES,
+            get_starter_template,
+        )
+
+        self.assertGreaterEqual(len(STARTER_TEMPLATES), 3)
+        self.assertIsNotNone(get_starter_template(DEFAULT_STARTER_KEY))
+        self.assertIsNone(get_starter_template('nonexistent'))
+
+        for tpl in STARTER_TEMPLATES:
+            self.assertEqual(validate_project_template(tpl['html']), [])
+            rendered_full = render_project_template(tpl['html'], self.sample_projects)
+            self.assertIn('Sistem &lt;Air&gt; &amp; Udara', rendered_full)
+            self.assertTrue(sanitize_portfolio_html(rendered_full))
+            self.assertTrue(sanitize_portfolio_css(tpl['css']))
+            rendered_empty = render_project_template(tpl['html'], [])
+            self.assertTrue(rendered_empty.strip())
