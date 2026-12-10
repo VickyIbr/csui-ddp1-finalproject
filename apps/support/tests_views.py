@@ -296,9 +296,25 @@ class NavigationSupportLinksVisibilityTests(TestCase):
         self.assertNotIn(help_url, admin_html)
 
         self.client.force_login(self.user)
+        incomplete_html = self.client.get(landing_url).content.decode('utf-8')
+        self.assertNotIn(f'href="{feedback_url}"', incomplete_html)
+        self.assertNotIn(f'href="{help_url}"', incomplete_html)
+        self.assertIn('aria-disabled="true"', incomplete_html)
+        self.assertIn('Lengkapi profil terlebih dahulu untuk membuka menu ini.', incomplete_html)
+
+        profile = self.user.profile
+        profile.display_name = 'Rika UI'
+        profile.slug = 'rika.ui'
+        profile.faculty = 'Fakultas Ilmu Komputer'
+        profile.study_program = 'Ilmu Komputer'
+        profile.contact_email = 'rika@ui.ac.id'
+        profile.weekly_available_hours = 10
+        profile.save()
+
         user_html = self.client.get(landing_url).content.decode('utf-8')
-        self.assertIn(feedback_url, user_html)
-        self.assertIn(help_url, user_html)
+        self.assertIn(f'href="{feedback_url}"', user_html)
+        self.assertIn(f'href="{help_url}"', user_html)
+        self.assertNotIn('aria-disabled="true"', user_html)
         footer_html = user_html.split('<footer', 1)[1]
         self.assertIn(feedback_url, footer_html)
         self.assertIn(help_url, footer_html)

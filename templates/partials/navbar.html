@@ -1,6 +1,6 @@
 <header
-  x-data="{ mobileMenuOpen: false, userMenuOpen: false }"
-  @keydown.escape.window="mobileMenuOpen = false; userMenuOpen = false"
+  x-data="{ mobileMenuOpen: false, userMenuOpen: false, lockedMenuNotice: '' }"
+  @keydown.escape.window="mobileMenuOpen = false; userMenuOpen = false; lockedMenuNotice = ''"
   class="sticky top-4 z-40 w-full px-4 sm:px-6 lg:px-8"
 >
   <nav
@@ -69,10 +69,10 @@
         {% endif %}
       </a>
 
-      <div class="relative" @click.outside="userMenuOpen = false">
+      <div class="relative" @click.outside="userMenuOpen = false; lockedMenuNotice = ''">
         <button
           type="button"
-          @click="userMenuOpen = !userMenuOpen"
+          @click="userMenuOpen = !userMenuOpen; lockedMenuNotice = ''"
           :aria-expanded="userMenuOpen.toString()"
           aria-haspopup="menu"
           aria-label="Menu akun {% if viewer_profile %}{{ viewer_profile.full_name }}{% else %}{{ request.user.get_full_name|default:request.user.username }}{% endif %}"
@@ -125,10 +125,76 @@
           <a
             href="{% url 'talents:profile_edit' %}"
             role="menuitem"
-            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface"
+            class="flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             Profil Saya
           </a>
+          {% if viewer_needs_profile_completion %}
+          <button
+            type="button"
+            role="menuitem"
+            aria-disabled="true"
+            title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+            @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Portofolio Studio.'"
+            class="flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span>Portofolio Studio</span>
+            <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            aria-disabled="true"
+            title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+            @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Rekrutmen Saya.'"
+            class="flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span>Rekrutmen Saya</span>
+            <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            aria-disabled="true"
+            title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+            @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Beri Feedback.'"
+            class="flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span>Beri Feedback</span>
+            <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            aria-disabled="true"
+            title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+            @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Minta Bantuan.'"
+            class="flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span>Minta Bantuan</span>
+            <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </button>
+          <p
+            x-show="lockedMenuNotice"
+            x-cloak
+            role="status"
+            aria-live="polite"
+            class="mt-1 rounded-xl border border-primary/40 bg-primary-tint px-3 py-2 text-xs font-medium text-accent"
+            x-text="lockedMenuNotice"
+          ></p>
+          {% else %}
           <a
             href="{% url 'portfolio:editor' %}"
             role="menuitem"
@@ -157,6 +223,7 @@
           >
             Minta Bantuan
           </a>
+          {% endif %}
           {% endif %}
 
           <div class="my-1 border-t border-border"></div>
@@ -306,10 +373,72 @@
         <a
           href="{% url 'talents:profile_edit' %}"
           @click="mobileMenuOpen = false"
-          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Profil Saya
         </a>
+        {% if viewer_needs_profile_completion %}
+        <button
+          type="button"
+          aria-disabled="true"
+          title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+          @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Portofolio Studio.'"
+          class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span>Portofolio Studio</span>
+          <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          aria-disabled="true"
+          title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+          @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Rekrutmen Saya.'"
+          class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span>Rekrutmen Saya</span>
+          <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          aria-disabled="true"
+          title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+          @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Beri Feedback.'"
+          class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span>Beri Feedback</span>
+          <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          aria-disabled="true"
+          title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+          @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Minta Bantuan.'"
+          class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <span>Minta Bantuan</span>
+          <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </button>
+        <p
+          x-show="lockedMenuNotice"
+          x-cloak
+          role="status"
+          aria-live="polite"
+          class="mt-1 rounded-xl border border-primary/40 bg-primary-tint px-3 py-2 text-xs font-medium text-accent"
+          x-text="lockedMenuNotice"
+        ></p>
+        {% else %}
         <a
           href="{% url 'portfolio:editor' %}"
           @click="mobileMenuOpen = false"
@@ -338,6 +467,7 @@
         >
           Minta Bantuan
         </a>
+        {% endif %}
         {% endif %}
 
         <form method="post" action="{% url 'accounts:logout' %}" class="mt-1">
