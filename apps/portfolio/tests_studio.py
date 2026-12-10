@@ -259,3 +259,17 @@ class PortfolioStudioEndpointTests(TestCase):
         self.assertContains(pub_res, 'Studio User')
         self.assertContains(pub_res, 'sandbox="allow-popups allow-popups-to-escape-sandbox"')
         self.assertContains(pub_res, 'Kampus Hijau')
+
+    def test_studio_page_renders_three_panes_with_navbar_and_projects_only_explorer(self):
+        self.client.force_login(self.user)
+        res = self.client.get(reverse('portfolio:studio'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Navigasi utama')
+        self.assertContains(res, 'studio-bootstrap-data')
+        self.assertContains(res, 'Project Data Explorer')
+        self.assertContains(res, 'projects[].title')
+        self.assertContains(res, 'sandbox="allow-popups allow-popups-to-escape-sandbox"')
+        self.assertContains(res, 'Kampus Hijau')
+        self.assertNotContains(res, 'Proyek Rahasia')
+        self.assertNotContains(res, 'contact_email')
+        self.assertNotContains(res, '\u2014')

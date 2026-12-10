@@ -85,6 +85,35 @@
   user-select: none;
 }
 
+.cm-studio-divider {
+  width: 10px;
+  cursor: col-resize;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.cm-studio-divider::after {
+  content: "";
+  width: 3px;
+  height: 44px;
+  border-radius: 9999px;
+  background-color: var(--color-border-hover);
+  transition: background-color 150ms ease;
+}
+
+.cm-studio-divider:hover::after,
+.cm-studio-divider:focus-visible::after {
+  background-color: var(--color-secondary);
+}
+
+#cm-html-host .cm-editor,
+#cm-css-host .cm-editor {
+  height: 100%;
+  outline: none;
+}
+
 .cm-dot-grid {
   background-color: #FFFFFF;
   background-image:
