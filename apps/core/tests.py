@@ -12,13 +12,14 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.cas import CasUser
 from apps.accounts.models import AccountRole, UserProfile
 from apps.accounts.services import authenticate_internal_admin, sync_sso_user
+from apps.core.context_processors import campumatch_globals
 from apps.core.models import Announcement, Notification, NotificationType, SiteConfig
 from apps.core.notifications import notify_user
 from apps.portfolio.models import PortfolioMode, PortfolioPage
@@ -705,4 +706,53 @@ class NotificationFlowTests(TestCase):
         self.assertTrue(notif_a2.is_read)
         notif_b.refresh_from_db()
         self.assertFalse(notif_b.is_read)
+
+
+class ProfileGateContextProcessorTests(TestCase):
+    def test_context_processor_marks_missing_profile_regular_user_as_incomplete(self):
+        User = get_user_model()
+        factory = RequestFactory()
+
+        no_profile_user = User.objects.create_user(username='noprofile.ui', email='np@ui.ac.id')
+        incomplete_user = User.objects.create_user(username='incomp.ui', email='inc@ui.ac.id')
+        UserProfile.objects.create(user=incomplete_user, account_role=AccountRole.USER, display_name='Incomp')
+        complete_user = User.objects.create_user(username='comp.ui', email='comp@ui.ac.id')
+        UserProfile.objects.create(
+            user=complete_user,
+            account_role=AccountRole.USER,
+            display_name='Comp User',
+            slug='comp.ui',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            contact_email='comp@ui.ac.id',
+            weekly_available_hours=10,
+        )
+        admin_user = User.objects.create_user(username='adm.ctx', email='adm@ui.ac.id', is_staff=True)
+        UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN, display_name='Admin Ctx')
+
+        req_np = factory.get('/')
+        req_np.user = no_profile_user
+        ctx_np = campumatch_globals(req_np)
+        self.assertTrue(ctx_np['viewer_is_regular_user'])
+        self.assertTrue(ctx_np['viewer_needs_profile_completion'])
+        self.assertFalse(ctx_np['viewer_is_admin'])
+
+        req_inc = factory.get('/')
+        req_inc.user = incomplete_user
+        ctx_inc = campumatch_globals(req_inc)
+        self.assertTrue(ctx_inc['viewer_is_regular_user'])
+        self.assertTrue(ctx_inc['viewer_needs_profile_completion'])
+
+        req_comp = factory.get('/')
+        req_comp.user = complete_user
+        ctx_comp = campumatch_globals(req_comp)
+        self.assertTrue(ctx_comp['viewer_is_regular_user'])
+        self.assertFalse(ctx_comp['viewer_needs_profile_completion'])
+
+        req_adm = factory.get('/')
+        req_adm.user = admin_user
+        ctx_adm = campumatch_globals(req_adm)
+        self.assertTrue(ctx_adm['viewer_is_admin'])
+        self.assertFalse(ctx_adm['viewer_is_regular_user'])
+        self.assertFalse(ctx_adm['viewer_needs_profile_completion'])
 
