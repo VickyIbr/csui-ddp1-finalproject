@@ -70,36 +70,66 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.assertEqual(res.status_code, 302)
         self.assertIn('/accounts/login/', res['Location'])
 
-    def test_custom_html_is_soft_disabled_everywhere(self):
-        PortfolioPage.objects.create(
+    def test_custom_html_mode_rendering_fallback_takedown_and_raw_404(self):
+        PortfolioProject.objects.create(
+            user=self.user,
+            title='Kampus Kustom',
+            description='Proyek uji kustom.',
+            is_visible=True,
+        )
+        page = PortfolioPage.objects.create(
             user=self.user,
             mode=PortfolioMode.CUSTOM_HTML,
-            raw_html='<h1>Halo UI</h1>',
-            sanitized_html='<h1>Halo UI</h1>',
+            raw_html='{% for project in projects %}<h2>{{ project.title }}</h2>{% endfor %}',
+            raw_css='h2 { color: #1D4ED8; }',
+            sanitized_html='',
         )
 
         public_res = self.client.get(reverse('public_profile', args=['tirta']))
         self.assertEqual(public_res.status_code, 200)
-        self.assertNotContains(public_res, '<iframe')
-        self.assertNotContains(public_res, 'Portofolio HTML Kustom')
+        self.assertTrue(public_res.context['custom_portfolio_active'])
+        self.assertIn('Kampus Kustom', public_res.context['custom_portfolio_srcdoc'])
         self.assertContains(public_res, 'FastAPI')
 
+        # Invalid template syntax falls back safely to built-in project cards
+        page.raw_html = '{% for x in projects %}broken'
+        page.save(update_fields=['raw_html'])
+        fallback_res = self.client.get(reverse('public_profile', args=['tirta']))
+        self.assertEqual(fallback_res.status_code, 200)
+        self.assertFalse(fallback_res.context['custom_portfolio_active'])
+        self.assertContains(fallback_res, 'Kampus Kustom')
+
+        # Raw endpoint remains disabled (404) because srcdoc sandbox replaces it
         raw_res = self.client.get(reverse('portfolio:raw', args=['tirta']))
         self.assertEqual(raw_res.status_code, 404)
 
-        self.client.force_login(self.user)
-        editor_res = self.client.get(reverse('portfolio:editor'))
-        self.assertEqual(editor_res.status_code, 200)
-        self.assertNotContains(editor_res, 'HTML Kustom')
-        self.assertNotContains(editor_res, 'Level (1-5)')
-        self.assertNotContains(editor_res, 'Tautan Bukti')
-        self.assertNotContains(editor_res, 'Proyek Terverifikasi CampuMatch')
+        # Takedown still returns 404 even when CUSTOM_HTML mode is active
+        page.raw_html = '{% for project in projects %}<h2>{{ project.title }}</h2>{% endfor %}'
+        page.save(update_fields=['raw_html'])
+        self.profile.is_portfolio_taken_down = True
+        self.profile.save(update_fields=['is_portfolio_taken_down'])
+        takedown_res = self.client.get(reverse('public_profile', args=['tirta']))
+        self.assertEqual(takedown_res.status_code, 404)
+        self.profile.is_portfolio_taken_down = False
+        self.profile.save(update_fields=['is_portfolio_taken_down'])
 
+        # Editor POST switches display mode and preserves built-in fallback
+        self.client.force_login(self.user)
         post_res = self.client.post(
             reverse('portfolio:editor'),
-            {'mode': PortfolioMode.CUSTOM_HTML, 'raw_html': '<h1>Attempt</h1>'},
+            {'mode': PortfolioMode.PROFILE_CARD},
         )
         self.assertRedirects(post_res, reverse('portfolio:editor'))
+        page.refresh_from_db()
+        self.assertEqual(page.mode, PortfolioMode.PROFILE_CARD)
+
+        post_custom = self.client.post(
+            reverse('portfolio:editor'),
+            {'mode': PortfolioMode.CUSTOM_HTML},
+        )
+        self.assertRedirects(post_custom, reverse('portfolio:editor'))
+        page.refresh_from_db()
+        self.assertEqual(page.mode, PortfolioMode.CUSTOM_HTML)
 
     def test_dot_slug_identity_month_periods_reordering_and_takedown(self):
         self.client.force_login(self.user)
