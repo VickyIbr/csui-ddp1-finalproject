@@ -54,6 +54,7 @@ class PortfolioPage(models.Model):
         default=PortfolioMode.PROFILE_CARD,
     )
     raw_html = models.TextField(blank=True, default='')
+    raw_css = models.TextField(blank=True, default='')
     sanitized_html = models.TextField(blank=True, default='')
     updated_at = models.DateTimeField(auto_now=True)
 
