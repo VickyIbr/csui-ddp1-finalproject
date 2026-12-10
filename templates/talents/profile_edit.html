@@ -138,6 +138,7 @@
     <label for="{{ profile_form.contact_email.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
       Email Kontak <span class="text-tertiary">*</span>
     </label>
+    
     <input
       id="{{ profile_form.contact_email.id_for_label }}"
       name="{{ profile_form.contact_email.html_name }}"
@@ -149,6 +150,10 @@
     >
     {% if profile_form.contact_email.errors %}
     <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.contact_email.errors|join:", " }}</p>
+    {% else %}
+    <p class="text-xs text-muted-foreground">
+      Alamat Email ini akan ditampilkan sebagai kontak yang bisa dihubungi orang lain di halaman portofolio publikmu.
+    </p>
     {% endif %}
   </div>
 
@@ -173,7 +178,7 @@
       >
     </div>
     <p class="text-xs text-muted-foreground">
-      Username ini dipakai sebagai alamat halaman portofolio publikmu (/@username/). Bawaan diambil dari emailmu dan wajib unik.
+      Username ini unik dan dipakai sebagai alamat halaman portofolio publikmu (/@username/).
     </p>
     <div id="username-availability-status"></div>
     {% if profile_form.slug.errors %}
@@ -238,7 +243,7 @@
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div class="space-y-1.5">
       <label for="{{ profile_form.weekly_available_hours.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-        Jam Luang per Minggu (0-40) <span class="text-tertiary">*</span>
+        Jam Luang per Minggu<span class="text-tertiary">*</span>
       </label>
       <input
         id="{{ profile_form.weekly_available_hours.id_for_label }}"
@@ -251,7 +256,7 @@
         class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 font-mono text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
       >
       <p class="text-xs text-muted-foreground">
-        Angka statis ketersediaan mingguanmu yang dilihat langsung oleh inisiator proyek.
+        Angka ini akan ditampilkan di portofolio publikmu dan akan digunakan sebagai informasi mengenai ketersedianmu.
       </p>
       {% if profile_form.weekly_available_hours.errors %}
       <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.weekly_available_hours.errors|join:", " }}</p>
