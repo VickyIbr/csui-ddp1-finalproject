@@ -102,13 +102,13 @@ def build_dicebear_url(style: str, seed: str) -> str:
 
 
 def build_avatar_presets(batch_seed: str = 'campumatch', count: int = 24) -> list[dict[str, str]]:
-    """Build curated CC0 1.0 DiceBear v9 avatar options across allowlisted visual styles."""
+    """Build flat uncategorized CC0 1.0 DiceBear v9 avatar options across verified styles."""
     base = (batch_seed or 'campumatch').strip() or 'campumatch'
     style_labels = dict(DICEBEAR_CC0_STYLES)
     presets: list[dict[str, str]] = []
     for idx in range(count):
         style = AVATAR_PICKER_STYLES[idx % len(AVATAR_PICKER_STYLES)]
-        seed = f'{base}-{idx + 1}'
+        seed = f'{base}-{style}-{idx + 1}'
         presets.append(
             {
                 'style': style,
@@ -118,26 +118,6 @@ def build_avatar_presets(batch_seed: str = 'campumatch', count: int = 24) -> lis
             }
         )
     return presets
-
-
-def build_grouped_avatar_presets(seed_basis: str = 'campumatch', per_style: int = 6) -> list[dict]:
-    """Build all CC0 1.0 DiceBear v9 avatar options grouped and sorted by visual style."""
-    base = (seed_basis or 'campumatch').strip() or 'campumatch'
-    groups: list[dict] = []
-    for style, label in DICEBEAR_CC0_STYLES:
-        options = []
-        for idx in range(1, per_style + 1):
-            seed = f'{base}-{style}-{idx}'
-            options.append(
-                {
-                    'style': style,
-                    'seed': seed,
-                    'label': f'{label} #{idx}',
-                    'url': build_dicebear_url(style, seed),
-                }
-            )
-        groups.append({'style': style, 'label': label, 'options': options})
-    return groups
 
 
 _LINKEDIN_USERNAME_RE = re.compile(r'^[A-Za-z0-9._%-]{3,100}$')

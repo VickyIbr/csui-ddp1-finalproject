@@ -37,6 +37,7 @@ class DirectPublishPeerReviewTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Exec Init',
+            slug='exec.init',
             contact_email='exec_init@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
@@ -45,6 +46,7 @@ class DirectPublishPeerReviewTests(TestCase):
         UserProfile.objects.create(
             user=self.member,
             display_name='Exec Mem',
+            slug='exec.mem',
             contact_email='exec_mem@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Manajemen',
@@ -53,6 +55,7 @@ class DirectPublishPeerReviewTests(TestCase):
         UserProfile.objects.create(
             user=self.outsider,
             display_name='Exec Out',
+            slug='exec.out',
             contact_email='exec_out@ui.ac.id',
             faculty='Fakultas Teknik',
             study_program='Teknik Industri',

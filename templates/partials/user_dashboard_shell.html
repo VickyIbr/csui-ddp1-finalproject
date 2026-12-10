@@ -4,7 +4,11 @@
 <section class="py-8 sm:py-12">
   <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
-      <aside class="cm-enter lg:col-span-3" aria-label="Navigasi Dashboard Pengguna">
+      <aside
+        class="cm-enter lg:col-span-3"
+        aria-label="Navigasi Dashboard Pengguna"
+        x-data="{ hoveredLock: '', clickedLockLabel: '' }"
+      >
         <div class="cm-soft-gradient-panel rounded-2xl border border-border bg-card p-3 shadow-subtle lg:sticky lg:top-24">
           <p class="hidden px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">
             Dashboard Pengguna
@@ -13,47 +17,178 @@
             <a
               href="{% url 'talents:profile_edit' %}"
               {% if request.resolver_match.app_name == 'talents' %}aria-current="page"{% endif %}
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'talents' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'talents' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
-              Profil Wajib
+              Profil
             </a>
+
+            {% if viewer_needs_profile_completion %}
+            <div class="relative flex-1 lg:flex-none">
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="lock-tip-portfolio"
+                @mouseenter="hoveredLock = 'portfolio'"
+                @mouseleave="hoveredLock = ''"
+                @focus="hoveredLock = 'portfolio'"
+                @blur="hoveredLock = ''"
+                @click="clickedLockLabel = 'Portofolio'"
+                class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-muted px-3.5 py-2 text-sm font-medium text-gray-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span>Portofolio</span>
+                <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </button>
+              <div
+                id="lock-tip-portfolio"
+                x-show="hoveredLock === 'portfolio'"
+                x-cloak
+                role="tooltip"
+                class="pointer-events-none absolute left-0 bottom-full z-30 mb-1.5 w-max max-w-60 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium sm:max-w-xs"
+              >
+                Lengkapi profil terlebih dahulu untuk membuka menu ini.
+              </div>
+            </div>
+
+            <div class="relative flex-1 lg:flex-none">
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="lock-tip-recruitment"
+                @mouseenter="hoveredLock = 'recruitment'"
+                @mouseleave="hoveredLock = ''"
+                @focus="hoveredLock = 'recruitment'"
+                @blur="hoveredLock = ''"
+                @click="clickedLockLabel = 'Rekrutmen Saya'"
+                class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-muted px-3.5 py-2 text-sm font-medium text-gray-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span>Rekrutmen Saya</span>
+                <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </button>
+              <div
+                id="lock-tip-recruitment"
+                x-show="hoveredLock === 'recruitment'"
+                x-cloak
+                role="tooltip"
+                class="pointer-events-none absolute left-0 bottom-full z-30 mb-1.5 w-max max-w-60 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium sm:max-w-xs"
+              >
+                Lengkapi profil terlebih dahulu untuk membuka menu ini.
+              </div>
+            </div>
+
+            <div class="relative flex-1 lg:flex-none">
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="lock-tip-feedback"
+                @mouseenter="hoveredLock = 'feedback'"
+                @mouseleave="hoveredLock = ''"
+                @focus="hoveredLock = 'feedback'"
+                @blur="hoveredLock = ''"
+                @click="clickedLockLabel = 'Beri Feedback'"
+                class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-muted px-3.5 py-2 text-sm font-medium text-gray-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span>Beri Feedback</span>
+                <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </button>
+              <div
+                id="lock-tip-feedback"
+                x-show="hoveredLock === 'feedback'"
+                x-cloak
+                role="tooltip"
+                class="pointer-events-none absolute left-0 bottom-full z-30 mb-1.5 w-max max-w-60 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium sm:max-w-xs"
+              >
+                Lengkapi profil terlebih dahulu untuk membuka menu ini.
+              </div>
+            </div>
+
+            <div class="relative flex-1 lg:flex-none">
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="lock-tip-help"
+                @mouseenter="hoveredLock = 'help'"
+                @mouseleave="hoveredLock = ''"
+                @focus="hoveredLock = 'help'"
+                @blur="hoveredLock = ''"
+                @click="clickedLockLabel = 'Minta Bantuan'"
+                class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-muted px-3.5 py-2 text-sm font-medium text-gray-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span>Minta Bantuan</span>
+                <svg class="h-4 w-4 shrink-0 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </button>
+              <div
+                id="lock-tip-help"
+                x-show="hoveredLock === 'help'"
+                x-cloak
+                role="tooltip"
+                class="pointer-events-none absolute left-0 bottom-full z-30 mb-1.5 w-max max-w-60 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium sm:max-w-xs"
+              >
+                Lengkapi profil terlebih dahulu untuk membuka menu ini.
+              </div>
+            </div>
+            {% else %}
             <a
               href="{% url 'portfolio:editor' %}"
               {% if request.resolver_match.app_name == 'portfolio' %}aria-current="page"{% endif %}
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'portfolio' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'portfolio' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
               Portofolio
             </a>
             <a
               href="{% url 'projects:my_recruitment' %}"
               {% if request.resolver_match.url_name == 'my_recruitment' %}aria-current="page"{% endif %}
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.url_name == 'my_recruitment' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex-none lg:justify-start {% if request.resolver_match.url_name == 'my_recruitment' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
               Rekrutmen Saya
             </a>
             <a
               href="{% url 'support:feedback' %}"
               {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'feedback' %}aria-current="page"{% endif %}
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'feedback' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'feedback' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
               Beri Feedback
             </a>
             <a
               href="{% url 'support:help' %}"
               {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'help' %}aria-current="page"{% endif %}
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'help' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'support' and request.resolver_match.url_name == 'help' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
               Minta Bantuan
             </a>
             {% if viewer_profile and viewer_profile.slug %}
             <a
               href="{% url 'public_profile' viewer_profile.slug %}"
-              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-3.5 py-2 font-mono text-xs font-medium text-secondary-text transition-colors hover:bg-secondary-tint lg:mt-2 lg:flex-none lg:justify-start"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-3.5 py-2 font-mono text-xs font-medium text-secondary-text transition-colors hover:bg-secondary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:mt-2 lg:flex-none lg:justify-start"
             >
               /@{{ viewer_profile.slug }}/
             </a>
             {% endif %}
+            {% endif %}
           </nav>
+
+          {% if viewer_needs_profile_completion %}
+          <p
+            x-show="clickedLockLabel"
+            x-cloak
+            role="status"
+            aria-live="polite"
+            class="mt-2.5 rounded-xl border border-primary/40 bg-primary-tint px-3 py-2 text-xs font-medium text-accent"
+          >
+            Lengkapi profilmu terlebih dahulu untuk membuka menu <span class="font-semibold" x-text="clickedLockLabel"></span>.
+          </p>
+          {% endif %}
         </div>
       </aside>
 
@@ -63,4 +198,64 @@
     </div>
   </div>
 </section>
+
+{% if viewer_needs_profile_completion %}
+<div
+  x-data="{ profileWarningOpen: true }"
+  x-init="$nextTick(() => $refs.warningCloseBtn?.focus())"
+  @keydown.escape.window="profileWarningOpen = false"
+>
+  <template x-teleport="body">
+    <div
+      x-show="profileWarningOpen"
+      x-cloak
+      x-transition
+      @click.self="profileWarningOpen = false"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profile-warning-modal-title"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm"
+    >
+      <div class="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-large sm:p-7">
+        <div class="flex items-start justify-between gap-3">
+          <div class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-primary/40 bg-primary-tint text-accent">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <button
+            type="button"
+            x-ref="warningCloseBtn"
+            @click="profileWarningOpen = false"
+            aria-label="Tutup peringatan lengkapi profil"
+            class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <h2 id="profile-warning-modal-title" class="mt-4 font-heading text-lg font-bold text-foreground">
+          Selesaikan Profilmu
+        </h2>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Isi beberapa informasi tentang dirimu agar kamu bisa mulai menjelajahi semua fitur dan kesempatan yang tersedia.
+        </p>
+
+        <button
+          type="button"
+          @click="profileWarningOpen = false"
+          class="cm-btn-sheen mt-5 inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Mulai Lengkapi Profil
+        </button>
+      </div>
+    </div>
+  </template>
+</div>
+{% endif %}
 {% endblock %}

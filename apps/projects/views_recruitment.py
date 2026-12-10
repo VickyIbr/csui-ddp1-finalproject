@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.accounts.decorators import user_role_required
+from apps.accounts.decorators import profile_complete_required, user_role_required
 from apps.projects.matching import rank_candidates_for_role
 from apps.projects.models import (
     ProjectApplication,
@@ -154,6 +154,7 @@ def respond_invitation_view(request, inv_id: uuid.UUID):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_GET
 def my_recruitment_view(request):
     """Render the student's outgoing applications and incoming invitations."""

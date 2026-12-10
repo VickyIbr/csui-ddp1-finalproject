@@ -243,7 +243,15 @@ class PortfolioViewsAndSecurityTests(TestCase):
         # Other user cannot delete item (404); ADMIN blocked from /portfolio/edit/ (403)
         User = get_user_model()
         other = User.objects.create_user(username='other.port')
-        UserProfile.objects.create(user=other, account_role=AccountRole.USER)
+        UserProfile.objects.create(
+            user=other,
+            account_role=AccountRole.USER,
+            display_name='Other Port',
+            slug='other.port',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            contact_email='other.port@ui.ac.id',
+        )
         self.client.force_login(other)
         self.assertEqual(self.client.post(reverse('portfolio:project_delete', args=[item1.id])).status_code, 404)
 
@@ -400,3 +408,30 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.user.save(update_fields=['is_active'])
         self.assertEqual(self.client.get(reverse('public_profile', args=['tirta'])).status_code, 404)
         self.assertEqual(self.client.get(reverse('portfolio:raw', args=['tirta'])).status_code, 404)
+
+    def test_incomplete_profile_redirects_from_portfolio_studio_routes(self):
+        User = get_user_model()
+        incomplete = User.objects.create_user(username='incomp.port', email='incomp.port@ui.ac.id')
+        UserProfile.objects.create(user=incomplete, account_role=AccountRole.USER, display_name='Incomp Port')
+        admin_user = User.objects.create_user(username='adm.port', email='adm.port@ui.ac.id', is_staff=True)
+        UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN, display_name='Adm Port')
+
+        self.client.force_login(incomplete)
+        get_res = self.client.get(reverse('portfolio:editor'))
+        self.assertRedirects(get_res, reverse('talents:profile_edit'), fetch_redirect_response=False)
+
+        id_res = self.client.post(
+            reverse('portfolio:identity_update'),
+            {'headline': 'Hacked Headline', 'bio': 'Hacked Bio'},
+        )
+        self.assertRedirects(id_res, reverse('talents:profile_edit'), fetch_redirect_response=False)
+
+        add_res = self.client.post(
+            reverse('portfolio:project_add'),
+            {'title': 'Should Not Create', 'description': 'Blocked'},
+        )
+        self.assertRedirects(add_res, reverse('talents:profile_edit'), fetch_redirect_response=False)
+        self.assertFalse(PortfolioProject.objects.filter(user=incomplete).exists())
+
+        self.client.force_login(admin_user)
+        self.assertEqual(self.client.get(reverse('portfolio:editor')).status_code, 403)

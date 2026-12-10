@@ -2,10 +2,12 @@ from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
 from apps.talents.validators import (
+    AVATAR_PICKER_STYLES,
     DICEBEAR_CC0_STYLES,
+    DICEBEAR_CC0_STYLE_KEYS,
     RESERVED_SLUGS,
+    build_avatar_presets,
     build_dicebear_url,
-    build_grouped_avatar_presets,
     build_linkedin_url,
     normalize_linkedin_username,
     validate_avatar_style,
@@ -68,11 +70,16 @@ class ValidatorsTests(SimpleTestCase):
         with self.assertRaises(ValidationError):
             validate_social_links({'linkedin': 'javascript:alert(1)'})
 
-    def test_grouped_avatar_presets_include_all_styles_and_linkedin_prefix(self):
-        groups = build_grouped_avatar_presets('tirta', per_style=4)
-        self.assertEqual(len(groups), len(DICEBEAR_CC0_STYLES))
-        self.assertEqual([g['style'] for g in groups], [s for s, _ in DICEBEAR_CC0_STYLES])
-        self.assertEqual(len(groups[0]['options']), 4)
+    def test_flat_avatar_presets_and_linkedin_prefix(self):
+        presets = build_avatar_presets('tirta', count=24)
+        self.assertEqual(len(presets), 24)
+        urls = [item['url'] for item in presets]
+        self.assertEqual(len(set(urls)), 24)
+        for item in presets:
+            self.assertEqual(set(item.keys()), {'style', 'seed', 'label', 'url'})
+            self.assertIn(item['style'], DICEBEAR_CC0_STYLE_KEYS)
+            self.assertIn(item['style'], AVATAR_PICKER_STYLES)
+            self.assertTrue(item['url'].startswith('https://api.dicebear.com/9.x/'))
 
         self.assertEqual(normalize_linkedin_username('vicky-ibr'), 'vicky-ibr')
         self.assertEqual(

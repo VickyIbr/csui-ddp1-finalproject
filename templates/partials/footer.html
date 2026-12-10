@@ -19,7 +19,7 @@
         <a href="{% url 'projects:list' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Rekrutmen</a>
         <a href="{% url 'community' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Komunitas</a>
         <a href="{% url 'showcase_list' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Pameran</a>
-        {% if viewer_is_regular_user %}
+        {% if viewer_is_regular_user and not viewer_needs_profile_completion %}
         <a href="{% url 'support:feedback' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Beri Feedback</a>
         <a href="{% url 'support:help' %}" class="inline-flex min-h-11 cursor-pointer items-center transition-colors duration-200 hover:text-foreground">Minta Bantuan</a>
         {% endif %}

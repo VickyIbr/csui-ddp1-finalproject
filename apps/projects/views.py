@@ -249,7 +249,7 @@ def project_create_view(request):
     if not profile.is_profile_complete:
         messages.warning(
             request,
-            'Lengkapi profil wajibmu (Nama, Email Kontak, Fakultas, Program Studi, Jam Luang) supaya kamu bisa membuka rekrutmen.',
+            'Lengkapi profilmu (Nama, Email Kontak, Fakultas, Program Studi, Jam Luang) supaya kamu bisa membuka rekrutmen.',
         )
         return redirect('talents:profile_edit')
 

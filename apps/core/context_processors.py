@@ -40,6 +40,9 @@ def campumatch_globals(request) -> dict:
         elif getattr(user, 'is_superuser', False) or getattr(user, 'is_staff', False):
             is_admin = True
             is_superadmin = bool(getattr(user, 'is_superuser', False))
+        else:
+            is_regular_user = True
+            needs_profile_completion = True
 
     return {
         'announcements_enabled': announcements_enabled,

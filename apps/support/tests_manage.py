@@ -49,7 +49,7 @@ class SupportManageTests(TestCase):
             contact_email='kontak.mhs1@ui.ac.id',
             category=HelpCategory.ACCOUNT,
             subject='Kendala Login & Profil',
-            message='Tidak bisa menyimpan profil wajib.',
+            message='Tidak bisa menyimpan profil.',
         )
 
     def test_regular_user_forbidden_from_manage_support_routes(self):

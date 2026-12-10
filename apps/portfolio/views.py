@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.accounts.decorators import user_role_required
+from apps.accounts.decorators import profile_complete_required, user_role_required
 from apps.accounts.models import AccountRole, UserProfile
 from apps.core.storage import delete_storage_file_safely
 from apps.portfolio.forms import PortfolioEditorForm, PortfolioProjectForm
@@ -149,6 +149,7 @@ def portfolio_sandbox_raw_view(request, slug: str):
 
 @login_required
 @user_role_required
+@profile_complete_required
 def portfolio_editor_view(request):
     """Render Portfolio Studio (Profile Card mode active; Custom HTML soft-disabled)."""
     editing_project = None
@@ -193,6 +194,7 @@ def portfolio_editor_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_identity_update_view(request):
     """Update handle (@slug), headline, description, and external social links."""
@@ -213,6 +215,7 @@ def portfolio_identity_update_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_project_add_view(request):
     """Create a manual PortfolioProject item owned by the current user."""
@@ -253,6 +256,7 @@ def portfolio_project_add_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_project_edit_view(request, pk: uuid.UUID):
     """Update an owned manual PortfolioProject item (synced CampuMatch projects forbidden)."""
@@ -275,6 +279,7 @@ def portfolio_project_edit_view(request, pk: uuid.UUID):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_project_delete_view(request, pk: uuid.UUID):
     """Delete an owned manual PortfolioProject item (synced CampuMatch projects forbidden)."""
@@ -293,6 +298,7 @@ def portfolio_project_delete_view(request, pk: uuid.UUID):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_project_reorder_view(request):
     """Persist display_order across unified portfolio projects via ordered UUIDs or move_id/direction."""
@@ -329,6 +335,7 @@ def portfolio_project_reorder_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_project_visibility_view(request, pk: uuid.UUID):
     """Toggle public visibility on an owned PortfolioProject (cascades showcase opt-out when hidden)."""
@@ -348,6 +355,7 @@ def portfolio_project_visibility_view(request, pk: uuid.UUID):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_project_showcase_visibility_view(request, pk: uuid.UUID):
     """Toggle showcase visibility on an owned PortfolioProject (requires >= 1 image)."""
@@ -378,6 +386,7 @@ def portfolio_project_showcase_visibility_view(request, pk: uuid.UUID):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_project_image_add_view(request, pk: uuid.UUID):
     """Attach one 4:3 documentation image (max 5) to an owned PortfolioProject."""
@@ -395,6 +404,7 @@ def portfolio_project_image_add_view(request, pk: uuid.UUID):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_project_image_delete_view(request, pk: uuid.UUID):
     """Delete one 4:3 documentation image owned by the current user."""

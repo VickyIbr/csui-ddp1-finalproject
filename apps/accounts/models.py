@@ -128,6 +128,7 @@ class UserProfile(models.Model):
         """Return True once mandatory profile fields (outside portfolio) are filled."""
         return bool(
             self.display_name.strip()
+            and (self.slug or '').strip()
             and self.faculty.strip()
             and self.study_program.strip()
             and self.contact_email.strip()

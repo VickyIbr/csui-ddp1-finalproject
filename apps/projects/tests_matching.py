@@ -24,6 +24,7 @@ class MatchingEngineTests(TestCase):
         self.initiator = User.objects.create_user(username='initiator.ui')
         self.initiator_profile = UserProfile.objects.create(
             user=self.initiator,
+            slug='initiator.ui',
             faculty='Fakultas Ilmu Komputer',
             contact_email='initiator@ui.ac.id',
             weekly_available_hours=15,
@@ -45,6 +46,7 @@ class MatchingEngineTests(TestCase):
         self.match_all_user = User.objects.create_user(username='match2.ui')
         self.match_all_profile = UserProfile.objects.create(
             user=self.match_all_user,
+            slug='match2.ui',
             faculty='Fakultas Ilmu Komputer',
             contact_email='match2@ui.ac.id',
             weekly_available_hours=5,
@@ -55,6 +57,7 @@ class MatchingEngineTests(TestCase):
         self.match_one_user = User.objects.create_user(username='match1.ui')
         self.match_one_profile = UserProfile.objects.create(
             user=self.match_one_user,
+            slug='match1.ui',
             faculty='Fakultas Ekonomi & Bisnis',
             contact_email='match1@ui.ac.id',
             weekly_available_hours=20,
