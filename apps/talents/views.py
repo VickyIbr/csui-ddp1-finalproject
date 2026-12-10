@@ -33,10 +33,8 @@ from apps.talents.services import (
     upsert_user_skill,
 )
 from apps.talents.validators import (
-    AVATAR_PICKER_STYLES,
     DICEBEAR_CC0_STYLES,
     build_avatar_presets,
-    build_grouped_avatar_presets,
     validate_public_slug,
 )
 
@@ -61,9 +59,7 @@ def _build_profile_context(
         'prodi_map': get_study_programs_by_faculty(),
         'all_prodi_choices': all_study_programs(),
         'dicebear_styles': DICEBEAR_CC0_STYLES,
-        'avatar_presets': build_avatar_presets(seed_basis),
-        'avatar_groups': build_grouped_avatar_presets(seed_basis),
-        'avatar_picker_styles': list(AVATAR_PICKER_STYLES),
+        'avatar_presets': build_avatar_presets(seed_basis, count=24),
     }
 
 
