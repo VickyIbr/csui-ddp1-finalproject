@@ -1,0 +1,496 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Portfolio Studio (HTML &amp; CSS) | CampuMatch{% endblock %}
+
+{% block site_footer %}{% endblock %}
+
+{% block content %}
+{{ studio_bootstrap|json_script:"studio-bootstrap-data" }}
+
+<section class="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 pt-5 pb-6 sm:px-6 lg:px-8">
+  <!-- Studio Top Toolbar -->
+  <header class="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-subtle xl:flex-row xl:items-center xl:justify-between">
+    <div class="flex flex-wrap items-center gap-3">
+      <a
+        href="{% url 'portfolio:editor' %}"
+        class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z" clip-rule="evenodd" />
+        </svg>
+        <span>Kembali ke Pengaturan</span>
+      </a>
+
+      <div>
+        <h1 class="font-heading text-lg font-bold tracking-tight text-foreground sm:text-xl">
+          Portfolio Studio
+        </h1>
+        <p class="text-xs text-muted-foreground">
+          Sesuaikan tampilan proyek dengan HTML dan CSS (data terikat khusus koleksi <code class="font-mono text-foreground">projects</code>).
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2">
+        <label for="studio-mode-select" class="text-xs font-semibold text-muted-foreground">Mode Publik:</label>
+        <select
+          id="studio-mode-select"
+          class="min-h-11 cursor-pointer rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-foreground focus:border-secondary focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+        >
+          {% for value, label in mode_choices %}
+          <option value="{{ value }}" {% if portfolio.mode == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <span
+        id="studio-dirty-status"
+        aria-live="polite"
+        class="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 font-mono text-xs font-medium text-muted-foreground"
+      >
+        Tersimpan
+      </span>
+
+      <button
+        type="button"
+        id="btn-open-gallery"
+        class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <svg class="h-4 w-4 text-secondary-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+        <span>Galeri Template</span>
+      </button>
+
+      <button
+        type="button"
+        id="btn-format-code"
+        class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Format Kode
+      </button>
+
+      <button
+        type="button"
+        id="btn-open-reset"
+        class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-surface px-3.5 text-sm font-semibold text-tertiary-press transition-colors hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Reset
+      </button>
+
+      <button
+        type="button"
+        id="btn-save-studio"
+        class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Simpan Perubahan
+      </button>
+
+      {% if profile.slug %}
+      <a
+        href="{% url 'public_profile' profile.slug %}"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-secondary-tint px-3.5 font-mono text-xs font-semibold text-secondary-text transition-colors hover:bg-secondary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        /@{{ profile.slug }}/
+      </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- Mobile / Tablet Pane Switcher -->
+  <div class="grid grid-cols-3 gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-subtle lg:hidden" role="group" aria-label="Pilih panel studio">
+    <button
+      type="button"
+      data-mobile-pane="explorer"
+      aria-pressed="false"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Data
+    </button>
+    <button
+      type="button"
+      data-mobile-pane="editor"
+      aria-pressed="true"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-3 text-sm font-semibold text-on-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Editor
+    </button>
+    <button
+      type="button"
+      data-mobile-pane="preview"
+      aria-pressed="false"
+      class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Preview
+    </button>
+  </div>
+
+  <!-- 3-Pane Split Workspace -->
+  <div
+    id="studio-workspace"
+    class="flex min-h-[680px] flex-col gap-3 lg:h-[calc(100vh-210px)] lg:min-h-[600px] lg:flex-row lg:gap-0"
+  >
+    <!-- Pane 1: Project Data Explorer -->
+    <aside
+      id="pane-explorer"
+      aria-label="Penjelajah Data Proyek"
+      class="hidden flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-subtle lg:flex lg:w-[290px] lg:shrink-0"
+    >
+      <div class="flex items-center justify-between gap-2 border-b border-border bg-surface px-4 py-3">
+        <div>
+          <h2 class="font-heading text-sm font-semibold text-foreground">Project Data Explorer</h2>
+          <p class="text-xs text-muted-foreground">Khusus koleksi <code class="font-mono text-foreground">projects</code> publik</p>
+        </div>
+        <span class="rounded-lg border border-border bg-card px-2 py-1 font-mono text-xs font-semibold text-secondary-text">
+          {{ project_count }} aktif
+        </span>
+      </div>
+
+      <div class="border-b border-border bg-primary-tint/50 p-3">
+        <button
+          type="button"
+          id="btn-insert-loop"
+          class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary px-3 text-xs font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Sisipkan Loop Proyek</span>
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-2.5 overflow-y-auto p-3">
+        {% for field in project_schema %}
+        <div class="space-y-1.5 rounded-xl border border-border bg-surface p-3">
+          <div class="flex items-start justify-between gap-2">
+            <code class="break-all font-mono text-xs font-semibold text-foreground">{{ field.name }}</code>
+            <span class="shrink-0 rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+              {{ field.type }}
+            </span>
+          </div>
+          <p class="text-xs leading-relaxed text-muted-foreground">{{ field.description }}</p>
+          <p class="truncate font-mono text-[11px] text-secondary-text" title="{{ field.example }}">
+            Contoh: {{ field.example }}
+          </p>
+          <div class="flex gap-1.5 pt-1">
+            <button
+              type="button"
+              data-copy-snippet="{{ field.insert_snippet }}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Salin
+            </button>
+            <button
+              type="button"
+              data-insert-snippet="{{ field.insert_snippet }}"
+              class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-secondary/30 bg-secondary-tint px-2.5 text-xs font-semibold text-secondary-text transition-colors hover:bg-secondary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Sisipkan
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </aside>
+
+    <!-- Desktop Resizer 1 -->
+    <div
+      id="resizer-left"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Ubah lebar panel Data Explorer"
+      tabindex="0"
+      class="cm-studio-divider hidden lg:flex"
+    ></div>
+
+    <!-- Pane 2: Code Editor (HTML / CSS) -->
+    <section
+      id="pane-editor"
+      aria-label="Editor Kode HTML dan CSS"
+      class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-subtle lg:flex"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2">
+        <div class="flex items-center gap-1.5" role="tablist" aria-label="Bahasa editor">
+          <button
+            type="button"
+            id="tab-html"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-html"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-primary px-4 font-mono text-xs font-semibold text-on-primary shadow-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            template.html
+          </button>
+          <button
+            type="button"
+            id="tab-css"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-css"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-4 font-mono text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            styles.css
+          </button>
+        </div>
+
+        <span id="studio-editor-engine-badge" class="font-mono text-xs text-muted-foreground">
+          HTML + Liquid Terbatas
+        </span>
+      </div>
+
+      <!-- Focusable Error Summary Banner -->
+      <div
+        id="studio-error-banner"
+        role="alert"
+        tabindex="-1"
+        class="{% if not initial_errors %}hidden {% endif %}flex flex-wrap items-center justify-between gap-2 border-b border-tertiary/30 bg-tertiary-tint px-4 py-2.5 text-xs font-medium text-tertiary-press focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+      >
+        <span id="studio-error-text">
+          {% if initial_errors %}Baris {{ initial_errors.0.line }}, kolom {{ initial_errors.0.column }}: {{ initial_errors.0.message }}{% endif %}
+        </span>
+        <button
+          type="button"
+          id="btn-jump-error"
+          class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/40 bg-card px-3 text-xs font-semibold text-tertiary-press hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Ke Baris Error
+        </button>
+      </div>
+
+      <!-- HTML Editor Panel -->
+      <div id="panel-html" role="tabpanel" aria-labelledby="tab-html" class="relative flex min-h-[460px] flex-1 flex-col overflow-hidden">
+        <div id="cm-html-host" class="h-full w-full flex-1 overflow-hidden"></div>
+        <div id="fallback-html-wrap" class="hidden h-full w-full flex-1 flex-col">
+          <label for="fallback-html" class="sr-only">Kode HTML Template Proyek</label>
+          <textarea
+            id="fallback-html"
+            spellcheck="false"
+            class="h-full w-full flex-1 resize-none border-0 bg-card p-4 font-mono text-xs leading-6 text-foreground focus:outline-none"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- CSS Editor Panel -->
+      <div id="panel-css" role="tabpanel" aria-labelledby="tab-css" class="relative hidden min-h-[460px] flex-1 flex-col overflow-hidden">
+        <div id="cm-css-host" class="h-full w-full flex-1 overflow-hidden"></div>
+        <div id="fallback-css-wrap" class="hidden h-full w-full flex-1 flex-col">
+          <label for="fallback-css" class="sr-only">Kode CSS Portofolio Proyek</label>
+          <textarea
+            id="fallback-css"
+            spellcheck="false"
+            class="h-full w-full flex-1 resize-none border-0 bg-card p-4 font-mono text-xs leading-6 text-foreground focus:outline-none"
+          ></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- Desktop Resizer 2 -->
+    <div
+      id="resizer-right"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Ubah lebar panel Live Preview"
+      tabindex="0"
+      class="cm-studio-divider hidden lg:flex"
+    ></div>
+
+    <!-- Pane 3: Live Preview -->
+    <section
+      id="pane-preview"
+      aria-label="Pratinjau Langsung Portofolio"
+      class="hidden flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-subtle lg:flex lg:w-[440px] lg:shrink-0"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2">
+        <div class="flex items-center gap-1.5" role="group" aria-label="Ukuran layar pratinjau">
+          <button
+            type="button"
+            id="btn-viewport-desktop"
+            aria-pressed="true"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-secondary-tint px-3 text-xs font-semibold text-secondary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Desktop
+          </button>
+          <button
+            type="button"
+            id="btn-viewport-mobile"
+            aria-pressed="false"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-xl px-3 text-xs font-semibold text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Mobile (390px)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            id="btn-refresh-preview"
+            aria-label="Muat ulang pratinjau"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Refresh
+          </button>
+          <button
+            type="button"
+            id="btn-expand-preview"
+            class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Perluas
+          </button>
+        </div>
+      </div>
+
+      <div id="studio-preview-loading" aria-live="polite" class="hidden border-b border-border bg-secondary-tint px-4 py-2 text-xs font-medium text-secondary-text">
+        Memperbarui pratinjau proyek...
+      </div>
+
+      {% if project_count == 0 %}
+      <div class="border-b border-primary/40 bg-primary-tint px-4 py-2.5 text-xs font-medium text-accent">
+        Kamu belum memiliki proyek yang tampil publik. Tambahkan atau tampilkan proyek di
+        <a href="{% url 'portfolio:editor' %}" class="font-semibold underline">Pengaturan Portofolio</a>.
+      </div>
+      {% endif %}
+
+      <div id="studio-preview-stage" class="flex flex-1 justify-center overflow-auto bg-muted/60 p-3">
+        <iframe
+          id="studio-preview-frame"
+          title="Pratinjau Portofolio Kustom"
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
+          srcdoc="{{ initial_srcdoc }}"
+          class="h-full min-h-[520px] w-full rounded-xl border border-border bg-white shadow-subtle transition-[width] duration-150"
+        ></iframe>
+      </div>
+    </section>
+  </div>
+</section>
+
+<!-- Starter Template Gallery Modal -->
+<div
+  id="studio-gallery-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="gallery-modal-title"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-foreground/60 p-4"
+>
+  <div class="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-large">
+    <div class="flex items-center justify-between gap-3 border-b border-border pb-4">
+      <div>
+        <h2 id="gallery-modal-title" class="font-heading text-lg font-bold text-foreground">Galeri Starter Template</h2>
+        <p class="text-xs text-muted-foreground">Pilih tata letak awal lalu sesuaikan HTML dan CSS sesuai kebutuhanmu.</p>
+      </div>
+      <button
+        type="button"
+        data-close-modal="studio-gallery-modal"
+        aria-label="Tutup galeri template"
+        class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {% for tpl in starters %}
+      <article class="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4">
+        <div class="space-y-1.5">
+          <h3 class="font-heading text-base font-semibold text-foreground">{{ tpl.name }}</h3>
+          <p class="text-xs leading-relaxed text-muted-foreground">{{ tpl.description }}</p>
+        </div>
+        <button
+          type="button"
+          data-apply-starter="{{ tpl.key }}"
+          class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-primary px-3 text-xs font-semibold text-on-primary shadow-subtle hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Gunakan Template
+        </button>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Reset Confirmation Modal -->
+<div
+  id="studio-reset-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="reset-modal-title"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-foreground/60 p-4"
+>
+  <div class="w-full max-w-md space-y-4 rounded-2xl border border-border bg-card p-6 shadow-large">
+    <div class="space-y-1">
+      <h2 id="reset-modal-title" class="font-heading text-lg font-bold text-foreground">Reset Kode Studio?</h2>
+      <p class="text-sm text-muted-foreground">
+        Pilih untuk mengembalikan kode HTML/CSS ke template awal atau sekalian kembali ke tampilan standar CampuMatch.
+      </p>
+    </div>
+    <div class="flex flex-col gap-2">
+      <button
+        type="button"
+        id="btn-confirm-reset-starter"
+        class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Reset ke Starter Minimalist Cards
+      </button>
+      <button
+        type="button"
+        id="btn-confirm-reset-builtin"
+        class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-tertiary/30 bg-tertiary-tint px-4 text-sm font-semibold text-tertiary-press hover:bg-tertiary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Reset &amp; Aktifkan Template Standar
+      </button>
+      <button
+        type="button"
+        data-close-modal="studio-reset-modal"
+        class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Batal
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Expanded Preview Modal -->
+<div
+  id="studio-expand-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="expand-modal-title"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-foreground/75 p-4"
+>
+  <div class="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-large">
+    <div class="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
+      <h2 id="expand-modal-title" class="font-heading text-base font-bold text-foreground">Pratinjau Penuh</h2>
+      <button
+        type="button"
+        data-close-modal="studio-expand-modal"
+        aria-label="Tutup pratinjau penuh"
+        class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="flex-1 bg-muted p-4">
+      <iframe
+        id="studio-expand-frame"
+        title="Pratinjau Penuh Portofolio Kustom"
+        sandbox="allow-popups allow-popups-to-escape-sandbox"
+        class="h-full w-full rounded-xl border border-border bg-white"
+      ></iframe>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script type="module" src="{% static 'js/portfolio_studio.js' %}"></script>
+{% endblock %}
