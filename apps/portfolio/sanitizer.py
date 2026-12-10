@@ -148,7 +148,7 @@ def build_custom_portfolio_srcdoc(
     )
     base_css = (
         '*, *::before, *::after { box-sizing: border-box; }\n'
-        'body { margin: 0; padding: 16px; font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; '
+        'body { margin: 0; padding: 0; font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; '
         'color: #111827; background: #FFFFFF; line-height: 1.5; }\n'
         'img { max-width: 100%; height: auto; display: block; }\n'
         'a { color: #1D4ED8; }'
