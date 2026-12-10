@@ -8,7 +8,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.accounts.decorators import user_role_required
+from apps.accounts.decorators import profile_complete_required, user_role_required
 from apps.accounts.models import UserProfile
 from apps.portfolio.models import PortfolioMode
 from apps.portfolio.sanitizer import PortfolioValidationError
@@ -48,6 +48,7 @@ def _parse_json_body(request) -> tuple[dict | None, JsonResponse | None]:
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_GET
 def portfolio_studio_view(request):
     """Render the full-width 3-pane Portfolio Studio workspace below the sticky navbar."""
@@ -98,6 +99,7 @@ def portfolio_studio_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_studio_preview_view(request):
     """Render live sanitized srcdoc preview using current user's visible projects."""
@@ -122,6 +124,7 @@ def portfolio_studio_preview_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_studio_save_view(request):
     """Validate syntax, sanitize, and persist PortfolioPage HTML/CSS and display mode."""
@@ -168,6 +171,7 @@ def portfolio_studio_save_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def portfolio_studio_reset_view(request):
     """Reset PortfolioPage HTML/CSS to a starter template and optionally restore PROFILE_CARD."""

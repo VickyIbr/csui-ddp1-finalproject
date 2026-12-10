@@ -119,7 +119,17 @@ class PortfolioStudioEndpointTests(TestCase):
         self.profile = UserProfile.objects.create(
             user=self.user,
             display_name='Studio User',
+            contact_email='studio.user@ui.ac.id',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
             slug='studiouser',
+            weekly_available_hours=10,
+            account_role=AccountRole.USER,
+        )
+        self.incomplete_user = User.objects.create_user(username='incomplete.studio')
+        UserProfile.objects.create(
+            user=self.incomplete_user,
+            display_name='Incomplete User',
             account_role=AccountRole.USER,
         )
         self.admin_user = User.objects.create_user(username='studio.admin')
@@ -293,3 +303,14 @@ class PortfolioStudioEndpointTests(TestCase):
         self.assertNotContains(res, 'Proyek Rahasia')
         self.assertNotContains(res, 'contact_email')
         self.assertNotContains(res, '\u2014')
+
+    def test_incomplete_profile_user_is_redirected_from_studio_routes(self):
+        self.client.force_login(self.incomplete_user)
+        res = self.client.get(reverse('portfolio:studio'))
+        self.assertRedirects(res, reverse('talents:profile_edit'))
+        save_res = self.client.post(
+            reverse('portfolio:studio_save'),
+            data='{}',
+            content_type='application/json',
+        )
+        self.assertRedirects(save_res, reverse('talents:profile_edit'))
