@@ -789,4 +789,61 @@
     </p>
   {% endif %}
 </section>
+
+<section class="space-y-4 rounded-2xl border border-border bg-card p-6 shadow-subtle sm:p-8">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="space-y-1">
+      <h2 class="font-heading text-xl font-semibold text-card-foreground">4. Mode Tampilan Proyek Portofolio</h2>
+      <p class="text-sm text-muted-foreground">
+        Pilih tampilan standar CampuMatch atau atur tata letak proyek sendiri menggunakan HTML &amp; CSS di Portfolio Studio.
+      </p>
+    </div>
+    <a
+      href="{% url 'portfolio:studio' %}"
+      class="cm-btn-sheen inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary shadow-subtle hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Buka Portfolio Studio (HTML &amp; CSS)
+    </a>
+  </div>
+
+  <form method="post" action="{% url 'portfolio:editor' %}" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    {% csrf_token %}
+    <div class="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+      <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors {% if portfolio.mode != 'CUSTOM_HTML' %}border-secondary bg-secondary-tint{% else %}border-border bg-surface hover:bg-muted/60{% endif %}">
+        <input
+          type="radio"
+          name="mode"
+          value="PROFILE_CARD"
+          {% if portfolio.mode != 'CUSTOM_HTML' %}checked{% endif %}
+          class="mt-1 h-4 w-4 cursor-pointer accent-secondary"
+        >
+        <span class="space-y-0.5 text-sm">
+          <span class="block font-semibold text-foreground">Template Standar CampuMatch</span>
+          <span class="block text-xs text-muted-foreground">Menampilkan daftar proyek dengan tata letak bawaan dan navbar aplikasi.</span>
+        </span>
+      </label>
+
+      <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors {% if portfolio.mode == 'CUSTOM_HTML' %}border-secondary bg-secondary-tint{% else %}border-border bg-surface hover:bg-muted/60{% endif %}">
+        <input
+          type="radio"
+          name="mode"
+          value="CUSTOM_HTML"
+          {% if portfolio.mode == 'CUSTOM_HTML' %}checked{% endif %}
+          class="mt-1 h-4 w-4 cursor-pointer accent-secondary"
+        >
+        <span class="space-y-0.5 text-sm">
+          <span class="block font-semibold text-foreground">HTML &amp; CSS Kustom</span>
+          <span class="block text-xs text-muted-foreground">Merender bagian proyek dari template HTML/CSS kustommu secara terisolasi.</span>
+        </span>
+      </label>
+    </div>
+
+    <button
+      type="submit"
+      class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Simpan Mode
+    </button>
+  </form>
+</section>
 {% endblock %}

@@ -6,6 +6,7 @@ import re
 import nh3
 
 MAX_HTML_BYTES = 262_144  # 256 KB
+MAX_CSS_BYTES = 131_072  # 128 KB
 PORTFOLIO_CSP = (
     "default-src 'none'; "
     "style-src 'unsafe-inline'; "
@@ -103,3 +104,61 @@ def sanitize_portfolio_html(raw_html: str) -> str:
         cleaned,
     )
     return cleaned.strip()
+
+
+def sanitize_portfolio_css(raw_css: str) -> str:
+    """Validate size and scrub external imports, expressions, and tag breakouts from CSS."""
+    content = raw_css or ''
+    if len(content.encode('utf-8')) > MAX_CSS_BYTES:
+        raise PortfolioValidationError(
+            f'Ukuran berkas CSS melebihi batas maksimum {MAX_CSS_BYTES // 1024} KB.'
+        )
+    return _scrub_css(content, unescape_entities=False).strip()
+
+
+def build_custom_portfolio_srcdoc(
+    rendered_html: str,
+    raw_css: str,
+    *,
+    allow_http_images: bool = False,
+) -> str:
+    """Build a CSP-hardened, self-contained HTML5 srcdoc for sandboxed iframe rendering."""
+    clean_html = sanitize_portfolio_html(rendered_html)
+    # Strip any existing target attribute on <a> (including _self/_top) so every link opens safely in _blank
+    clean_html = nh3.clean(
+        clean_html,
+        tags=SAFE_TAGS,
+        attributes=SAFE_ATTRIBUTES,
+        clean_content_tags=CLEAN_CONTENT_TAGS,
+        url_schemes={'http', 'https', 'mailto'},
+        link_rel='noopener noreferrer nofollow',
+        strip_comments=True,
+        attribute_filter=lambda tag, attr, val: None if (tag == 'a' and attr == 'target') else val,
+    )
+    clean_html = clean_html.replace('<a ', '<a target="_blank" ').replace('<a>', '<a target="_blank">')
+    clean_css = sanitize_portfolio_css(raw_css)
+    img_src = 'https: http:' if allow_http_images else 'https:'
+    csp = (
+        "default-src 'none'; "
+        "style-src 'unsafe-inline'; "
+        f'img-src {img_src}; '
+        "script-src 'none'; "
+        "form-action 'none'; "
+        "base-uri 'none'"
+    )
+    base_css = (
+        '*, *::before, *::after { box-sizing: border-box; }\n'
+        'body { margin: 0; padding: 0; font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif; '
+        'color: #111827; background: #FFFFFF; line-height: 1.5; }\n'
+        'img { max-width: 100%; height: auto; display: block; }\n'
+        'a { color: #1D4ED8; }'
+    )
+    return (
+        '<!DOCTYPE html><html lang="id"><head>'
+        '<meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
+        f'<style>{base_css}</style>'
+        f'<style>{clean_css}</style>'
+        f'</head><body>{clean_html}</body></html>'
+    )

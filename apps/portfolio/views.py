@@ -16,6 +16,8 @@ from apps.core.storage import delete_storage_file_safely
 from apps.portfolio.forms import PortfolioEditorForm, PortfolioProjectForm
 from apps.portfolio.models import (
     MAX_PORTFOLIO_PROJECT_IMAGES,
+    PortfolioMode,
+    PortfolioPage,
     PortfolioProject,
     PortfolioProjectImage,
 )
@@ -23,9 +25,12 @@ from apps.portfolio.services import (
     add_portfolio_project_image,
     delete_portfolio_project_image,
     get_or_create_portfolio,
-    get_public_peer_reviews_by_project,
+    get_visible_portfolio_projects,
+    render_custom_portfolio_document,
     reorder_portfolio_projects,
+    serialize_projects_for_custom_template,
 )
+from apps.portfolio.starter_templates import DEFAULT_STARTER_KEY, get_starter_template
 from apps.talents.forms import PortfolioIdentityForm, UserSkillForm
 from apps.talents.models import Skill, UserSkill
 from apps.talents.services import MAX_USER_SKILLS
@@ -104,16 +109,26 @@ def public_profile_view(request, slug: str):
         UserSkill.objects.select_related('skill').filter(user=profile.user).order_by('display_order', 'created_at')
     )
     top_skills = user_skills[:3]
-    portfolio_projects = list(
-        PortfolioProject.objects.filter(user=profile.user, is_visible=True)
-        .select_related('source_project')
-        .prefetch_related('images')
-    )
-    reviews_by_project = get_public_peer_reviews_by_project(profile.user)
-    for item in portfolio_projects:
-        item.public_reviews = (
-            reviews_by_project.get(item.source_project_id, []) if item.source_project_id else []
-        )
+    portfolio_page = PortfolioPage.objects.filter(user=profile.user).first()
+    if portfolio_page is not None and portfolio_page.mode == PortfolioMode.CUSTOM_HTML:
+        starter = get_starter_template(DEFAULT_STARTER_KEY)
+        html_source = portfolio_page.raw_html if portfolio_page.raw_html.strip() else starter['html']
+        css_source = portfolio_page.raw_css if portfolio_page.raw_html.strip() else starter['css']
+        serialized_projects = serialize_projects_for_custom_template(profile.user, request=request)
+        srcdoc, errors = render_custom_portfolio_document(html_source, css_source, serialized_projects)
+        if not errors and srcdoc:
+            return render(
+                request,
+                'portfolio/public_profile_custom.html',
+                {
+                    'profile': profile,
+                    'is_owner': is_owner,
+                    'custom_portfolio_active': True,
+                    'custom_portfolio_srcdoc': srcdoc,
+                },
+            )
+
+    portfolio_projects = get_visible_portfolio_projects(profile.user)
 
     return render(
         request,
@@ -126,6 +141,8 @@ def public_profile_view(request, slug: str):
             'available_hours': profile.weekly_available_hours,
             'is_owner': is_owner,
             'portfolio_taken_down_public': False,
+            'custom_portfolio_active': False,
+            'custom_portfolio_srcdoc': '',
         },
     )
 
@@ -155,7 +172,23 @@ def portfolio_editor_view(request):
             editing_project = None
 
     if request.method == 'POST':
-        messages.info(request, 'Mode portofolio saat ini menggunakan kartu profil standar.')
+        chosen_mode = (request.POST.get('mode') or '').strip()
+        if chosen_mode in {PortfolioMode.PROFILE_CARD, PortfolioMode.CUSTOM_HTML}:
+            portfolio = get_or_create_portfolio(request.user)
+            portfolio.mode = chosen_mode
+            update_fields = ['mode', 'updated_at']
+            if chosen_mode == PortfolioMode.CUSTOM_HTML and not portfolio.raw_html.strip():
+                starter = get_starter_template(DEFAULT_STARTER_KEY)
+                portfolio.raw_html = starter['html']
+                portfolio.raw_css = starter['css']
+                update_fields.extend(['raw_html', 'raw_css'])
+            portfolio.save(update_fields=update_fields)
+            if chosen_mode == PortfolioMode.CUSTOM_HTML:
+                messages.success(request, 'Mode tampilan portofolio diubah ke HTML & CSS Kustom.')
+            else:
+                messages.success(request, 'Mode tampilan portofolio diubah ke Template Standar CampuMatch.')
+        else:
+            messages.error(request, 'Mode tampilan portofolio tidak valid.')
         return redirect('portfolio:editor')
 
     return render(

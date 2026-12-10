@@ -23,7 +23,7 @@
     class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-primary"
   >Lewati ke konten utama</a>
 
-  {% include "partials/navbar.html" %}
+  {% block site_navbar %}{% include "partials/navbar.html" %}{% endblock %}
 
   <main id="main-content" class="flex-1">
     {% if messages %}
@@ -42,7 +42,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  {% include "partials/footer.html" %}
+  {% block site_footer %}{% include "partials/footer.html" %}{% endblock %}
 
   {% block extra_scripts %}{% endblock %}
 </body>

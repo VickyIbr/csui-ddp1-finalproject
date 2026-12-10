@@ -82,3 +82,48 @@ class PortfolioSanitizerTests(SimpleTestCase):
         cleaned = sanitize_portfolio_html(dirty)
         self.assertNotIn('javascript:', cleaned.lower())
         self.assertIn('url(&quot;https://cdn.example.com/bg.png&quot;)', cleaned)
+
+    def test_sanitize_portfolio_css_blocks_imports_expressions_and_oversized_payload(self):
+        from apps.portfolio.sanitizer import MAX_CSS_BYTES, sanitize_portfolio_css
+
+        dirty = (
+            '@import url("https://evil.com/x.css");'
+            '.card { color: #111827; background: url("javascript:alert(1)"); }'
+            '</style><script>alert(1)</script>'
+        )
+        cleaned = sanitize_portfolio_css(dirty)
+        self.assertIn('color: #111827;', cleaned)
+        self.assertNotIn('@import', cleaned)
+        self.assertNotIn('javascript:', cleaned.lower())
+        self.assertNotIn('</style', cleaned.lower())
+        self.assertNotIn('<script', cleaned.lower())
+
+        with self.assertRaises(PortfolioValidationError):
+            sanitize_portfolio_css('a' * (MAX_CSS_BYTES + 1))
+
+    def test_build_custom_portfolio_srcdoc_sanitizes_html_css_and_sets_strict_csp(self):
+        from apps.portfolio.sanitizer import build_custom_portfolio_srcdoc
+
+        doc = build_custom_portfolio_srcdoc(
+            '<section><h2>Karya</h2><script>alert(1)</script><a href="https://example.com">Link</a></section>',
+            'h2 { color: #1D4ED8; }',
+            allow_http_images=True,
+        )
+        self.assertIn('<!DOCTYPE html>', doc)
+        self.assertIn("script-src 'none'", doc)
+        self.assertIn('img-src https: http:', doc)
+        self.assertIn('<h2>Karya</h2>', doc)
+        self.assertIn('color: #1D4ED8;', doc)
+        self.assertNotIn('<script', doc.lower())
+        self.assertIn('target="_blank"', doc)
+        self.assertIn('noopener noreferrer nofollow', doc)
+
+    def test_build_custom_portfolio_srcdoc_forces_target_blank_on_all_anchors(self):
+        from apps.portfolio.sanitizer import build_custom_portfolio_srcdoc
+
+        doc = build_custom_portfolio_srcdoc(
+            '<a href="https://example.com" target="_self" title="target=fake">Klik</a>',
+            '',
+        )
+        self.assertIn('target="_blank"', doc)
+        self.assertNotIn('target="_self"', doc)
