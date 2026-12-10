@@ -236,3 +236,26 @@ class PortfolioStudioEndpointTests(TestCase):
         self.assertTrue(reset_data['ok'])
         self.assertEqual(reset_data['mode'], PortfolioMode.PROFILE_CARD)
         self.assertIn('ed-list', reset_data['html'])
+
+    def test_editor_displays_mode_switcher_and_public_profile_omits_navbar_when_custom_active(self):
+        self.client.force_login(self.user)
+        editor_res = self.client.get(reverse('portfolio:editor'))
+        self.assertEqual(editor_res.status_code, 200)
+        self.assertContains(editor_res, reverse('portfolio:studio'))
+        self.assertContains(editor_res, 'Mode Tampilan Proyek Portofolio')
+
+        PortfolioPage.objects.update_or_create(
+            user=self.user,
+            defaults={
+                'mode': PortfolioMode.CUSTOM_HTML,
+                'raw_html': '{% for project in projects %}<h2>{{ project.title }}</h2>{% endfor %}',
+                'raw_css': 'h2 { color: #111827; }',
+            },
+        )
+        self.client.logout()
+        pub_res = self.client.get(reverse('public_profile', args=['studiouser']))
+        self.assertEqual(pub_res.status_code, 200)
+        self.assertNotContains(pub_res, 'Navigasi utama')
+        self.assertContains(pub_res, 'Studio User')
+        self.assertContains(pub_res, 'sandbox="allow-popups allow-popups-to-escape-sandbox"')
+        self.assertContains(pub_res, 'Kampus Hijau')
