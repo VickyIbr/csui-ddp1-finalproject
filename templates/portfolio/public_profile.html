@@ -2,9 +2,6 @@
 
 {% block title %}{% if portfolio_taken_down_public %}Portofolio Tidak Tersedia{% else %}{{ profile.full_name }} (@{{ profile.slug }}){% endif %} | CampuMatch{% endblock %}
 
-{% block site_navbar %}{% if not custom_portfolio_active or portfolio_taken_down_public %}{{ block.super }}{% endif %}{% endblock %}
-{% block site_footer %}{% if not custom_portfolio_active or portfolio_taken_down_public %}{{ block.super }}{% endif %}{% endblock %}
-
 {% block content %}
 <section
   class="py-10 sm:py-14"
@@ -167,26 +164,9 @@
       <section class="rounded-2xl border border-border bg-card p-6 shadow-subtle space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-heading text-lg font-semibold text-foreground">Portofolio Proyek &amp; Karya</h2>
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="font-mono text-xs font-medium text-secondary-text">{{ portfolio_projects|length }} karya</span>
-            {% if is_owner and custom_portfolio_active %}
-            <a
-              href="{% url 'portfolio:studio' %}"
-              class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-secondary-text transition-colors hover:bg-secondary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Edit Tampilan di Studio
-            </a>
-            {% endif %}
-          </div>
+          <span class="font-mono text-xs font-medium text-secondary-text">{{ portfolio_projects|length }} karya</span>
         </div>
-        {% if custom_portfolio_active %}
-        <iframe
-          title="Portofolio Proyek Kustom {{ profile.full_name }}"
-          sandbox="allow-popups allow-popups-to-escape-sandbox"
-          srcdoc="{{ custom_portfolio_srcdoc }}"
-          class="w-full min-h-[680px] rounded-2xl border border-border bg-white"
-        ></iframe>
-        {% elif portfolio_projects %}
+        {% if portfolio_projects %}
         <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
           {% for item in portfolio_projects %}
           <article class="flex h-full flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-5">

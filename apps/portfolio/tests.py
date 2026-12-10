@@ -89,7 +89,11 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.assertEqual(public_res.status_code, 200)
         self.assertTrue(public_res.context['custom_portfolio_active'])
         self.assertIn('Kampus Kustom', public_res.context['custom_portfolio_srcdoc'])
-        self.assertContains(public_res, 'FastAPI')
+        self.assertNotContains(public_res, 'Navigasi utama')
+        self.assertNotContains(public_res, 'Tentang &amp; Tautan')
+        self.assertNotContains(public_res, 'Top Skills')
+        self.assertNotContains(public_res, 'cm-dot-grid')
+        self.assertNotContains(public_res, 'FastAPI')
 
         # Invalid template syntax falls back safely to built-in project cards
         page.raw_html = '{% for x in projects %}broken'
@@ -98,6 +102,7 @@ class PortfolioViewsAndSecurityTests(TestCase):
         self.assertEqual(fallback_res.status_code, 200)
         self.assertFalse(fallback_res.context['custom_portfolio_active'])
         self.assertContains(fallback_res, 'Kampus Kustom')
+        self.assertContains(fallback_res, 'FastAPI')
 
         # Raw endpoint remains disabled (404) because srcdoc sandbox replaces it
         raw_res = self.client.get(reverse('portfolio:raw', args=['tirta']))
