@@ -96,9 +96,9 @@
         >
       </button>
       <div class="space-y-1">
-        <h2 class="font-heading text-base font-semibold text-foreground">Avatar Publik</h2>
+        <h2 class="font-heading text-base font-semibold text-foreground">Foto Profil</h2>
         <p class="text-xs text-muted-foreground">
-          Pilih ilustrasi avatar favoritmu langsung dari galeri.
+          Pilih foto profilmu dari galeri atau gunakan ilustrasi avatar yang tersedia.
         </p>
         {% if profile_form.avatar_style.errors %}
         <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.avatar_style.errors|join:", " }}</p>
@@ -111,7 +111,7 @@
       @click="avatarModalOpen = true"
       class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-subtle transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      Pilih Avatar
+      Pilih Foto Profil
     </button>
   </div>
 
@@ -305,7 +305,7 @@
       <div class="flex items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <h2 id="avatar-modal-title" class="font-heading text-lg font-bold text-foreground">Pilih Avatar atau Foto Profil</h2>
-          <p class="text-xs text-muted-foreground">Pilih avatar ilustrasi sesuai gaya atau unggah foto profil berasio 1:1.</p>
+          <p class="text-xs text-muted-foreground">Pilih avatar ilustrasi sesuai gaya atau unggah foto profil</p>
         </div>
         <button
           type="button"
@@ -321,6 +321,17 @@
       </div>
 
       <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5" role="tablist" aria-label="Pilih sumber avatar">
+        
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="(avatarTab === 'upload').toString()"
+          @click="avatarTab = 'upload'"
+          :class="avatarTab === 'upload' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
+          class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Upload Foto Profil
+        </button>
         <button
           type="button"
           role="tab"
@@ -330,16 +341,6 @@
           class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Avatar Ilustrasi
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="(avatarTab === 'upload').toString()"
-          @click="avatarTab = 'upload'"
-          :class="avatarTab === 'upload' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
-          class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          Upload Foto Profil (1:1)
         </button>
       </div>
 
