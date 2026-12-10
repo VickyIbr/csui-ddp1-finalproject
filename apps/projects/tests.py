@@ -46,6 +46,7 @@ class ProjectFSMServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.initiator,
             display_name='Initiator UI',
+            slug='initiator.ui',
             contact_email='initiator@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Ilmu Komputer',
@@ -54,6 +55,7 @@ class ProjectFSMServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.member,
             display_name='Member UI',
+            slug='member.ui',
             contact_email='member@ui.ac.id',
             faculty='Fakultas Ilmu Komputer',
             study_program='Sistem Informasi',
@@ -62,6 +64,7 @@ class ProjectFSMServicesTests(TestCase):
         UserProfile.objects.create(
             user=self.outsider,
             display_name='Outsider UI',
+            slug='outsider.ui',
             contact_email='outsider@ui.ac.id',
             faculty='Fakultas Ekonomi & Bisnis',
             study_program='Manajemen',
