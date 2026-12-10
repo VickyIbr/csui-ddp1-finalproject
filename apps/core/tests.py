@@ -143,19 +143,27 @@ class LandingPageTests(TestCase):
         UserProfile.objects.create(user=admin_user, account_role=AccountRole.ADMIN, display_name='Citra Admin')
 
         self.client.force_login(campus_user)
+        incomplete_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
+        self.assertIn('Budi Santoso', incomplete_html)
+        self.assertIn('/notifications/', incomplete_html)
+        self.assertIn('aria-label="Menu akun Budi Santoso"', incomplete_html)
+        self.assertIn('/talents/edit/', incomplete_html)
+        self.assertNotIn('href="/portfolio/edit/"', incomplete_html)
+        self.assertNotIn('href="/recruitments/my-recruitment/"', incomplete_html)
+        self.assertIn('aria-disabled="true"', incomplete_html)
+        self.assertIn('/accounts/logout/', incomplete_html)
+        self.assertNotIn('/@budi.santoso/', incomplete_html)
+        # Global incomplete profile reminder banner was removed across pages
+        recruit_html = self.client.get(reverse('projects:list')).content.decode('utf-8')
+        self.assertNotIn('Lengkapi profilmu (Fakultas, Program Studi, Email Kontak, dan Jam Luang)', recruit_html)
+
+        campus_user.profile.faculty = 'Fakultas Ilmu Komputer'
+        campus_user.profile.study_program = 'Ilmu Komputer'
+        campus_user.profile.save(update_fields=['faculty', 'study_program'])
         user_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
-        self.assertIn('Budi Santoso', user_html)
-        self.assertIn('/notifications/', user_html)
-        self.assertIn('aria-label="Menu akun Budi Santoso"', user_html)
-        self.assertIn('/talents/edit/', user_html)
         self.assertIn('/portfolio/edit/', user_html)
         self.assertIn('/recruitments/my-recruitment/', user_html)
-        self.assertIn('/accounts/logout/', user_html)
-        self.assertNotIn('/@budi.santoso/', user_html)
-        # Incomplete profile reminder banner is hidden on landing page, shown on other pages
-        self.assertNotIn('profilmu', user_html)
-        recruit_html = self.client.get(reverse('projects:list')).content.decode('utf-8')
-        self.assertIn('profilmu', recruit_html)
+        self.assertNotIn('aria-disabled="true"', user_html)
 
         self.client.force_login(admin_user)
         admin_html = self.client.get(reverse('core:landing')).content.decode('utf-8')
