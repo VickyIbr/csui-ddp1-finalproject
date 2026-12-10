@@ -4,8 +4,12 @@ import urllib.error
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
+from django.contrib.messages.middleware import MessageMiddleware
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.exceptions import ValidationError
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.http import HttpResponse
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.cas import (
@@ -668,3 +672,80 @@ class UserProfileTalentFieldsTests(TestCase):
             self.assertFalse(profile.is_profile_complete)
             setattr(profile, field_name, original)
         self.assertTrue(profile.is_profile_complete)
+
+
+class ProfileCompleteRequiredDecoratorTests(TestCase):
+    def setUp(self):
+        from apps.accounts.decorators import profile_complete_required
+
+        self.factory = RequestFactory()
+
+        @profile_complete_required
+        def dummy_view(request):
+            return HttpResponse('ok')
+
+        self.view = dummy_view
+        User = get_user_model()
+        self.no_profile_user = User.objects.create_user(username='nop.dec', email='nop@ui.ac.id')
+        self.incomplete_user = User.objects.create_user(username='inc.dec', email='inc@ui.ac.id')
+        UserProfile.objects.create(user=self.incomplete_user, account_role=AccountRole.USER, display_name='Inc')
+        self.complete_user = User.objects.create_user(username='comp.dec', email='comp@ui.ac.id')
+        UserProfile.objects.create(
+            user=self.complete_user,
+            account_role=AccountRole.USER,
+            display_name='Comp',
+            slug='comp.dec',
+            faculty='Fakultas Ilmu Komputer',
+            study_program='Ilmu Komputer',
+            contact_email='comp@ui.ac.id',
+            weekly_available_hours=10,
+        )
+        self.admin_user = User.objects.create_user(username='adm.dec', email='adm@ui.ac.id', is_staff=True)
+        UserProfile.objects.create(user=self.admin_user, account_role=AccountRole.ADMIN, display_name='Adm')
+        self.superadmin_user = User.objects.create_user(
+            username='sup.dec',
+            email='sup@ui.ac.id',
+            is_staff=True,
+            is_superuser=True,
+        )
+        UserProfile.objects.create(user=self.superadmin_user, account_role=AccountRole.SUPER_ADMIN, display_name='Sup')
+
+    def _prepare_request(self, user, *, hx: bool = False):
+        headers = {'HTTP_HX_REQUEST': 'true'} if hx else {}
+        request = self.factory.get('/portfolio/edit/', **headers)
+        SessionMiddleware(lambda req: None).process_request(request)
+        request.session.save()
+        MessageMiddleware(lambda req: None).process_request(request)
+        request.user = user
+        return request
+
+    def test_anonymous_redirects_to_login_and_admins_receive_403(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        anon_req = self._prepare_request(AnonymousUser())
+        anon_res = self.view(anon_req)
+        self.assertEqual(anon_res.status_code, 302)
+        self.assertIn('/accounts/login/?next=/portfolio/edit/', anon_res['Location'])
+
+        for actor in (self.admin_user, self.superadmin_user):
+            res = self.view(self._prepare_request(actor))
+            self.assertEqual(res.status_code, 403)
+
+    def test_incomplete_and_missing_profile_redirect_or_return_hx_redirect(self):
+        for actor in (self.no_profile_user, self.incomplete_user):
+            req = self._prepare_request(actor)
+            res = self.view(req)
+            self.assertEqual(res.status_code, 302)
+            self.assertEqual(res['Location'], reverse('talents:profile_edit'))
+            queued = [m.message for m in get_messages(req)]
+            self.assertTrue(any('Lengkapi profilmu terlebih dahulu' in msg for msg in queued))
+
+        hx_req = self._prepare_request(self.incomplete_user, hx=True)
+        hx_res = self.view(hx_req)
+        self.assertEqual(hx_res.status_code, 200)
+        self.assertEqual(hx_res['HX-Redirect'], reverse('talents:profile_edit'))
+
+    def test_complete_user_allowed(self):
+        res = self.view(self._prepare_request(self.complete_user))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.content, b'ok')
