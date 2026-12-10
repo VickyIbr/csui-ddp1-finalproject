@@ -6,6 +6,10 @@
 const CM_DEPS = '?deps=@codemirror/state@6.5.2,@codemirror/view@6.36.2,@codemirror/autocomplete@6.18.6';
 
 function readCsrfToken() {
+  const formToken = document.querySelector('#studio-csrf-host input[name="csrfmiddlewaretoken"]')?.value;
+  if (formToken) return formToken;
+  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  if (match) return decodeURIComponent(match[1]);
   const hxHeaders = document.body?.getAttribute('hx-headers');
   if (hxHeaders) {
     try {
@@ -15,8 +19,7 @@ function readCsrfToken() {
       // ignore malformed attribute
     }
   }
-  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : '';
+  return '';
 }
 
 function formatHtmlBasic(source) {
@@ -55,12 +58,15 @@ function formatCssBasic(source) {
 }
 
 function createTextareaAdapter(textareaEl, onChange) {
-  textareaEl.addEventListener('input', () => onChange(textareaEl.value));
+  const emit = () => onChange(textareaEl.value);
+  textareaEl.addEventListener('input', emit);
+  textareaEl.addEventListener('change', emit);
   return {
     getValue: () => textareaEl.value,
     setValue: (val) => {
       textareaEl.value = val;
     },
+    requestMeasure: () => {},
     insertAtCursor: (snippet) => {
       const start = textareaEl.selectionStart ?? textareaEl.value.length;
       const end = textareaEl.selectionEnd ?? textareaEl.value.length;
@@ -96,13 +102,15 @@ async function createCodeMirrorAdapters({
   onCssChange,
 }) {
   const [
-    { EditorView, basicSetup },
+    { basicSetup },
+    { EditorView },
     { EditorState },
     { html },
     { css },
     { autocompletion },
   ] = await Promise.all([
     import(`https://esm.sh/codemirror@6.0.1${CM_DEPS}`),
+    import('https://esm.sh/@codemirror/view@6.36.2?deps=@codemirror/state@6.5.2'),
     import('https://esm.sh/@codemirror/state@6.5.2'),
     import(`https://esm.sh/@codemirror/lang-html@6.4.9${CM_DEPS}`),
     import(`https://esm.sh/@codemirror/lang-css@6.3.1${CM_DEPS}`),
@@ -190,6 +198,7 @@ async function createCodeMirrorAdapters({
         });
         view.focus();
       },
+      requestMeasure: () => view.requestMeasure(),
       focus: () => view.focus(),
     };
   }
@@ -209,7 +218,6 @@ function initStudio() {
   const bootstrapEl = document.getElementById('studio-bootstrap-data');
   if (!bootstrapEl) return;
   const bootstrap = JSON.parse(bootstrapEl.textContent || '{}');
-  const csrfToken = readCsrfToken();
 
   let activeTab = 'html';
   let currentHtml = bootstrap.html || '';
@@ -217,6 +225,8 @@ function initStudio() {
   let savedSnapshot = { html: currentHtml, css: currentCss, mode: bootstrap.mode || 'PROFILE_CARD' };
   let isDirty = false;
   let previewTimer = null;
+  let previewAbortController = null;
+  let previewSeq = 0;
   let lastErrorLine = 1;
   let lastModalTrigger = null;
 
@@ -269,41 +279,77 @@ function initStudio() {
     errorBanner.classList.remove('hidden');
   }
 
-  async function postJson(url, payload) {
+  async function postJson(url, payload, signal) {
     const res = await fetch(url, {
       method: 'POST',
+      credentials: 'same-origin',
+      signal,
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRFToken': csrfToken,
+        'X-CSRFToken': readCsrfToken(),
       },
       body: JSON.stringify(payload),
     });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {
+        status: res.status,
+        data: {
+          ok: false,
+          errors: [{ line: 1, column: 1, message: `Server mengembalikan status ${res.status}. Muat ulang halaman jika sesi berakhir.` }],
+        },
+      };
+    }
     const data = await res.json();
     return { status: res.status, data };
   }
 
-  async function refreshPreview() {
+  function applyPreviewSrcdoc(srcdoc, forceReload = false) {
+    if (previewFrame) {
+      if (forceReload) previewFrame.srcdoc = '';
+      previewFrame.srcdoc = srcdoc;
+    }
+    if (expandFrame) {
+      if (forceReload) expandFrame.srcdoc = '';
+      expandFrame.srcdoc = srcdoc;
+    }
+  }
+
+  async function refreshPreview(forceReload = false) {
+    clearTimeout(previewTimer);
+    if (previewAbortController) previewAbortController.abort();
+    previewAbortController = new AbortController();
+    const seq = ++previewSeq;
+
+    currentHtml = htmlEditor.getValue();
+    currentCss = cssEditor.getValue();
     if (loadingBar) loadingBar.classList.remove('hidden');
+
     try {
-      const { data } = await postJson(bootstrap.urls.preview, {
-        html: currentHtml,
-        css: currentCss,
-      });
+      const { data } = await postJson(
+        bootstrap.urls.preview,
+        { html: currentHtml, css: currentCss },
+        previewAbortController.signal
+      );
+      if (seq !== previewSeq) return;
       showErrors(data.errors || []);
-      if (data.ok && data.srcdoc) {
-        if (previewFrame) previewFrame.srcdoc = data.srcdoc;
-        if (expandFrame) expandFrame.srcdoc = data.srcdoc;
+      if (data.ok && typeof data.srcdoc === 'string') {
+        applyPreviewSrcdoc(data.srcdoc, forceReload);
       }
-    } catch (_) {
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      if (seq !== previewSeq) return;
       showErrors([{ line: 1, column: 1, message: 'Gagal memuat pratinjau dari server.' }]);
     } finally {
-      if (loadingBar) loadingBar.classList.add('hidden');
+      if (seq === previewSeq && loadingBar) {
+        loadingBar.classList.add('hidden');
+      }
     }
   }
 
   function schedulePreview() {
     clearTimeout(previewTimer);
-    previewTimer = setTimeout(refreshPreview, 320);
+    previewTimer = setTimeout(() => refreshPreview(false), 280);
   }
 
   function switchTab(nextTab) {
@@ -319,6 +365,8 @@ function initStudio() {
     tabCss?.classList.toggle('text-muted-foreground', isHtml);
     panelHtml?.classList.toggle('hidden', !isHtml);
     panelCss?.classList.toggle('hidden', isHtml);
+    if (isHtml) htmlEditor.requestMeasure?.();
+    else cssEditor.requestMeasure?.();
   }
 
   tabHtml?.addEventListener('click', () => switchTab('html'));
@@ -373,6 +421,8 @@ function initStudio() {
       htmlEditor = htmlAdapter;
       cssEditor = cssAdapter;
       enableCodeMirrorHosts();
+      htmlEditor.requestMeasure?.();
+      cssEditor.requestMeasure?.();
     })
     .catch(() => {
       if (engineBadge) engineBadge.textContent = 'Mode Editor Teks';
@@ -381,6 +431,8 @@ function initStudio() {
   // Save handler
   async function saveStudio() {
     if (!saveBtn) return;
+    currentHtml = htmlEditor.getValue();
+    currentCss = cssEditor.getValue();
     saveBtn.disabled = true;
     const prevLabel = saveBtn.textContent;
     saveBtn.textContent = 'Menyimpan...';
@@ -399,9 +451,8 @@ function initStudio() {
       showErrors(data.errors || []);
       savedSnapshot = { html: currentHtml, css: currentCss, mode: data.mode };
       updateDirtyState();
-      if (data.srcdoc) {
-        if (previewFrame) previewFrame.srcdoc = data.srcdoc;
-        if (expandFrame) expandFrame.srcdoc = data.srcdoc;
+      if (typeof data.srcdoc === 'string') {
+        applyPreviewSrcdoc(data.srcdoc, false);
       }
     } catch (_) {
       showErrors([{ line: 1, column: 1, message: 'Koneksi gagal saat menyimpan.' }]);
@@ -490,7 +541,7 @@ function initStudio() {
   }
   btnDesktop?.addEventListener('click', () => setViewport(false));
   btnMobile?.addEventListener('click', () => setViewport(true));
-  document.getElementById('btn-refresh-preview')?.addEventListener('click', refreshPreview);
+  document.getElementById('btn-refresh-preview')?.addEventListener('click', () => refreshPreview(true));
 
   // Modals (Gallery, Reset, Expand)
   function openModal(id, triggerEl) {
@@ -612,6 +663,7 @@ function initStudio() {
         other.classList.toggle('text-on-primary', active);
         other.classList.toggle('text-muted-foreground', !active);
       });
+      if (target === 'preview') refreshPreview(false);
     });
   });
 
@@ -663,4 +715,8 @@ function initStudio() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', initStudio);
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initStudio, { once: true });
+} else {
+  initStudio();
+}
