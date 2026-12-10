@@ -15,6 +15,8 @@ class CampuMatchMiddlewareTests(SimpleTestCase):
         for path in (
             '/talents/edit/',
             '/portfolio/edit/',
+            '/portfolio/edit/studio/',
+            '/portfolio/edit/studio/save/',
             '/manage/',
             '/notifications/',
             '/support/feedback/',
@@ -31,6 +33,8 @@ class CampuMatchMiddlewareTests(SimpleTestCase):
         for path in (
             '/talents/edit/',
             '/portfolio/edit/',
+            '/portfolio/edit/studio/',
+            '/portfolio/edit/studio/save/',
             '/manage/',
             '/notifications/',
             '/support/feedback/',

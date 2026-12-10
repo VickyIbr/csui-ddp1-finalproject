@@ -1,9 +1,12 @@
+import json
+
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import AccountRole, UserProfile
 from apps.execution.models import PeerReview
-from apps.portfolio.models import PortfolioMode, PortfolioProject
+from apps.portfolio.models import PortfolioMode, PortfolioPage, PortfolioProject
 from apps.portfolio.sanitizer import PortfolioValidationError
 from apps.portfolio.services import (
     PROJECT_DATA_SCHEMA,
@@ -107,3 +110,129 @@ class PortfolioStudioServiceTests(TestCase):
         srcdoc, errors = render_custom_portfolio_document('{% unknown %}', '', [])
         self.assertEqual(srcdoc, '')
         self.assertEqual(len(errors), 1)
+
+
+class PortfolioStudioEndpointTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='studio.user')
+        self.profile = UserProfile.objects.create(
+            user=self.user,
+            display_name='Studio User',
+            slug='studiouser',
+            account_role=AccountRole.USER,
+        )
+        self.admin_user = User.objects.create_user(username='studio.admin')
+        UserProfile.objects.create(
+            user=self.admin_user,
+            display_name='Admin User',
+            account_role=AccountRole.ADMIN,
+        )
+        PortfolioProject.objects.create(
+            user=self.user,
+            title='Kampus Hijau',
+            description='Peta kampus.',
+            display_order=0,
+            is_visible=True,
+        )
+        PortfolioProject.objects.create(
+            user=self.user,
+            title='Proyek Rahasia',
+            description='Tersembunyi.',
+            display_order=1,
+            is_visible=False,
+        )
+
+    def test_anonymous_and_admin_are_blocked_from_studio_endpoints(self):
+        studio_url = reverse('portfolio:studio')
+        save_url = reverse('portfolio:studio_save')
+        preview_url = reverse('portfolio:studio_preview')
+
+        anon_get = self.client.get(studio_url)
+        self.assertEqual(anon_get.status_code, 302)
+        self.assertIn('/accounts/login/', anon_get['Location'])
+
+        anon_save = self.client.post(save_url, data='{}', content_type='application/json')
+        self.assertEqual(anon_save.status_code, 302)
+
+        self.client.force_login(self.admin_user)
+        self.assertEqual(self.client.get(studio_url).status_code, 403)
+        self.assertEqual(
+            self.client.post(preview_url, data='{}', content_type='application/json').status_code,
+            403,
+        )
+
+    def test_preview_sanitizes_xss_reflects_live_projects_and_reports_line_errors(self):
+        self.client.force_login(self.user)
+        preview_url = reverse('portfolio:studio_preview')
+
+        ok_res = self.client.post(
+            preview_url,
+            data=json.dumps({
+                'html': '<script>alert(1)</script>{% for project in projects %}<h2>{{ project.title }}</h2>{% endfor %}',
+                'css': 'h2 { color: #1D4ED8; }',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(ok_res.status_code, 200)
+        payload = ok_res.json()
+        self.assertTrue(payload['ok'])
+        self.assertEqual(payload['project_count'], 1)
+        self.assertIn('Kampus Hijau', payload['srcdoc'])
+        self.assertNotIn('Proyek Rahasia', payload['srcdoc'])
+        self.assertNotIn('<script', payload['srcdoc'].lower())
+
+        err_res = self.client.post(
+            preview_url,
+            data=json.dumps({'html': '{% for x in projects %}unclosed', 'css': ''}),
+            content_type='application/json',
+        )
+        self.assertEqual(err_res.status_code, 422)
+        err_payload = err_res.json()
+        self.assertFalse(err_payload['ok'])
+        self.assertEqual(err_payload['errors'][0]['line'], 1)
+
+    def test_save_and_reset_preserve_valid_state_on_invalid_input(self):
+        self.client.force_login(self.user)
+        save_url = reverse('portfolio:studio_save')
+        reset_url = reverse('portfolio:studio_reset')
+
+        save_res = self.client.post(
+            save_url,
+            data=json.dumps({
+                'html': '{% for project in projects %}<p>{{ project.title }}</p>{% endfor %}',
+                'css': 'p { color: #111827; }',
+                'mode': PortfolioMode.CUSTOM_HTML,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(save_res.status_code, 200)
+        page = PortfolioPage.objects.get(user=self.user)
+        self.assertEqual(page.mode, PortfolioMode.CUSTOM_HTML)
+        self.assertIn('p { color: #111827; }', page.raw_css)
+
+        bad_save = self.client.post(
+            save_url,
+            data=json.dumps({
+                'html': '{% if projects %}broken',
+                'css': 'p { color: #EF4444; }',
+                'mode': PortfolioMode.PROFILE_CARD,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(bad_save.status_code, 422)
+        self.assertEqual(bad_save.json()['errors'][0]['line'], 1)
+        page.refresh_from_db()
+        self.assertEqual(page.mode, PortfolioMode.CUSTOM_HTML)
+        self.assertIn('p { color: #111827; }', page.raw_css)
+
+        reset_res = self.client.post(
+            reset_url,
+            data=json.dumps({'starter_key': 'editorial_list', 'switch_to_builtin': True}),
+            content_type='application/json',
+        )
+        self.assertEqual(reset_res.status_code, 200)
+        reset_data = reset_res.json()
+        self.assertTrue(reset_data['ok'])
+        self.assertEqual(reset_data['mode'], PortfolioMode.PROFILE_CARD)
+        self.assertIn('ed-list', reset_data['html'])
