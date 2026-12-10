@@ -3,7 +3,7 @@
   <h1>CampuMatch</h1>
   <p><strong>Temukan rekan tim lintas fakultas yang skill dan jadwalnya benar-benar cocok.</strong></p>
   <p>
-    Platform kolaborasi dan pembentukan tim lintas 18 fakultas Universitas Indonesia — menghubungkan identitas talenta, pencocokan kebutuhan peran berbasis <em>Key Skills</em>, rekrutmen dua arah, evaluasi rekan tim, hingga portofolio karya terverifikasi dalam satu tempat.
+    Platform kolaborasi dan pembentukan tim lintas 18 fakultas Universitas Indonesia menghubungkan identitas talenta, pencocokan kebutuhan peran berbasis <em>Key Skills</em>, rekrutmen dua arah, evaluasi rekan tim, hingga portofolio karya terverifikasi dalam satu tempat.
   </p>
 
   <p>
@@ -85,22 +85,6 @@ CampuMatch menggabungkan seluruh siklus kolaborasi kampus ke dalam satu alur ter
 
 ---
 
-## Tampilan & Showcase Produk
-
-Saat ini repository belum menyertakan *screenshot* halaman antarmuka aplikasi secara langsung. Visual utama yang tersedia di repository adalah ilustrasi *pixel art* yang digunakan pada bagian *hero* halaman utama (`landing.html`):
-
-<div align="center">
-  <img src="static/images/landing-image.png" alt="Ilustrasi hero halaman utama CampuMatch" width="260" />
-  <p><em>Ilustrasi hero pada halaman utama CampuMatch (<code>static/images/landing-image.png</code>).</em></p>
-</div>
-
-**Rekomendasi tangkapan layar yang perlu ditambahkan tim ke repository** (misalnya pada `docs/screenshots/` saat demo aplikasi dijalankan):
-1. Halaman Utama (`/`), Direktori Rekrutmen (`/recruitments/`), dan Direktori Komunitas (`/community/`).
-2. Halaman Detail Proyek (tab Peran, Pelamar, Rekomendasi Kandidat, dan *Peer Review*).
-3. Halaman Profil Publik (`/@<slug>/`), Pameran Karya (`/showcase/`), dan Portfolio Studio (`/portfolio/edit/studio/`).
-
----
-
 ## Ringkasan Teknologi
 
 | Lapisan | Teknologi Utama | Peran di CampuMatch |
@@ -166,11 +150,9 @@ Akses aplikasi melalui browser di `http://127.0.0.1:8000/`. Untuk konfigurasi Ru
 
 ## Informasi Proyek
 
-- **Konteks Akademik:** Proyek Tugas Akhir mata kuliah **Dasar-Dasar Pemrograman 1 (DDP1)** — Fakultas Ilmu Komputer, Universitas Indonesia (CSUI), dengan cakupan ekosistem kolaborasi 18 fakultas UI.
+- **Konteks Akademik:** Proyek Tugas Akhir mata kuliah **Dasar-Dasar Pemrograman 1 (DDP1)** - Fakultas Ilmu Komputer, Universitas Indonesia (CSUI), dengan cakupan ekosistem kolaborasi 18 fakultas UI.
 - **Repository:** [https://github.com/VickyIbr/csui-ddp1-finalproject](https://github.com/VickyIbr/csui-ddp1-finalproject)
-- **Kontributor Repository (berdasarkan riwayat `git shortlog`):**
-  - `VickyIbr` (99 *commit*, termasuk author `Vicky Ibr`)
-  - `Mt-bite` (70 *commit*)
-  - `AkhtarKAz` (62 *commit*)
-  > *Catatan: Nama lengkap resmi, NPM, dan pembagian peran anggota tim belum tercantum di dalam file repository dan dapat ditambahkan oleh tim.*
-- **Lisensi:** Belum terdapat file `LICENSE` di repository saat dokumentasi ini disusun.
+- **Kontributor Repository:**
+  - `VickyIbr`
+  - `Mt-bite`
+  - `AkhtarKAz`
