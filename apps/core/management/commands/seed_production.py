@@ -75,7 +75,7 @@ class Command(BaseCommand):
                     ),
                     'content': (
                         'CampuMatch siap membantu kolaborasi proyek, kompetisi, dan riset lintas 18 fakultas. '
-                        'Lengkapi profil wajibmu, susun urutan keahlian intimu agar tiga keahlian teratas tampil '
+                        'Lengkapi profilmu, susun urutan keahlian intimu agar tiga keahlian teratas tampil '
                         'di profil publik, lalu mulai jelajahi rekrutmen terbuka atau buat pengumuman timmu sendiri.'
                     ),
                     'is_published': True,

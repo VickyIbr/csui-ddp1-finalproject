@@ -15,7 +15,7 @@
               {% if request.resolver_match.app_name == 'talents' %}aria-current="page"{% endif %}
               class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-3.5 py-2 text-sm transition-all duration-200 lg:flex-none lg:justify-start {% if request.resolver_match.app_name == 'talents' %}cm-soft-gradient-card border border-primary/50 bg-primary-tint font-semibold text-foreground shadow-subtle{% else %}font-medium text-muted-foreground hover:bg-surface hover:text-foreground{% endif %}"
             >
-              Profil Wajib
+              Profil
             </a>
             <a
               href="{% url 'portfolio:editor' %}"

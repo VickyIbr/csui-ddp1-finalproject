@@ -1,16 +1,16 @@
 {% extends "partials/user_dashboard_shell.html" %}
 {% load static %}
 
-{% block title %}Profil Wajib | CampuMatch{% endblock %}
+{% block title %}Profil | CampuMatch{% endblock %}
 
 {% block dashboard_content %}
 <header class="flex flex-col gap-3 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
   <div class="space-y-1">
     <h1 class="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-      Profil Wajibmu
+      Profilmu
     </h1>
     <p class="text-sm text-muted-foreground">
-      Lengkapi data kampus, username portofolio, dan jam luang mingguanmu agar kamu siap melamar atau membuka rekrutmen tim.
+      Lihat dan perbarui detail profil Anda.
     </p>
   </div>
   {% if profile.slug %}
@@ -25,7 +25,7 @@
 
 {% if not profile.is_profile_complete %}
 <div role="status" class="rounded-2xl border border-primary/40 bg-primary-tint px-5 py-4 text-sm font-medium text-accent">
-  Lengkapi profil wajibmu (Username, Fakultas, Program Studi, Email Kontak, dan Jam Luang) supaya kamu bisa melamar atau membuka rekrutmen.
+  Lengkapi profilmu supaya kamu bisa melamar atau membuka rekrutmen.
 </div>
 {% endif %}
 
@@ -96,9 +96,9 @@
         >
       </button>
       <div class="space-y-1">
-        <h2 class="font-heading text-base font-semibold text-foreground">Avatar Publik</h2>
+        <h2 class="font-heading text-base font-semibold text-foreground">Foto Profil</h2>
         <p class="text-xs text-muted-foreground">
-          Pilih ilustrasi avatar favoritmu langsung dari galeri.
+          Pilih foto profilmu dari galeri atau gunakan ilustrasi avatar yang tersedia.
         </p>
         {% if profile_form.avatar_style.errors %}
         <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.avatar_style.errors|join:", " }}</p>
@@ -111,7 +111,7 @@
       @click="avatarModalOpen = true"
       class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-subtle transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      Pilih Avatar
+      Pilih Foto Profil
     </button>
   </div>
 
@@ -138,6 +138,7 @@
     <label for="{{ profile_form.contact_email.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
       Email Kontak <span class="text-tertiary">*</span>
     </label>
+    
     <input
       id="{{ profile_form.contact_email.id_for_label }}"
       name="{{ profile_form.contact_email.html_name }}"
@@ -149,6 +150,10 @@
     >
     {% if profile_form.contact_email.errors %}
     <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.contact_email.errors|join:", " }}</p>
+    {% else %}
+    <p class="text-xs text-muted-foreground">
+      Alamat Email ini akan ditampilkan sebagai kontak yang bisa dihubungi orang lain di halaman portofolio publikmu.
+    </p>
     {% endif %}
   </div>
 
@@ -173,7 +178,7 @@
       >
     </div>
     <p class="text-xs text-muted-foreground">
-      Username ini dipakai sebagai alamat halaman portofolio publikmu (/@username/). Bawaan diambil dari emailmu dan wajib unik.
+      Username ini unik dan dipakai sebagai alamat halaman portofolio publikmu (/@username/).
     </p>
     <div id="username-availability-status"></div>
     {% if profile_form.slug.errors %}
@@ -238,7 +243,7 @@
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div class="space-y-1.5">
       <label for="{{ profile_form.weekly_available_hours.id_for_label }}" class="block cursor-pointer text-sm font-medium text-foreground">
-        Jam Luang per Minggu (0-40) <span class="text-tertiary">*</span>
+        Jam Luang per Minggu<span class="text-tertiary">*</span>
       </label>
       <input
         id="{{ profile_form.weekly_available_hours.id_for_label }}"
@@ -251,7 +256,7 @@
         class="min-h-12 w-full rounded-xl border border-border bg-surface px-4 font-mono text-sm text-foreground focus:border-secondary focus:bg-card focus:outline-2 focus:outline-offset-0 focus:outline-ring"
       >
       <p class="text-xs text-muted-foreground">
-        Angka statis ketersediaan mingguanmu yang dilihat langsung oleh inisiator proyek.
+        Angka ini akan ditampilkan di portofolio publikmu dan akan digunakan sebagai informasi mengenai ketersedianmu.
       </p>
       {% if profile_form.weekly_available_hours.errors %}
       <p role="alert" class="text-xs font-medium text-tertiary-press">{{ profile_form.weekly_available_hours.errors|join:", " }}</p>
@@ -281,7 +286,7 @@
       type="submit"
       class="cm-btn-sheen inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-on-primary shadow-subtle transition-colors hover:bg-primary-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      Simpan Profil Wajib
+      Simpan Profil
     </button>
   </div>
 
@@ -300,7 +305,7 @@
       <div class="flex items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <h2 id="avatar-modal-title" class="font-heading text-lg font-bold text-foreground">Pilih Avatar atau Foto Profil</h2>
-          <p class="text-xs text-muted-foreground">Pilih avatar ilustrasi sesuai gaya atau unggah foto profil berasio 1:1.</p>
+          <p class="text-xs text-muted-foreground">Pilih avatar ilustrasi sesuai gaya atau unggah foto profil</p>
         </div>
         <button
           type="button"
@@ -316,6 +321,17 @@
       </div>
 
       <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-1.5" role="tablist" aria-label="Pilih sumber avatar">
+        
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="(avatarTab === 'upload').toString()"
+          @click="avatarTab = 'upload'"
+          :class="avatarTab === 'upload' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
+          class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Upload Foto Profil
+        </button>
         <button
           type="button"
           role="tab"
@@ -325,16 +341,6 @@
           class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Avatar Ilustrasi
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="(avatarTab === 'upload').toString()"
-          @click="avatarTab = 'upload'"
-          :class="avatarTab === 'upload' ? 'bg-card font-semibold text-foreground shadow-subtle' : 'text-muted-foreground hover:text-foreground'"
-          class="min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          Upload Foto Profil (1:1)
         </button>
       </div>
 

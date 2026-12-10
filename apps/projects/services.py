@@ -49,7 +49,7 @@ def publish_project(project: Project, actor, note: str = '') -> Project:
     if not profile.is_regular_user:
         raise ProjectPermissionError('Akun pengelola tidak dapat mempublikasikan proyek.')
     if not profile.is_profile_complete:
-        raise ProjectDomainError('Lengkapi profil wajib (Nama, Email Kontak, Fakultas, Program Studi, Jam Luang) sebelum mempublikasikan rekrutmen.')
+        raise ProjectDomainError('Lengkapi profil (Nama, Email Kontak, Fakultas, Program Studi, Jam Luang) sebelum mempublikasikan rekrutmen.')
     if project.state != ProjectState.DRAFT:
         raise ProjectDomainError('Hanya proyek berstatus Draf yang dapat dipublikasikan.')
     if not project.roles.filter(slots__gte=1).exists():
