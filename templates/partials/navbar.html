@@ -135,6 +135,7 @@
             role="menuitem"
             aria-disabled="true"
             title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+            @focus="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Portofolio Studio.'"
             @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Portofolio Studio.'"
             class="flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -149,6 +150,7 @@
             role="menuitem"
             aria-disabled="true"
             title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+            @focus="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Rekrutmen Saya.'"
             @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Rekrutmen Saya.'"
             class="flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -163,6 +165,7 @@
             role="menuitem"
             aria-disabled="true"
             title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+            @focus="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Beri Feedback.'"
             @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Beri Feedback.'"
             class="flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -177,6 +180,7 @@
             role="menuitem"
             aria-disabled="true"
             title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+            @focus="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Minta Bantuan.'"
             @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Minta Bantuan.'"
             class="flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -252,7 +256,7 @@
 
     <button
       type="button"
-      @click="mobileMenuOpen = !mobileMenuOpen"
+      @click="mobileMenuOpen = !mobileMenuOpen; lockedMenuNotice = ''"
       :aria-expanded="mobileMenuOpen.toString()"
       aria-controls="mobile-nav-drawer"
       aria-label="Buka menu navigasi"
@@ -382,6 +386,7 @@
           type="button"
           aria-disabled="true"
           title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+          @focus="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Portofolio Studio.'"
           @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Portofolio Studio.'"
           class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
@@ -395,6 +400,7 @@
           type="button"
           aria-disabled="true"
           title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+          @focus="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Rekrutmen Saya.'"
           @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Rekrutmen Saya.'"
           class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
@@ -408,6 +414,7 @@
           type="button"
           aria-disabled="true"
           title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+          @focus="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Beri Feedback.'"
           @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Beri Feedback.'"
           class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
@@ -421,6 +428,7 @@
           type="button"
           aria-disabled="true"
           title="Lengkapi profil terlebih dahulu untuk membuka menu ini."
+          @focus="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Minta Bantuan.'"
           @click="lockedMenuNotice = 'Lengkapi profilmu terlebih dahulu untuk membuka menu Minta Bantuan.'"
           class="inline-flex min-h-11 w-full cursor-not-allowed items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium text-gray-600 transition-colors hover:bg-muted/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >

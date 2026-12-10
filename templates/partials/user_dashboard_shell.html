@@ -27,6 +27,7 @@
               <button
                 type="button"
                 aria-disabled="true"
+                aria-describedby="lock-tip-portfolio"
                 @mouseenter="hoveredLock = 'portfolio'"
                 @mouseleave="hoveredLock = ''"
                 @focus="hoveredLock = 'portfolio'"
@@ -41,10 +42,11 @@
                 </svg>
               </button>
               <div
+                id="lock-tip-portfolio"
                 x-show="hoveredLock === 'portfolio'"
                 x-cloak
                 role="tooltip"
-                class="pointer-events-none absolute left-1/2 bottom-full z-30 mb-1.5 w-max max-w-xs -translate-x-1/2 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium lg:left-0 lg:translate-x-0"
+                class="pointer-events-none absolute left-0 bottom-full z-30 mb-1.5 w-max max-w-60 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium sm:max-w-xs"
               >
                 Lengkapi profil terlebih dahulu untuk membuka menu ini.
               </div>
@@ -54,6 +56,7 @@
               <button
                 type="button"
                 aria-disabled="true"
+                aria-describedby="lock-tip-recruitment"
                 @mouseenter="hoveredLock = 'recruitment'"
                 @mouseleave="hoveredLock = ''"
                 @focus="hoveredLock = 'recruitment'"
@@ -68,10 +71,11 @@
                 </svg>
               </button>
               <div
+                id="lock-tip-recruitment"
                 x-show="hoveredLock === 'recruitment'"
                 x-cloak
                 role="tooltip"
-                class="pointer-events-none absolute left-1/2 bottom-full z-30 mb-1.5 w-max max-w-xs -translate-x-1/2 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium lg:left-0 lg:translate-x-0"
+                class="pointer-events-none absolute left-0 bottom-full z-30 mb-1.5 w-max max-w-60 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium sm:max-w-xs"
               >
                 Lengkapi profil terlebih dahulu untuk membuka menu ini.
               </div>
@@ -81,6 +85,7 @@
               <button
                 type="button"
                 aria-disabled="true"
+                aria-describedby="lock-tip-feedback"
                 @mouseenter="hoveredLock = 'feedback'"
                 @mouseleave="hoveredLock = ''"
                 @focus="hoveredLock = 'feedback'"
@@ -95,10 +100,11 @@
                 </svg>
               </button>
               <div
+                id="lock-tip-feedback"
                 x-show="hoveredLock === 'feedback'"
                 x-cloak
                 role="tooltip"
-                class="pointer-events-none absolute left-1/2 bottom-full z-30 mb-1.5 w-max max-w-xs -translate-x-1/2 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium lg:left-0 lg:translate-x-0"
+                class="pointer-events-none absolute left-0 bottom-full z-30 mb-1.5 w-max max-w-60 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium sm:max-w-xs"
               >
                 Lengkapi profil terlebih dahulu untuk membuka menu ini.
               </div>
@@ -108,6 +114,7 @@
               <button
                 type="button"
                 aria-disabled="true"
+                aria-describedby="lock-tip-help"
                 @mouseenter="hoveredLock = 'help'"
                 @mouseleave="hoveredLock = ''"
                 @focus="hoveredLock = 'help'"
@@ -122,10 +129,11 @@
                 </svg>
               </button>
               <div
+                id="lock-tip-help"
                 x-show="hoveredLock === 'help'"
                 x-cloak
                 role="tooltip"
-                class="pointer-events-none absolute left-1/2 bottom-full z-30 mb-1.5 w-max max-w-xs -translate-x-1/2 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium lg:left-0 lg:translate-x-0"
+                class="pointer-events-none absolute left-0 bottom-full z-30 mb-1.5 w-max max-w-60 rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-on-ink shadow-medium sm:max-w-xs"
               >
                 Lengkapi profil terlebih dahulu untuk membuka menu ini.
               </div>
@@ -194,6 +202,7 @@
 {% if viewer_needs_profile_completion %}
 <div
   x-data="{ profileWarningOpen: true }"
+  x-init="$nextTick(() => $refs.warningCloseBtn?.focus())"
   @keydown.escape.window="profileWarningOpen = false"
 >
   <template x-teleport="body">
@@ -218,6 +227,7 @@
           </div>
           <button
             type="button"
+            x-ref="warningCloseBtn"
             @click="profileWarningOpen = false"
             aria-label="Tutup peringatan lengkapi profil"
             class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
