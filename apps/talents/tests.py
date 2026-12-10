@@ -280,6 +280,12 @@ class TalentsViewsTests(TestCase):
         self.assertContains(available, 'Username tersedia')
 
     def test_htmx_curated_skill_add_reorder_and_owner_scoped_delete(self):
+        for profile in (self.user.profile, self.other_user.profile):
+            profile.faculty = profile.faculty or 'Fakultas Ilmu Komputer'
+            profile.study_program = profile.study_program or 'Ilmu Komputer'
+            profile.contact_email = profile.contact_email or f'{profile.slug}@ui.ac.id'
+            profile.save(update_fields=['faculty', 'study_program', 'contact_email'])
+
         self.client.force_login(self.user)
 
         autocomplete = self.client.get(reverse('talents:skill_search'), {'skill_name': 'Dja'})
@@ -451,3 +457,21 @@ class TalentsViewsTests(TestCase):
         self.assertIn('value="0"', html)
         self.assertIn('id="prodi-map-data"', html)
         self.assertNotIn('prodiMap: {', html)
+
+    def test_incomplete_profile_blocked_from_skill_mutations_with_htmx_and_redirect(self):
+        self.client.force_login(self.user)
+        std_res = self.client.post(
+            reverse('talents:skill_add'),
+            {'skill_name': 'Django'},
+        )
+        self.assertRedirects(std_res, reverse('talents:profile_edit'), fetch_redirect_response=False)
+        self.assertEqual(UserSkill.objects.filter(user=self.user).count(), 0)
+
+        hx_res = self.client.post(
+            reverse('talents:skill_add'),
+            {'skill_name': 'Django'},
+            HTTP_HX_REQUEST='true',
+        )
+        self.assertEqual(hx_res.status_code, 200)
+        self.assertEqual(hx_res['HX-Redirect'], reverse('talents:profile_edit'))
+        self.assertEqual(UserSkill.objects.filter(user=self.user).count(), 0)

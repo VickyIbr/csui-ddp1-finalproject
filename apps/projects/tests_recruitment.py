@@ -339,3 +339,12 @@ class RecruitmentViewsTests(TestCase):
         )
         self.assertEqual(bad_leave.status_code, 404)
 
+    def test_my_recruitment_redirects_incomplete_user_to_profile_edit(self):
+        User = get_user_model()
+        incomplete = User.objects.create_user(username='incomp.inbox', email='incomp.inbox@ui.ac.id')
+        UserProfile.objects.create(user=incomplete, account_role=AccountRole.USER, display_name='Incomp Inbox')
+
+        self.client.force_login(incomplete)
+        res = self.client.get(reverse('projects:my_recruitment'))
+        self.assertRedirects(res, reverse('talents:profile_edit'), fetch_redirect_response=False)
+
