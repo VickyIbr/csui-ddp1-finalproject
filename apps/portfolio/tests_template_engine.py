@@ -100,3 +100,22 @@ class ProjectTemplateEngineTests(SimpleTestCase):
             self.assertTrue(sanitize_portfolio_css(tpl['css']))
             rendered_empty = render_project_template(tpl['html'], [])
             self.assertTrue(rendered_empty.strip())
+
+    def test_handles_invalid_escapes_non_ascii_strings_and_huge_digit_tokens_safely(self):
+        # Malformed escape raises TemplateSyntaxError (never UnicodeDecodeError)
+        errors = validate_project_template('{% if project.title == "\\x" %}ok{% endif %}')
+        self.assertEqual(len(errors), 1)
+        self.assertEqual(errors[0]['line'], 1)
+
+        # Valid UTF-8 + escaped newline preserves non-ASCII characters
+        tpl_utf8 = '{% for project in projects %}{% if project.title == "Kafé\\nUI" %}hit{% endif %}{% endfor %}'
+        self.assertEqual(render_project_template(tpl_utf8, [{'title': 'Kafé\nUI'}]), 'hit')
+
+        # >4300-digit path index or condition literal never raises ValueError
+        huge_digits = '9' * 5000
+        self.assertEqual(
+            render_project_template('{% for project in projects %}{{ project.images.' + huge_digits + ' }}{% endfor %}', self.sample_projects),
+            '',
+        )
+        cond_errors = validate_project_template('{% if project.role == ' + huge_digits + ' %}ok{% endif %}')
+        self.assertEqual(len(cond_errors), 1)

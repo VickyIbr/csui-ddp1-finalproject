@@ -3,7 +3,7 @@
  * Loads CodeMirror 6 via pinned ESM CDN with automatic textarea fallback.
  */
 
-const CM_DEPS = '?deps=@codemirror/state@6.5.2,@codemirror/view@6.36.2';
+const CM_DEPS = '?deps=@codemirror/state@6.5.2,@codemirror/view@6.36.2,@codemirror/autocomplete@6.18.6';
 
 function readCsrfToken() {
   const hxHeaders = document.body?.getAttribute('hx-headers');
@@ -35,7 +35,7 @@ function formatHtmlBasic(source) {
     out.push(`${'  '.repeat(indent)}${line}`);
     const isOpeningBlock =
       (/^\{%\s*(?:for|if)\b/.test(line) && !/\{%\s*(?:endfor|endif)\b/.test(line)) ||
-      (/^<[a-zA-Z][^>]*>$/.test(line) && !voidTags.test(line) && !/\/>$/.test(line) && !/<\/[a-zA-Z]+>$/.test(line));
+      (/^<[a-zA-Z][^>]*>$/.test(line) && !voidTags.test(line) && !/\/>$/.test(line) && !/<\/[a-zA-Z][a-zA-Z0-9-]*>$/.test(line));
     if (isOpeningBlock || isMidTag) indent += 1;
   }
   return out.join('\n');
@@ -89,8 +89,8 @@ function createTextareaAdapter(textareaEl, onChange) {
 async function createCodeMirrorAdapters({
   htmlHost,
   cssHost,
-  initialHtml,
-  initialCss,
+  getInitialHtml,
+  getInitialCss,
   schema,
   onHtmlChange,
   onCssChange,
@@ -196,12 +196,12 @@ async function createCodeMirrorAdapters({
 
   const htmlAdapter = makeView(
     htmlHost,
-    initialHtml,
+    getInitialHtml(),
     html(),
     [autocompletion({ override: [projectCompletionSource] })],
     onHtmlChange
   );
-  const cssAdapter = makeView(cssHost, initialCss, css(), [], onCssChange);
+  const cssAdapter = makeView(cssHost, getInitialCss(), css(), [], onCssChange);
   return { htmlAdapter, cssAdapter };
 }
 
@@ -338,14 +338,14 @@ function initStudio() {
     schedulePreview();
   });
 
-  function enableFallbackEditors() {
-    cmHtmlHost?.classList.add('hidden');
-    cmCssHost?.classList.add('hidden');
-    fallbackHtmlWrap?.classList.remove('hidden');
-    fallbackHtmlWrap?.classList.add('flex');
-    fallbackCssWrap?.classList.remove('hidden');
-    fallbackCssWrap?.classList.add('flex');
-    if (engineBadge) engineBadge.textContent = 'Mode Editor Teks';
+  function enableCodeMirrorHosts() {
+    fallbackHtmlWrap?.classList.add('hidden');
+    fallbackHtmlWrap?.classList.remove('flex');
+    fallbackCssWrap?.classList.add('hidden');
+    fallbackCssWrap?.classList.remove('flex');
+    cmHtmlHost?.classList.remove('hidden');
+    cmCssHost?.classList.remove('hidden');
+    if (engineBadge) engineBadge.textContent = 'CodeMirror 6 + Autocomplete';
   }
 
   const cmTimeout = new Promise((_, reject) => setTimeout(() => reject(new Error('CM timeout')), 5000));
@@ -353,8 +353,8 @@ function initStudio() {
     createCodeMirrorAdapters({
       htmlHost: cmHtmlHost,
       cssHost: cmCssHost,
-      initialHtml: currentHtml,
-      initialCss: currentCss,
+      getInitialHtml: () => currentHtml,
+      getInitialCss: () => currentCss,
       schema: bootstrap.schema || [],
       onHtmlChange: (val) => {
         currentHtml = val;
@@ -372,10 +372,10 @@ function initStudio() {
     .then(({ htmlAdapter, cssAdapter }) => {
       htmlEditor = htmlAdapter;
       cssEditor = cssAdapter;
-      if (engineBadge) engineBadge.textContent = 'CodeMirror 6 + Autocomplete';
+      enableCodeMirrorHosts();
     })
     .catch(() => {
-      enableFallbackEditors();
+      if (engineBadge) engineBadge.textContent = 'Mode Editor Teks';
     });
 
   // Save handler
@@ -396,7 +396,7 @@ function initStudio() {
         errorBanner?.focus();
         return;
       }
-      showErrors([]);
+      showErrors(data.errors || []);
       savedSnapshot = { html: currentHtml, css: currentCss, mode: data.mode };
       updateDirtyState();
       if (data.srcdoc) {

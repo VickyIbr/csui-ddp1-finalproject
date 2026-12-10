@@ -132,6 +132,25 @@
     </button>
   </div>
 
+  <!-- Focusable Error Summary Banner (visible on all viewports & panes) -->
+  <div
+    id="studio-error-banner"
+    role="alert"
+    tabindex="-1"
+    class="{% if not initial_errors %}hidden {% endif %}flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-tertiary/30 bg-tertiary-tint px-4 py-3 text-xs font-medium text-tertiary-press focus:outline-2 focus:outline-offset-0 focus:outline-ring"
+  >
+    <span id="studio-error-text">
+      {% if initial_errors %}Baris {{ initial_errors.0.line }}, kolom {{ initial_errors.0.column }}: {{ initial_errors.0.message }}{% endif %}
+    </span>
+    <button
+      type="button"
+      id="btn-jump-error"
+      class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/40 bg-card px-3 text-xs font-semibold text-tertiary-press hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Ke Baris Error
+    </button>
+  </div>
+
   <!-- 3-Pane Split Workspace -->
   <div
     id="studio-workspace"
@@ -245,29 +264,10 @@
         </span>
       </div>
 
-      <!-- Focusable Error Summary Banner -->
-      <div
-        id="studio-error-banner"
-        role="alert"
-        tabindex="-1"
-        class="{% if not initial_errors %}hidden {% endif %}flex flex-wrap items-center justify-between gap-2 border-b border-tertiary/30 bg-tertiary-tint px-4 py-2.5 text-xs font-medium text-tertiary-press focus:outline-2 focus:outline-offset-0 focus:outline-ring"
-      >
-        <span id="studio-error-text">
-          {% if initial_errors %}Baris {{ initial_errors.0.line }}, kolom {{ initial_errors.0.column }}: {{ initial_errors.0.message }}{% endif %}
-        </span>
-        <button
-          type="button"
-          id="btn-jump-error"
-          class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-tertiary/40 bg-card px-3 text-xs font-semibold text-tertiary-press hover:bg-tertiary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          Ke Baris Error
-        </button>
-      </div>
-
       <!-- HTML Editor Panel -->
       <div id="panel-html" role="tabpanel" aria-labelledby="tab-html" class="relative flex min-h-[460px] flex-1 flex-col overflow-hidden">
-        <div id="cm-html-host" class="h-full w-full flex-1 overflow-hidden"></div>
-        <div id="fallback-html-wrap" class="hidden h-full w-full flex-1 flex-col">
+        <div id="cm-html-host" class="hidden h-full w-full flex-1 overflow-hidden"></div>
+        <div id="fallback-html-wrap" class="flex h-full w-full flex-1 flex-col">
           <label for="fallback-html" class="sr-only">Kode HTML Template Proyek</label>
           <textarea
             id="fallback-html"
@@ -279,8 +279,8 @@
 
       <!-- CSS Editor Panel -->
       <div id="panel-css" role="tabpanel" aria-labelledby="tab-css" class="relative hidden min-h-[460px] flex-1 flex-col overflow-hidden">
-        <div id="cm-css-host" class="h-full w-full flex-1 overflow-hidden"></div>
-        <div id="fallback-css-wrap" class="hidden h-full w-full flex-1 flex-col">
+        <div id="cm-css-host" class="hidden h-full w-full flex-1 overflow-hidden"></div>
+        <div id="fallback-css-wrap" class="flex h-full w-full flex-1 flex-col">
           <label for="fallback-css" class="sr-only">Kode CSS Portofolio Proyek</label>
           <textarea
             id="fallback-css"

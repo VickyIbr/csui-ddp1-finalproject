@@ -237,6 +237,26 @@ class PortfolioStudioEndpointTests(TestCase):
         self.assertEqual(reset_data['mode'], PortfolioMode.PROFILE_CARD)
         self.assertIn('ed-list', reset_data['html'])
 
+        # Runtime render error (>500 iterations) must return 422 and not overwrite saved page
+        for idx in range(25):
+            PortfolioProject.objects.create(
+                user=self.user,
+                title=f'Extra {idx}',
+                description='Uji iterasi',
+                is_visible=True,
+            )
+        overflow_tpl = '{% for a in projects %}{% for b in projects %}{{ a.title }}{% endfor %}{% endfor %}'
+        overflow_save = self.client.post(
+            save_url,
+            data=json.dumps({'html': overflow_tpl, 'css': '', 'mode': PortfolioMode.CUSTOM_HTML}),
+            content_type='application/json',
+        )
+        self.assertEqual(overflow_save.status_code, 422)
+        self.assertFalse(overflow_save.json()['ok'])
+        page.refresh_from_db()
+        self.assertEqual(page.mode, PortfolioMode.PROFILE_CARD)
+        self.assertIn('ed-list', page.raw_html)
+
     def test_editor_displays_mode_switcher_and_public_profile_omits_navbar_when_custom_active(self):
         self.client.force_login(self.user)
         editor_res = self.client.get(reverse('portfolio:editor'))

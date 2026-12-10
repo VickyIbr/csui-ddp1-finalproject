@@ -137,6 +137,11 @@ def portfolio_studio_save_view(request):
     if syntax_errors:
         return JsonResponse({'ok': False, 'errors': syntax_errors}, status=422)
 
+    projects = serialize_projects_for_custom_template(request.user, request=request)
+    srcdoc, render_errors = render_custom_portfolio_document(html_source, css_source, projects)
+    if render_errors:
+        return JsonResponse({'ok': False, 'errors': render_errors}, status=422)
+
     try:
         page = save_portfolio_studio(
             request.user,
@@ -150,14 +155,12 @@ def portfolio_studio_save_view(request):
             status=422,
         )
 
-    projects = serialize_projects_for_custom_template(request.user, request=request)
-    srcdoc, errors = render_custom_portfolio_document(page.raw_html, page.raw_css, projects)
     return JsonResponse(
         {
             'ok': True,
             'mode': page.mode,
             'srcdoc': srcdoc,
-            'errors': errors,
+            'errors': [],
             'saved_at': page.updated_at.isoformat(),
         }
     )

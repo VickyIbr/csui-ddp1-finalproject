@@ -120,6 +120,24 @@ def _tokenize_source(source: str) -> list[tuple[str, str, int, int]]:
     return tokens
 
 
+def _unescape_string_literal(raw: str, line: int, column: int) -> str:
+    escape_map = {'\\': '\\', '"': '"', "'": "'", 'n': '\n', 'r': '\r', 't': '\t'}
+    out: list[str] = []
+    i = 0
+    n = len(raw)
+    while i < n:
+        ch = raw[i]
+        if ch != '\\':
+            out.append(ch)
+            i += 1
+            continue
+        if i + 1 >= n or raw[i + 1] not in escape_map:
+            raise TemplateSyntaxError('Escape string tidak valid dalam ekspresi kondisi.', line, column)
+        out.append(escape_map[raw[i + 1]])
+        i += 2
+    return ''.join(out)
+
+
 def _tokenize_condition(expr: str, line: int, column: int) -> list[tuple[str, object]]:
     tokens: list[tuple[str, object]] = []
     pos = 0
@@ -142,8 +160,11 @@ def _tokenize_condition(expr: str, line: int, column: int) -> list[tuple[str, ob
         elif tok in {'false', 'False'}:
             tokens.append(('LIT', False))
         elif (tok.startswith('"') and tok.endswith('"')) or (tok.startswith("'") and tok.endswith("'")):
-            tokens.append(('LIT', bytes(tok[1:-1], 'utf-8').decode('unicode_escape') if '\\' in tok else tok[1:-1]))
+            tokens.append(('LIT', _unescape_string_literal(tok[1:-1], line, column)))
         elif tok.lstrip('-').isdigit():
+            digits = tok.lstrip('-')
+            if len(digits) > 12:
+                raise TemplateSyntaxError('Angka pada kondisi melebihi batas panjang yang didukung.', line, column)
             tokens.append(('LIT', int(tok)))
         elif _IDENT_RE.match(tok):
             tokens.append(('PATH', tok))
@@ -273,7 +294,7 @@ def _resolve_path(path: str, ctx: dict):
         elif isinstance(current, (list, tuple)):
             if seg == 'length':
                 current = len(current)
-            elif seg.isdigit():
+            elif seg.isdigit() and len(seg) <= 9:
                 idx = int(seg)
                 current = current[idx] if 0 <= idx < len(current) else None
             else:

@@ -117,3 +117,13 @@ class PortfolioSanitizerTests(SimpleTestCase):
         self.assertNotIn('<script', doc.lower())
         self.assertIn('target="_blank"', doc)
         self.assertIn('noopener noreferrer nofollow', doc)
+
+    def test_build_custom_portfolio_srcdoc_forces_target_blank_on_all_anchors(self):
+        from apps.portfolio.sanitizer import build_custom_portfolio_srcdoc
+
+        doc = build_custom_portfolio_srcdoc(
+            '<a href="https://example.com" target="_self" title="target=fake">Klik</a>',
+            '',
+        )
+        self.assertIn('target="_blank"', doc)
+        self.assertNotIn('target="_self"', doc)

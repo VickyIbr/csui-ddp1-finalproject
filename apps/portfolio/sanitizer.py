@@ -48,7 +48,6 @@ _CSS_UNSAFE_TOKEN_RE = re.compile(
 )
 _STYLE_TAG_RE = re.compile(r'(<style\b[^>]*>)(.*?)(</style>)', re.IGNORECASE | re.DOTALL)
 _STYLE_ATTR_RE = re.compile(r'(\sstyle\s*=\s*)(["\'])(.*?)\2', re.IGNORECASE | re.DOTALL)
-_ANCHOR_NO_TARGET_RE = re.compile(r'<a\b(?![^>]*\btarget\s*=)', re.IGNORECASE)
 
 
 class PortfolioValidationError(Exception):
@@ -125,7 +124,18 @@ def build_custom_portfolio_srcdoc(
 ) -> str:
     """Build a CSP-hardened, self-contained HTML5 srcdoc for sandboxed iframe rendering."""
     clean_html = sanitize_portfolio_html(rendered_html)
-    clean_html = _ANCHOR_NO_TARGET_RE.sub('<a target="_blank"', clean_html)
+    # Strip any existing target attribute on <a> (including _self/_top) so every link opens safely in _blank
+    clean_html = nh3.clean(
+        clean_html,
+        tags=SAFE_TAGS,
+        attributes=SAFE_ATTRIBUTES,
+        clean_content_tags=CLEAN_CONTENT_TAGS,
+        url_schemes={'http', 'https', 'mailto'},
+        link_rel='noopener noreferrer nofollow',
+        strip_comments=True,
+        attribute_filter=lambda tag, attr, val: None if (tag == 'a' and attr == 'target') else val,
+    )
+    clean_html = clean_html.replace('<a ', '<a target="_blank" ').replace('<a>', '<a target="_blank">')
     clean_css = sanitize_portfolio_css(raw_css)
     img_src = 'https: http:' if allow_http_images else 'https:'
     csp = (
