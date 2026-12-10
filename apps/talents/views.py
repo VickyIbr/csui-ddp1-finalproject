@@ -15,7 +15,7 @@ from django.shortcuts import redirect, render
 from django.utils.html import format_html_join
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.accounts.decorators import user_role_required
+from apps.accounts.decorators import profile_complete_required, user_role_required
 from apps.accounts.models import AccountRole, AvatarMode, UserProfile
 from apps.accounts.org_mapper import (
     all_study_programs,
@@ -202,6 +202,7 @@ def _skill_matrix_context(user, *, skill_form=None, skill_error: str = ''):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def skill_add_view(request):
     """Add a Key Skill (recommended or custom) to the current user's sortable skills list."""
@@ -235,6 +236,7 @@ def skill_add_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def skill_reorder_view(request):
     """Persist Key Skills order via drag-and-drop UUID list or Naik/Turun direction."""
@@ -284,6 +286,7 @@ def skill_reorder_view(request):
 
 @login_required
 @user_role_required
+@profile_complete_required
 @require_POST
 def skill_delete_view(request, pk: uuid.UUID):
     """Delete an owned UserSkill or raise Http404."""
