@@ -511,3 +511,37 @@ class TalentsViewsTests(TestCase):
 
         complete_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
         self.assertIn('Kelola Portofolio', complete_html)
+
+    def test_missing_profile_user_saving_mandatory_profile_backfills_display_name_and_unlocks_dashboard(self):
+        User = get_user_model()
+        orphan = User.objects.create_user(
+            username='orphan.ui',
+            email='orphan.ui@ui.ac.id',
+            first_name='Orphan',
+            last_name='Student',
+        )
+        self.client.force_login(orphan)
+
+        get_html = self.client.get(reverse('talents:profile_edit')).content.decode('utf-8')
+        self.assertIn('aria-describedby="lock-tip-portfolio"', get_html)
+        self.assertIn('id="lock-tip-portfolio"', get_html)
+        self.assertIn('x-ref="warningCloseBtn"', get_html)
+        self.assertIn('@focus="lockedMenuNotice =', get_html)
+
+        post_res = self.client.post(
+            reverse('talents:profile_edit'),
+            {
+                'slug': 'orphan.ui',
+                'contact_email': 'orphan.ui@ui.ac.id',
+                'faculty': 'Fakultas Ilmu Komputer',
+                'study_program': 'Ilmu Komputer',
+                'weekly_available_hours': 8,
+                'avatar_mode': 'ILLUSTRATION',
+                'avatar_style': 'notionists',
+            },
+        )
+        self.assertRedirects(post_res, reverse('talents:profile_edit'))
+        orphan.refresh_from_db()
+        self.assertEqual(orphan.profile.display_name, 'Orphan Student')
+        self.assertTrue(orphan.profile.is_profile_complete)
+        self.assertEqual(self.client.get(reverse('portfolio:editor')).status_code, 200)

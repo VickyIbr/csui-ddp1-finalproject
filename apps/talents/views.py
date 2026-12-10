@@ -39,6 +39,18 @@ from apps.talents.validators import (
 )
 
 
+def _get_or_create_user_profile(user) -> UserProfile:
+    default_name = (user.get_full_name() or user.username)[:150]
+    profile, _ = UserProfile.objects.get_or_create(
+        user=user,
+        defaults={'display_name': default_name},
+    )
+    if not (profile.display_name or '').strip() and default_name:
+        profile.display_name = default_name
+        profile.save(update_fields=['display_name', 'updated_at'])
+    return profile
+
+
 def _build_profile_context(
     user,
     *,
@@ -46,7 +58,7 @@ def _build_profile_context(
     availability_form=None,
     skill_form=None,
 ):
-    profile, _ = UserProfile.objects.get_or_create(user=user)
+    profile = _get_or_create_user_profile(user)
     seed_basis = profile.slug or user.username
     return {
         'profile': profile,
@@ -67,13 +79,15 @@ def _build_profile_context(
 @user_role_required
 def profile_edit_view(request):
     """Render and save the authenticated user's mandatory profile and avatar."""
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    profile = _get_or_create_user_profile(request.user)
     if request.method == 'POST':
         old_avatar_field = profile.avatar_image if profile.avatar_image else None
         old_avatar_name = profile.avatar_image.name if profile.avatar_image else ''
         form = MandatoryProfileForm(request.POST, request.FILES, instance=profile)
         if form.is_valid():
             saved = form.save(commit=False)
+            if not (saved.display_name or '').strip():
+                saved.display_name = (request.user.get_full_name() or request.user.username)[:150]
             new_upload = 'avatar_image' in request.FILES
             if saved.avatar_mode == AvatarMode.ILLUSTRATION:
                 saved.avatar_image = None
@@ -102,7 +116,7 @@ def profile_edit_view(request):
 @require_GET
 def username_check_view(request):
     """Validate and check live uniqueness for a candidate public portfolio username."""
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    profile = _get_or_create_user_profile(request.user)
     raw_slug = (request.GET.get('slug') or '').strip()
     if not raw_slug:
         return render(
@@ -154,7 +168,7 @@ def username_check_view(request):
 @require_POST
 def availability_update_view(request):
     """Update the user's weekly available hours and busy notes."""
-    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    profile = _get_or_create_user_profile(request.user)
     form = AvailabilityForm(request.POST, instance=profile)
     if form.is_valid():
         form.save()
