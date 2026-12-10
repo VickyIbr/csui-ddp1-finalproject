@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ profile.full_name }} (@{{ profile.slug }}) | CampuMatch</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #FFFFFF;
+    }
+
+    .cm-custom-takedown {
+      margin: 0;
+      padding: 12px 16px;
+      border-bottom: 1px solid #FECDD3;
+      background: #FFF1F2;
+      color: #BE123C;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .cm-custom-main {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+
+    .cm-custom-frame {
+      display: block;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      border: 0;
+      background: #FFFFFF;
+    }
+  </style>
+</head>
+<body>
+  {% if profile.is_portfolio_taken_down %}
+  <div role="alert" class="cm-custom-takedown">
+    Portofolio ini sedang ditangguhkan oleh pengelola dan sementara tidak tampil untuk publik.
+    {% if profile.portfolio_takedown_reason %}Alasan: {{ profile.portfolio_takedown_reason }}{% endif %}
+  </div>
+  {% endif %}
+  <main class="cm-custom-main">
+    <iframe
+      title="Portofolio Kustom {{ profile.full_name }}"
+      sandbox="allow-popups allow-popups-to-escape-sandbox"
+      srcdoc="{{ custom_portfolio_srcdoc }}"
+      class="cm-custom-frame"
+    ></iframe>
+  </main>
+</body>
+</html>

@@ -109,11 +109,7 @@ def public_profile_view(request, slug: str):
         UserSkill.objects.select_related('skill').filter(user=profile.user).order_by('display_order', 'created_at')
     )
     top_skills = user_skills[:3]
-    portfolio_projects = get_visible_portfolio_projects(profile.user)
-
     portfolio_page = PortfolioPage.objects.filter(user=profile.user).first()
-    custom_portfolio_active = False
-    custom_portfolio_srcdoc = ''
     if portfolio_page is not None and portfolio_page.mode == PortfolioMode.CUSTOM_HTML:
         starter = get_starter_template(DEFAULT_STARTER_KEY)
         html_source = portfolio_page.raw_html if portfolio_page.raw_html.strip() else starter['html']
@@ -121,8 +117,18 @@ def public_profile_view(request, slug: str):
         serialized_projects = serialize_projects_for_custom_template(profile.user, request=request)
         srcdoc, errors = render_custom_portfolio_document(html_source, css_source, serialized_projects)
         if not errors and srcdoc:
-            custom_portfolio_active = True
-            custom_portfolio_srcdoc = srcdoc
+            return render(
+                request,
+                'portfolio/public_profile_custom.html',
+                {
+                    'profile': profile,
+                    'is_owner': is_owner,
+                    'custom_portfolio_active': True,
+                    'custom_portfolio_srcdoc': srcdoc,
+                },
+            )
+
+    portfolio_projects = get_visible_portfolio_projects(profile.user)
 
     return render(
         request,
@@ -135,8 +141,8 @@ def public_profile_view(request, slug: str):
             'available_hours': profile.weekly_available_hours,
             'is_owner': is_owner,
             'portfolio_taken_down_public': False,
-            'custom_portfolio_active': custom_portfolio_active,
-            'custom_portfolio_srcdoc': custom_portfolio_srcdoc,
+            'custom_portfolio_active': False,
+            'custom_portfolio_srcdoc': '',
         },
     )
 
