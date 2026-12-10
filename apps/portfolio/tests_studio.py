@@ -272,7 +272,12 @@ class PortfolioStudioEndpointTests(TestCase):
         editor_res = self.client.get(reverse('portfolio:editor'))
         self.assertEqual(editor_res.status_code, 200)
         self.assertContains(editor_res, reverse('portfolio:studio'))
-        self.assertContains(editor_res, 'Mode Tampilan Proyek Portofolio')
+        self.assertContains(editor_res, '4. Mode Tampilan Proyek Portofolio')
+        editor_html = editor_res.content.decode('utf-8')
+        self.assertLess(
+            editor_html.index('3. Portofolio Proyek'),
+            editor_html.index('4. Mode Tampilan Proyek Portofolio'),
+        )
 
         PortfolioPage.objects.update_or_create(
             user=self.user,
